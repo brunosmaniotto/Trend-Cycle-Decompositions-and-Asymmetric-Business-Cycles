@@ -52,6 +52,23 @@ re-checked in this pass by running the code at commit 83a0534.
 - In the linear-trend design the best smoothing parameter is the largest on the grid for
   every filter, because the true trend is a straight line. The summary flags these rows.
 
+## Added after the first report (2026-12-12): Hamilton's regression filter
+
+Bruno asked whether the dissertation's Hamilton result still holds. `qhp/hamilton.py` rebuilds
+the filter (least squares, least absolute deviations, quantile regression) and
+`qhp/hamilton_mc.py` runs it on the same simulated series as the other filters. The
+least-squares cycle equals the legacy `l2_hamilton_filter` exactly and the LAD objective
+agrees to 1e-8. Results are in `results/hamilton_*.csv` and `results/us_hamilton.csv`.
+
+- The dissertation's number holds: LAD and least squares give nearly the same Hamilton cycle
+  (cycle RMSE within 3 percent in every design; correlation 0.99 on U.S. GDP).
+- The dissertation's reading does not hold. It concluded that Hamilton's filter "avoids the
+  problem altogether". The least-squares cycle has mean zero in every sample because the
+  regression has a constant, so its mean error equals the mean of the true gap, as for HP
+  (0.90 at kappa = 1). LAD centres the median instead, which changes little.
+- Hamilton's cycle is close to symmetric (skewness 0.12 at kappa = 1) when the true cycle
+  has skewness -1.59. HP keeps about half of the skewness (-0.76).
+
 ## Not done in this pass
 
 - No paper text was written or changed.

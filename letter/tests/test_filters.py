@@ -140,3 +140,26 @@ def test_qhp_is_stable_at_extreme_smoothing(series):
     assert np.max(np.abs(np.diff(x, 2))) < 1e-4
     assert np.max(np.abs(x - line)) < 0.05 * np.std(series - line)
     assert np.isfinite(qhp_filter(series, 1e-3, 0.8)[0]).all()
+
+
+def test_hamilton_filter_matches_legacy_and_is_centred(series):
+    """Least-squares Hamilton cycle equals the legacy one, sums to zero and is orthogonal
+    to the lags. The quantile version has at most a share tau of negative residuals."""
+    import sys
+    sys.path.insert(0, str(ROOT.parent / "code"))
+    from filters.hamilton import l1_hamilton_filter, l2_hamilton_filter
+    from qhp.hamilton import design, hamilton_filter
+    c = hamilton_filter(series)[1]
+    assert np.nanmax(np.abs(c - l2_hamilton_filter(series)[1])) < 1e-9
+    v = c[~np.isnan(c)]
+    assert abs(v.sum()) < 1e-6
+    X, _ = design(series)
+    assert np.max(np.abs(X.T @ v)) < 1e-5 * np.abs(X).max() * len(v)
+    lad = hamilton_filter(series, tau=0.5)[1]
+    old = l1_hamilton_filter(series)[1]
+    assert abs(np.nansum(np.abs(lad)) / np.nansum(np.abs(old)) - 1) < 1e-6
+    for tau in (0.5, 0.8):
+        r = hamilton_filter(series, tau=tau)[1]
+        r = r[~np.isnan(r)]
+        assert (r < -1e-7).mean() <= tau + 1e-12
+        assert (r > 1e-7).mean() <= 1 - tau + 1e-12
