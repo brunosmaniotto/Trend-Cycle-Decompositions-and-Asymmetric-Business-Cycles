@@ -1,0 +1,61 @@
+# Change log, fix pass 1 (December 12, 2026)
+
+Branch `claude/project-thread-ma1ajv`, on top of commit 83a0534. Every entry names the
+finding it answers. Findings marked R come from the December 12 review, findings marked A
+from the November 16 repository audit, and findings marked N were found in this pass.
+
+Nothing under `code/`, `manuscript/` or `run_replication.py` was edited. All changes are
+additions under `letter/`.
+
+## Changes
+
+| # | Finding | Change | Where | Check |
+| --- | --- | --- | --- | --- |
+| 1 | R: the L1-HP result is a straight-line effect; every asymmetric DGP has a linear true trend | New simulated series with a stochastic trend as smooth as CBO potential. An OLS line is a benchmark in every design | `qhp/dgp.py`, `qhp/montecarlo.py` | OLS line has 5 to 7 times the RMSE of HP in the main design |
+| 2 | R: oracle smoothing parameters sit on grid edges (10 and 4000) | Log grids of 13 to 15 half-decade points per filter. The summary flags any optimum on an edge | `qhp/montecarlo.py` (`GRIDS`) | No optimum on an edge in any design |
+| 3 | R: the gain comes from the fit term, not the penalty norm | All four fit-by-penalty combinations are implemented and run at their own best smoothing parameter | `qhp/filters.py` (`trend_filter`) | 2 by 2 in `results/mc_i2_T304_summary.csv` |
+| 4 | R: no Monte Carlo standard errors; 20 to 50 replications in places | 1,000 replications in the main design, 300 in robustness designs. Standard errors on every mean and on the paired difference to HP | `qhp/montecarlo.py`, `qhp/feasible.py` | Columns `rmse_se`, `diff_se` |
+| 5 | R, A F-0048: solver failures become missing values without a count | Filters raise `FilterError`. Simulation code counts failures and writes them to a file | `qhp/filters.py`, `*_failures.csv` | 0 failures in 410,000 solves in the main design |
+| 6 | N: the quantile HP programme stalls in its primal form when the smoothing parameter exceeds about 10,000 (123 failures in the first run) | The filter is solved through its dual, which is well scaled for every smoothing parameter | `qhp/filters.py` (`_qhp_dual`) | Same solution as the primal to 1e-6 where both solve. Test at 1e7 |
+| 7 | R: the L1 smoothing parameter of 600 is called cross-validated in `config.py` and smoothness-matched in the paper | One rule, stated in code: the quantile HP trend gets the same sum of squared second differences as the HP trend at 1600, series by series | `qhp/filters.py` (`match_roughness`) | Test: matched to 0.1 percent, and the rule makes the filter scale-equivariant |
+| 8 | R: HP is closer to the CBO gap than L1; the abstract says the opposite | U.S. comparison rebuilt and reported as it comes out, on the whole sample and without 2020 to 2021 | `qhp/us.py`, `results/us_gap_stats.csv` | See `CLAIMS.md`, claim 7 |
+| 9 | N: the CBO gap was a percent deviation and the filter gaps were log deviations, which differ by up to 0.4 points at −9 percent | All gaps are 100 times log deviations | `qhp/us.py` (`load`) | |
+| 10 | R: CBO comparison on the 1949 sample, Taylor rule and Phillips curve on the 1960 sample | One sample, 1949Q1 to 2024Q4. Sensitivity to a 1960 start is a reported check | `qhp/us.py`, `results/us_sample_start.csv` | |
+| 11 | R: the L1 gap moves by up to 6 points with the sample start; revisions were measured across vintages | Sample-start and quasi-real-time checks for every filter, at fixed dates | `results/us_sample_start.csv`, `results/us_quasi_real_time.csv` | |
+| 12 | R: no data vintage is pinned (A F-0079, Q-0061, Q-0221) | GDP, CBO potential and the recession indicator from the March 6, 2026 download are committed | `data/us_gdp_cbo.csv`, `data/README.md` | GDP column equals the processed FRED file on all 260 shared quarters |
+| 13 | R: requirements give lower bounds only | Exact versions pinned for the letter | `requirements.txt` | |
+| 14 | R: "cycle RMSE" in the text, trend RMSE in the tables | The two are the same number. Code and outputs say trend RMSE and the README states the identity once | `README.md` | |
+| 15 | A Q-0107: simulations draw from global random state with no seed | One generator per replication, seeded by (seed, replication). The same draws are used for every asymmetry level | `qhp/montecarlo.py`, `qhp/dgp.py` | Results do not depend on the number of cores |
+| 16 | July plan, phase 1: filters rebuilt from zero and verified | HP against statsmodels; the three convex programmes against cvxpy; the rebuilt L1-HP against the old function; both against the stored March gaps | `tests/test_filters.py` | 22 tests pass. HP differs from the stored gap by 4e-10, L1-HP by 1.4e-5 |
+
+## Findings confirmed again in the old code and left as they are
+
+These sit in parts of the dissertation pipeline that the letter does not use. They were
+re-checked in this pass by running the code at commit 83a0534.
+
+| Finding | Check in this pass | Status |
+| --- | --- | --- |
+| The HANK simulation has a true cycle of exactly zero | `HANKModel().simulate(200, 50)` returns a cycle with maximum absolute value 0.0 | Not fixed. The mechanism simulations leave the letter |
+| The plucking mechanism model discards its stochastic potential | Returned potential is exactly linear; the cycle has a standard deviation of 0.0016 on a level of 100 | Not fixed, same reason |
+| Bootstrap cycle bands are percentiles of resampled cycles, not centred on the estimate | `code/utils/bootstrap.py`, lines 264 to 283 | Not fixed. No inference in the letter |
+| Bootstrap replaces a failed replicate with the original fit | Same file, lines 269 to 272 | Not fixed |
+| Oracle grids stop at 10 and 4000 | `code/simulations/sensitivity.py`, lines 247 and 368 | Superseded by change 2 |
+| `config.py` calls 600 cross-validated | Line 9 | Not edited. Superseded by change 7 |
+| README counts 12 DGPs and 9 mechanisms; the paper reports six and eight | `README.md` | Not edited |
+
+## Known limits of the new code
+
+- The asymmetric least-squares variant (`expectile_hp_filter`), a side column in
+  `feasible.py`, did not converge in 7 of 900 runs of the linear-trend design. The
+  failures are counted in `n_failed`. The HP, quantile HP and L1-HP filters had none in
+  any design.
+- In the linear-trend design the best smoothing parameter is the largest on the grid for
+  every filter, because the true trend is a straight line. The summary flags these rows.
+
+## Not done in this pass
+
+- No paper text was written or changed.
+- The old pipeline was not re-run end to end. FRED cannot be reached from the cloud machine.
+- The 24 open questions of the November audit were not answered. Three are settled by the
+  rebuild for the letter's purposes (seeds, data vintage, origin of the smoothing parameter).
+  The rest concern modules the letter does not use.

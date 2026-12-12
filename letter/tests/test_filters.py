@@ -1,0 +1,142 @@
+"""Verification of the rebuilt filters. Run from letter/: python -m pytest tests -q"""
+import sys
+from pathlib import Path
+
+import cvxpy as cp
+import numpy as np
+import pandas as pd
+import pytest
+from statsmodels.tsa.filters.hp_filter import hpfilter
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from qhp.dgp import Calibration, simulate  # noqa: E402
+from qhp.filters import (hp_filter, match_roughness, ols_line, qhp_filter,  # noqa: E402
+                         roughness, trend_filter)
+
+
+@pytest.fixture(scope="module")
+def series():
+    rng = np.random.default_rng(1)
+    return simulate(200, 0.75, "i2", rng)[0]
+
+
+@pytest.fixture(scope="module")
+def us():
+    d = pd.read_csv(ROOT / "data" / "us_gdp_cbo.csv", index_col=0)
+    return 100.0 * np.log(d["gdpc1"].to_numpy())
+
+
+def test_hp_matches_statsmodels(series):
+    for lam in (1.0, 1600.0, 1e6):
+        cyc, tr = hpfilter(series, lam)
+        assert np.max(np.abs(hp_filter(series, lam)[0] - tr)) < 1e-9 * np.abs(series).max()
+
+
+def _cvx(y, lam, fit, pen, tau):
+    x = cp.Variable(len(y))
+    u = y - x
+    f = cp.sum_squares(u) if fit == "square" else cp.sum(cp.maximum(tau * u, (tau - 1) * u))
+    d = cp.diff(x, 2)
+    p = cp.sum_squares(d) if pen == "square" else cp.norm1(d)
+    prob = cp.Problem(cp.Minimize(f + lam * p))
+    prob.solve(solver=cp.CLARABEL)
+    return prob.value
+
+
+def _objective(y, x, lam, fit, pen, tau):
+    u = y - x
+    f = u @ u if fit == "square" else np.sum(np.maximum(tau * u, (tau - 1) * u))
+    d = np.diff(x, 2)
+    return f + lam * (d @ d if pen == "square" else np.abs(d).sum())
+
+
+@pytest.mark.parametrize("fit,pen,tau,lam", [
+    ("check", "square", 0.5, 50.0), ("check", "square", 0.8, 200.0), ("check", "square", 0.1, 5.0),
+    ("check", "abs", 0.5, 30.0), ("check", "abs", 0.9, 300.0), ("square", "abs", 0.5, 100.0),
+])
+def test_conic_filters_reach_the_cvxpy_optimum(series, fit, pen, tau, lam):
+    x = trend_filter(series, lam, fit, pen, tau)[0]
+    ours = _objective(series, x, lam, fit, pen, tau)
+    ref = _cvx(series, lam, fit, pen, tau)
+    assert ours <= ref * (1 + 1e-6)
+
+
+def test_absabs_reproduces_dissertation_filter(us):
+    """Old objective: sum|y-x| + 600 sum|D2 x|. New parametrisation: tau=0.5, lam=300."""
+    sys.path.insert(0, str(ROOT.parent / "code"))
+    from filters.hp import l1_hp_filter
+    old = l1_hp_filter(us, lamb=600)[0]
+    new = trend_filter(us, 300.0, "check", "abs", 0.5)[0]
+    assert np.max(np.abs(old - new)) < 1e-3
+
+
+def test_square_fit_cycles_sum_to_zero_and_are_orthogonal_to_time(series):
+    t = np.arange(len(series))
+    for cyc in (hp_filter(series, 1600.0)[1], hp_filter(series, 10.0)[1], ols_line(series)[1],
+                trend_filter(series, 50.0, "square", "abs")[1]):
+        assert abs(cyc.sum()) < 1e-5
+        assert abs(cyc @ (t - t.mean())) < 1e-3
+
+
+@pytest.mark.parametrize("tau", [0.2, 0.5, 0.8, 0.9])
+@pytest.mark.parametrize("pen", ["square", "abs"])
+def test_check_fit_pins_the_share_of_negative_gaps(series, tau, pen):
+    cyc = trend_filter(series, 100.0, "check", pen, tau)[1]
+    T, tol = len(cyc), 1e-6
+    below, above = (cyc < -tol).sum() / T, (cyc > tol).sum() / T
+    assert below <= tau + 1e-12
+    assert above <= 1 - tau + 1e-12
+
+
+def test_roughness_matching_and_scale_equivariance(series):
+    lam, tr, _ = match_roughness(series, 0.8)
+    assert abs(roughness(tr) / roughness(hp_filter(series)[0]) - 1) < 1e-3
+    lam10, tr10, _ = match_roughness(10 * series, 0.8)
+    assert abs(lam10 * 10 / lam - 1) < 0.02
+    assert np.max(np.abs(tr10 / 10 - tr)) < 0.02 * np.std(series - tr)
+
+
+def test_dgp_moments():
+    cal = Calibration()
+    rng = np.random.default_rng(0)
+    c = np.concatenate([simulate(304, 1.0, "linear", np.random.default_rng(i))[2] for i in range(400)])
+    assert abs(c.mean() - cal.mean_gap(1.0)) < 0.05
+    assert c.max() <= 0
+    y0, tr0, c0 = simulate(304, 0.0, "i2", np.random.default_rng(5))
+    y1, tr1, c1 = simulate(304, 1.0, "i2", np.random.default_rng(5))
+    assert np.allclose(tr0, tr1) and np.allclose(np.minimum(c0, 0), c1)
+
+
+def test_expectile_hp(series):
+    from qhp.filters import expectile_hp_filter
+    # tau = 0.5 is HP with twice the smoothing parameter
+    assert np.max(np.abs(expectile_hp_filter(series, 800.0, 0.5)[0] - hp_filter(series, 1600.0)[0])) < 1e-8
+    # first-order condition: weighted cycle sums to zero
+    x, c = expectile_hp_filter(series, 100.0, 0.9)
+    w = np.where(c > 0, 0.9, 0.1)
+    assert abs((w * c).sum()) < 1e-8
+    x2 = cp.Variable(len(series)); u = series - x2
+    prob = cp.Problem(cp.Minimize(cp.sum(0.9 * cp.square(cp.pos(u)) + 0.1 * cp.square(cp.neg(u)))
+                                  + 100.0 * cp.sum_squares(cp.diff(x2, 2))))
+    prob.solve(solver=cp.CLARABEL)
+    assert np.max(np.abs(x - x2.value)) < 1e-4
+
+
+def test_dgp_defaults_match_the_calibration_run():
+    import json
+    cal = json.loads((ROOT / "results" / "calibration.json").read_text())
+    d = Calibration()
+    for k in ("rho", "sigma_eps", "sigma_zeta", "g0", "sigma_eta"):
+        assert abs(getattr(d, k) / cal[k] - 1) < 2e-3, k
+
+
+def test_qhp_is_stable_at_extreme_smoothing(series):
+    """lam = 1e7 must solve and give (nearly) the tau-quantile regression line."""
+    import statsmodels.api as sm
+    x = qhp_filter(series, 1e7, 0.8)[0]
+    X = sm.add_constant(np.arange(len(series), dtype=float))
+    line = sm.QuantReg(series, X).fit(q=0.8).predict(X)
+    assert np.max(np.abs(np.diff(x, 2))) < 1e-4
+    assert np.max(np.abs(x - line)) < 0.05 * np.std(series - line)
+    assert np.isfinite(qhp_filter(series, 1e-3, 0.8)[0]).all()
