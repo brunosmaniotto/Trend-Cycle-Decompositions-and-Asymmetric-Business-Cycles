@@ -163,3 +163,35 @@ def test_hamilton_filter_matches_legacy_and_is_centred(series):
         r = r[~np.isnan(r)]
         assert (r < -1e-7).mean() <= tau + 1e-12
         assert (r > 1e-7).mean() <= 1 - tau + 1e-12
+
+
+def test_markov_switching_process_has_donayres_mean():
+    from qhp.dgp import simulate_ms
+    # mean of the cycle is tau1 * P(S=1) / (1 - phi) with P(S=1) = 0.25 at his defaults
+    for phi, tau1, want in ((0.5, -2.0, -1.0), (0.9, -0.4, -1.0), (0.5, 0.0, 0.0)):
+        c = np.concatenate([simulate_ms(2000, phi, tau1, np.random.default_rng([7, r]))[2] for r in range(40)])
+        assert abs(c.mean() - want) < 0.12
+    y, tr, c = simulate_ms(200, 0.9, -2.0, np.random.default_rng(3))
+    assert np.allclose(y, tr + c)
+    assert abs(np.diff(tr).mean() - 0.812) < 0.2
+
+
+def test_unobserved_components_filter_adds_up_and_rejects_unit_root_cycles(series):
+    from qhp.uc import UNIT_ROOT, clark_uc
+    out = clark_uc(series)
+    assert np.allclose(out["trend"] + out["cycle"], series, atol=1e-6)
+    assert out["params"]["ar.L1"] + out["params"]["ar.L2"] < UNIT_ROOT
+    assert out["start"] in ("default", "cycle")
+
+
+def test_simulated_section_designs_and_one_replication():
+    from qhp import simsection as S
+    ds = S.designs()
+    assert len(ds) == 32 and len({d["id"] for d in ds}) == 32
+    d = next(x for x in ds if x["id"] == "kappa_k100")
+    rows = S.one((d, 0))
+    assert [r["filter"] for r in rows] == list(S.FILTERS)
+    assert all(r["pos_true"] == 0.0 and r["mean_true"] < 0 for r in rows)
+    # same replication, different kappa: the driver is the same, so kappa = 0 has the larger cycle
+    r0 = S.one((next(x for x in ds if x["id"] == "kappa_k000"), 0))
+    assert r0[0]["sd_true"] > rows[0]["sd_true"]

@@ -76,3 +76,20 @@ agrees to 1e-8. Results are in `results/hamilton_*.csv` and `results/us_hamilton
 - The 24 open questions of the November audit were not answered. Three are settled by the
   rebuild for the letter's purposes (seeds, data vintage, origin of the smoothing parameter).
   The rest concern modules the letter does not use.
+
+## Simulated-series section, 1,000 series per design (2026-12-12)
+
+- `qhp/dgp.py`: `simulate_ms`, the unobserved-components process of Donayre (2023): random walk
+  with drift plus a Markov-switching AR(1) cycle, his parameter values as defaults.
+- `qhp/uc.py`: unobserved-components filter (Clark 1987) by maximum likelihood, two starting
+  points, fits with a unit-root cycle rejected.
+- `qhp/simsection.py`: the section's run. 32 designs (asymmetry, cycle length, trend process,
+  Donayre's process) by four filters (HP, Baxter-King, Hamilton, unobserved components), all
+  statistics on the quarters where every filter is defined. Output in `results/sim/`.
+- Unobserved components failed on 9 of 32,000 series (both starts ended at a unit-root cycle).
+  They are counted in the `failed` column of `results/sim/summary.csv` and left out of its averages.
+- Each worker is limited to one linear-algebra thread. Without the limit the first run did not
+  finish one design in ten minutes; with it a design takes about a minute on four cores.
+- 99 series were recomputed with `simsection.refresh()` after the unit-root rule was added. A
+  rerun of 20 stored series reproduced them to 5e-7 (the rounding of the CSV files).
+- Tests: 26 pass (three added).
