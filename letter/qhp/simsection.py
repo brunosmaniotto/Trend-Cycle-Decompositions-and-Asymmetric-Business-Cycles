@@ -95,6 +95,18 @@ def apply_filters(y):
     return est, info
 
 
+def score(e_full, c_full, s):
+    """Statistics of one estimated cycle against the true one, on the sample s."""
+    e, tc = e_full[s], c_full[s]
+    err = e - tc
+    return dict(mean_true=tc.mean(), mean_est=e.mean(), mean_err=err.mean(),
+                rmse=np.sqrt((err ** 2).mean()), sd_err=err.std(),
+                corr=np.corrcoef(e, tc)[0, 1] if np.isfinite(e).all() and e.std() > 0 else np.nan,
+                sd_est=e.std(), sd_true=tc.std(), skew_est=skew(e), skew_true=skew(tc),
+                pos_est=(e > 0).mean(), pos_true=(tc > 0).mean(),
+                end_err=e_full[-1] - c_full[-1])
+
+
 def one(args):
     design, rep = args
     warnings.filterwarnings("ignore")
@@ -102,19 +114,8 @@ def one(args):
     T = y.size
     s = slice(K, T - K)
     est, info = apply_filters(y)
-    tc = c[s]
-    rows = []
-    for name in FILTERS:
-        e = est[name][s]
-        err = e - tc
-        rows.append(dict(design=design["id"], rep=rep, filter=name,
-                         mean_true=tc.mean(), mean_est=e.mean(), mean_err=err.mean(),
-                         rmse=np.sqrt((err ** 2).mean()), sd_err=err.std(),
-                         corr=np.corrcoef(e, tc)[0, 1] if np.isfinite(e).all() and e.std() > 0 else np.nan,
-                         sd_est=e.std(), sd_true=tc.std(), skew_est=skew(e), skew_true=skew(tc),
-                         pos_est=(e > 0).mean(), pos_true=(tc > 0).mean(),
-                         end_err=est[name][-1] - c[-1], **(info if name == "UC" else {})))
-    return rows
+    return [dict(design=design["id"], rep=rep, filter=name, **score(est[name], c, s),
+                 **(info if name == "UC" else {})) for name in FILTERS]
 
 
 def _single_thread():

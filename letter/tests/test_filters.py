@@ -195,3 +195,67 @@ def test_simulated_section_designs_and_one_replication():
     # same replication, different kappa: the driver is the same, so kappa = 0 has the larger cycle
     r0 = S.one((next(x for x in ds if x["id"] == "kappa_k000"), 0))
     assert r0[0]["sd_true"] > rows[0]["sd_true"]
+
+
+def test_new_keynesian_grid_solution_equals_the_textbook_one():
+    from qhp.nk import NKParams, linear_coefficient, residuals, rouwenhorst, solve
+    p = NKParams(n_grid=101)
+    g, P = rouwenhorst(p.n_grid, p.rho, p.sigma_eps)
+    assert np.allclose(P.sum(axis=1), 1.0) and np.allclose(P @ g, p.rho * g)
+    assert np.allclose(P @ g ** 2 - (P @ g) ** 2, p.sigma_eps ** 2)
+    sol = solve(p, zlb=False)
+    assert np.allclose(sol["x"], linear_coefficient(p) * g)
+    # the two equilibrium conditions hold on the grid and for the continuous shock
+    x, pi = sol["x"], sol["pi"]
+    assert np.abs(x - P @ x + (p.phi_pi * pi + p.phi_x * x - P @ pi - g) / p.sigma).max() < 1e-10
+    assert np.abs(pi - p.beta * P @ pi - p.kappa * x).max() < 1e-10
+    assert max(residuals(sol, p, zlb=False)) < 1e-10
+
+
+def test_zero_lower_bound_solution():
+    from qhp.nk import NKParams, residuals, solve
+    p = NKParams(n_grid=201)
+    sol = solve(p, zlb=True)
+    g, P, x, pi, b = sol["grid"], sol["P"], sol["x"], sol["pi"], sol["binds"]
+    # equilibrium conditions on the grid, with the rate at max(rule, bound)
+    i = np.maximum(p.phi_pi * pi + p.phi_x * x, -p.i_ss)
+    assert np.abs(x - P @ x + (i - P @ pi - g) / p.sigma).max() < 1e-8
+    assert np.abs(pi - p.beta * P @ pi - p.kappa * x).max() < 1e-8
+    assert np.array_equal(b, p.phi_pi * pi + p.phi_x * x < -p.i_ss)
+    # the bound binds for low natural rates only, and the continuous-shock errors are small
+    assert b.any() and not b.all() and np.all(np.diff(b.astype(int)) <= 0)
+    assert residuals(sol, p)[0] < 0.02 and residuals(sol, p)[1] < 0.001
+    # risk of the bound: below-target inflation and a positive gap when the shock is zero
+    mid = g.size // 2
+    assert abs(g[mid]) < 1e-12 and pi[mid] < 0 < x[mid]
+    # the Phillips curve ties the mean gap to mean inflation: E x = (1 - beta) E pi / kappa
+    w = np.full(g.size, 1.0 / g.size)
+    for _ in range(3000):
+        w = w @ P
+    assert abs(w @ x - (1 - p.beta) * (w @ pi) / p.kappa) < 1e-8
+    assert -0.1 < w @ x < 0
+    lin = solve(p, zlb=False)
+    assert np.all(x[b] < lin["x"][b])
+
+
+def test_no_equilibrium_is_reported_not_returned():
+    from qhp.nk import NKParams, solve
+    with pytest.raises(RuntimeError):
+        solve(NKParams(rho=0.9, n_grid=41), zlb=True)       # fails sigma(1-rho)(1-beta rho) > rho kappa
+    with pytest.raises(RuntimeError):
+        solve(NKParams(sigma_eps=0.7, n_grid=41), zlb=True)  # shock variance too large
+
+
+def test_model_section_twins_share_shocks_and_targets_differ_only_with_technology():
+    from qhp import modelsection as M
+    ds = {d["id"]: d for d in M.designs()}
+    assert len(ds) == 6
+    a, b = M.draw(ds["nk_base"], 3), M.draw(ds["zlb_base"], 3)
+    assert np.array_equal(a["r"], b["r"]) and np.array_equal(a["trend"], b["trend"])
+    assert not a["natural"].any() and np.allclose(b["y"], b["trend"] + b["gap"])
+    assert np.all(b["gap"][b["at_bound"]] < a["gap"][b["at_bound"]])
+    t = M.draw(ds["zlb_tech"], 3)
+    assert np.allclose(t["y"], t["trend"] + t["natural"] + t["gap"]) and t["natural"].std() > 0.5
+    rows = M.one((ds["zlb_tech"], 0))
+    assert len(rows) == 8 and [r["target"] for r in rows] == ["trend"] * 4 + ["gap"] * 4
+    assert rows[0]["rmse"] != rows[4]["rmse"] and rows[0]["sd_est"] == rows[4]["sd_est"]

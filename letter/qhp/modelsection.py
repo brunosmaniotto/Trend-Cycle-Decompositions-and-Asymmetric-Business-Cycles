@@ -1,0 +1,141 @@
+"""Structural-models section: the four filters of simsection.py on output simulated
+from structural models, where the true gap is known.
+
+Models so far (qhp/nk.py)
+    nk    three-equation New Keynesian model, linear: symmetric gap
+    zlb   the same model with the zero lower bound, solved globally: skewed gap
+
+Each model with the bound has a twin without it that uses the same parameters and the
+same shocks (same seed), so the two differ only in the constraint.
+
+Designs
+    base     rho = 0.80, sigma_eps = 0.50: the bound binds in about 8 percent of quarters
+    severe   rho = 0.85, sigma_eps = 0.35: about 15 percent, close to the largest shock
+             variance for which an equilibrium exists
+    tech     base, with a quarter of the variance of the natural rate coming from stationary
+             technology, so that natural output moves around the trend
+
+Output is 100 x log: trend (the I(2) trend of dgp.py, same calibration) + natural-output
+deviation + gap. Every filter is scored against two targets:
+    trend   y - trend, the deviation of output from its trend
+    gap     the model's output gap, the deviation of output from natural output
+The two are the same series unless technology moves natural output (tech designs).
+
+Statistics are those of simsection.py on the same interior sample (12 quarters dropped at
+each end), plus the share of quarters at the bound and the mean error in those quarters.
+
+Replication r uses default_rng([20261214, r]) in every design.
+
+Usage (from letter/):  python -m qhp.modelsection [n_rep] [workers] [design prefix list]
+Writes results/models/raw_<design>.csv and results/models/summary.csv.
+"""
+from __future__ import annotations
+
+import sys
+import warnings
+from functools import lru_cache
+from multiprocessing import Pool
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from .nk import NKParams, simulate_nk, solve
+from .simsection import FILTERS, K, _single_thread, apply_filters, score
+
+HERE = Path(__file__).resolve().parent.parent
+OUT = HERE / "results" / "models"
+TARGETS = ("trend", "gap")
+N_GRID = 201
+
+
+def designs():
+    d = []
+    for tag, rho, sig, tech in (("base", 0.80, 0.50, 0.0), ("severe", 0.85, 0.35, 0.0), ("tech", 0.80, 0.50, 0.25)):
+        for model, zlb in (("nk", False), ("zlb", True)):
+            d.append(dict(id=f"{model}_{tag}", model=model, tag=tag, zlb=zlb, rho=rho, sigma_eps=sig,
+                          tech_share=tech, T=304))
+    return d
+
+
+@lru_cache(maxsize=None)
+def _solution(rho, sigma_eps, zlb):
+    p = NKParams(rho=rho, sigma_eps=sigma_eps, n_grid=N_GRID)
+    return p, solve(p, zlb=zlb)
+
+
+def draw(design, rep):
+    p, sol = _solution(design["rho"], design["sigma_eps"], design["zlb"])
+    return simulate_nk(design["T"], np.random.default_rng([20261214, rep]), sol, p,
+                       tech_share=design["tech_share"])
+
+
+def one(args):
+    design, rep = args
+    warnings.filterwarnings("ignore")
+    sim = draw(design, rep)
+    T = sim["y"].size
+    s = slice(K, T - K)
+    est, info = apply_filters(sim["y"])
+    truth = dict(trend=sim["natural"] + sim["gap"], gap=sim["gap"])
+    b = sim["at_bound"][s]
+    rows = []
+    for target in TARGETS:
+        c = truth[target]
+        for name in FILTERS:
+            e = est[name]
+            rows.append(dict(design=design["id"], rep=rep, target=target, filter=name, **score(e, c, s),
+                             bound_share=b.mean(),
+                             bound_err=(e[s] - c[s])[b].mean() if b.any() else np.nan,
+                             bound_true=c[s][b].mean() if b.any() else np.nan,
+                             min_true=c[s].min(), min_est=np.nanmin(e[s]) if np.isfinite(e[s]).any() else np.nan,
+                             **(info if name == "UC" else {})))
+    return rows
+
+
+def run(n_rep: int = 1000, workers: int = 4, only=None):
+    OUT.mkdir(parents=True, exist_ok=True)
+    for d in designs():
+        if only and not any(d["id"].startswith(o) for o in only):
+            continue
+        f = OUT / f"raw_{d['id']}.csv"
+        if f.exists() and len(pd.read_csv(f)) == n_rep * len(FILTERS) * len(TARGETS):
+            continue
+        with Pool(workers, initializer=_single_thread) as p:
+            out = p.map(one, [(d, r) for r in range(n_rep)], chunksize=10)
+        pd.DataFrame([r for x in out for r in x]).to_csv(f, index=False, float_format="%.6f")
+        print(d["id"], "done", flush=True)
+
+
+def summarise():
+    rows = []
+    for d in designs():
+        f = OUT / f"raw_{d['id']}.csv"
+        if not f.exists():
+            continue
+        df = pd.read_csv(f)
+        for (target, name), g in df.groupby(["target", "filter"], sort=False):
+            rows.append(dict(design=d["id"], model=d["model"], tag=d["tag"], target=target, filter=name,
+                             n=len(g), failed=int(g["rmse"].isna().sum()),
+                             mean_true=g["mean_true"].mean(), mean_err=g["mean_err"].mean(),
+                             rmse=g["rmse"].mean(),
+                             rmse_se=g["rmse"].std(ddof=1) / np.sqrt(g["rmse"].notna().sum()),
+                             corr=g["corr"].mean(), sd_true=g["sd_true"].mean(),
+                             sd_ratio=(g["sd_est"] / g["sd_true"]).mean(),
+                             skew_est=g["skew_est"].mean(), skew_true=g["skew_true"].mean(),
+                             pos_est=g["pos_est"].mean(), pos_true=g["pos_true"].mean(),
+                             end_rmse=np.sqrt((g["end_err"] ** 2).mean()),
+                             bound_share=g["bound_share"].mean(), bound_true=g["bound_true"].mean(),
+                             bound_err=g["bound_err"].mean(),
+                             min_true=g["min_true"].mean(), min_est=g["min_est"].mean()))
+    s = pd.DataFrame(rows)
+    s.to_csv(OUT / "summary.csv", index=False, float_format="%.4f")
+    return s
+
+
+if __name__ == "__main__":
+    n = int(sys.argv[1]) if len(sys.argv) > 1 else 1000
+    w = int(sys.argv[2]) if len(sys.argv) > 2 else 4
+    only = sys.argv[3].split(",") if len(sys.argv) > 3 else None
+    run(n, w, only)
+    summarise()

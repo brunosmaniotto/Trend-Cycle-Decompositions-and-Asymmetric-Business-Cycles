@@ -93,3 +93,27 @@ agrees to 1e-8. Results are in `results/hamilton_*.csv` and `results/us_hamilton
 - 99 series were recomputed with `simsection.refresh()` after the unit-root rule was added. A
   rerun of 20 stored series reproduced them to 5e-7 (the rounding of the CSV files).
 - Tests: 26 pass (three added).
+
+## Structural models: New Keynesian model with and without the zero lower bound (2026-12-12)
+
+- `qhp/nk.py`: three-equation New Keynesian model driven by a natural-rate shock. Without the
+  bound the grid solution equals the textbook linear one. With the bound the model is solved
+  globally by time iteration on a 201-point Rouwenhorst grid. Errors in the Euler equation for
+  the continuous shock, by Gauss-Hermite quadrature, are below 0.02 percent of output.
+- A first version found the binding states by guess and verify. It cycled for every calibration
+  and was replaced. Time iteration converges when an equilibrium exists and diverges when it
+  does not; `solve` raises in that case. No equilibrium exists at persistence 0.9 with the
+  other parameters as set, nor at 0.8 with shock sd 0.6 or more.
+- Parameters: beta .99, sigma 1, kappa .024, rule coefficients 1.5 and .125, steady-state
+  nominal rate 100 (1/beta - 1) = 1.01 percent a quarter. Designs: base (persistence .8, shock
+  sd .5, at the bound in 8 percent of quarters), severe (.85, .35, 15 percent, close to the
+  largest variance with an equilibrium), tech (base with a quarter of the natural-rate variance
+  from stationary technology).
+- `qhp/modelsection.py`: the section's run, six designs (three with the bound, each with a twin
+  without it on the same shocks), 1,000 series, four filters, two targets (deviation from trend
+  and the model's gap). Output in `results/models/`.
+- `qhp/simsection.py`: the statistics moved into a function `score`, shared with the models
+  run. A rerun of 12 stored series reproduced the stored values to 5e-7.
+- With the bound the mean gap is between -0.02 and -0.07: the Phillips curve gives
+  E x = (1 - beta) E pi / kappa. The bound skews the gap and leaves its mean near zero.
+- Tests: 30 pass (four added).
