@@ -17,6 +17,9 @@ Trend processes
              the HP filter is the optimal linear smoother
     "linear" deterministic straight line
     "rw"     random walk with drift, innovation sd sigma_eta
+    "breaks" piecewise-linear: growth changes by N(0, sigma_break^2) with probability
+             break_prob per quarter. The defaults give one break every 15 years on
+             average and the same variance of second differences as "i2".
 
 Calibration (see calibration.py, sample 1949Q1-2019Q4, values in results/calibration.json):
     sigma_zeta, g0    sd of the second difference, and mean growth, of 100 x log CBO potential
@@ -36,6 +39,8 @@ class Calibration:
     g0: float = 0.7845
     sigma_eta: float = 0.5306
     sigma_u: float = 0.0   # sd of white noise added to the cycle (robustness only)
+    break_prob: float = 1.0 / 60.0
+    sigma_break: float = 0.3328   # sigma_zeta * sqrt(60)
 
     @property
     def sd_z(self) -> float:
@@ -69,6 +74,10 @@ def simulate(T: int, kappa: float, trend: str, rng: np.random.Generator,
         tr = cal.g0 * np.arange(1, T + 1, dtype=float)
     elif trend == "rw":
         tr = np.cumsum(cal.g0 + cal.sigma_eta * shocks)
+    elif trend == "breaks":
+        hit = rng.random(T) < cal.break_prob
+        jumps = rng.normal(0.0, cal.sigma_break, T)
+        tr = np.cumsum(cal.g0 + np.cumsum(np.where(hit, jumps, 0.0)))
     else:
         raise ValueError(f"unknown trend {trend!r}")
     return tr + cycle, tr, cycle
