@@ -12,6 +12,10 @@ Models so far
     dns   the same paper's model as published: match-specific productivity, endogenous
           separations, wage floor on ongoing and hiring wages; printed parameters; checked
           against the paper's Table 3 and calibration targets (qhp/dns.py)
+    af    Abbritti and Fahr (2013): New Keynesian model with search frictions and an asymmetric
+          cost of adjusting nominal wages, second-order perturbation as in the paper; natural
+          output is output with flexible prices and wages and the same shocks; checked against
+          the paper's Tables 5 and 6 (qhp/abbritti_fahr.py)
 
 Each model with the bound has a twin without it that uses the same parameters and the
 same shocks (same seed), so the two differ only in the constraint. Without its floor the
@@ -27,6 +31,10 @@ Designs
              full-employment wage rises above the floor), rho = 0.80, sigma_eps = 1: the floor
              binds in about 27, 46 and 57 percent of quarters
     pi2, pi3, pi4   pluck and dns with inflation of 2, 3 and 4 percent a year (2 is the paper's)
+    af_base  the paper's calibration (technology, preference and monetary shocks)
+    af_av    shocks in the manner of Aiyar and Voigts (2019): a risk-premium shock and small
+             technology shocks, gap sd 1.77 and autocorrelation 0.61; their mean gap of -1.02
+             is not reproduced (-0.6 here), so this design is ours, not theirs
 
 Output is 100 x log: trend (the I(2) trend of dgp.py, same calibration) + natural-output
 deviation + gap. Every filter is scored against two targets:
@@ -36,7 +44,8 @@ The two are the same series unless technology moves natural output (tech designs
 
 Statistics are those of simsection.py on the same interior sample (12 quarters dropped at
 each end), plus the share of quarters in which the constraint binds (the bound on the
-interest rate, or the wage floor) and the mean error in those quarters.
+interest rate, or the wage floor; in af, quarters in which the nominal wage grows by less
+than in the steady state) and the mean error in those quarters.
 
 Replication r uses default_rng([20261214, r]) in every design.
 
@@ -54,6 +63,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from .abbritti_fahr import AV_SHOCKS, AFParams, simulate_af
 from .dnwr import DNWRParams, simulate_dnwr
 from .dns import DNSParams, simulate_dns
 from .dns import solve as solve_dns
@@ -81,6 +91,8 @@ def designs():
         d.append(dict(id=f"pluck_{tag}", model="pluck", tag=tag, infl=infl, T=304))
     for tag, infl in (("pi2", 1.02), ("pi3", 1.03), ("pi4", 1.04)):
         d.append(dict(id=f"dns_{tag}", model="dns", tag=tag, infl=infl, T=304))
+    for tag in ("base", "av"):
+        d.append(dict(id=f"af_{tag}", model="af", tag=tag, T=304))
     return d
 
 
@@ -109,6 +121,9 @@ def _dns_solution(infl):
 
 
 def draw(design, rep):
+    if design["model"] == "af":
+        p = AFParams(**AV_SHOCKS) if design["tag"] == "av" else AFParams()
+        return simulate_af(design["T"], np.random.default_rng([20261214, rep]), p)
     if design["model"] == "dns":
         p, sol = _dns_solution(design["infl"])
         return simulate_dns(design["T"], np.random.default_rng([20261214, rep]), sol, p)

@@ -249,7 +249,8 @@ def test_no_equilibrium_is_reported_not_returned():
 def test_model_section_twins_share_shocks_and_targets_differ_only_with_technology():
     from qhp import modelsection as M
     ds = {d["id"]: d for d in M.designs()}
-    assert len(ds) == 15 and sum(d["model"] == "dnwr" for d in ds.values()) == 3 and sum(d["model"] == "dns" for d in ds.values()) == 3
+    assert len(ds) == 17 and sum(d["model"] == "dnwr" for d in ds.values()) == 3 and sum(d["model"] == "dns" for d in ds.values()) == 3
+    assert sum(d["model"] == "af" for d in ds.values()) == 2
     a, b = M.draw(ds["nk_base"], 3), M.draw(ds["zlb_base"], 3)
     assert np.array_equal(a["r"], b["r"]) and np.array_equal(a["trend"], b["trend"])
     assert not a["natural"].any() and np.allclose(b["y"], b["trend"] + b["gap"])
@@ -358,3 +359,74 @@ def test_published_plucking_model_against_the_paper():
     nash, paper, coded = nash_path(la, sols, ps), floor_path(la, sols, ps), floor_path(la, sols, ps, as_coded=True)
     assert (paper["u"][300:] > nash["u"][300:]).all() and (paper["y"][300:] < nash["y"][300:]).all()
     assert coded["u"][300:].mean() < paper["u"][300:].mean()
+
+
+def test_second_order_perturbation_on_a_model_with_a_known_solution():
+    # Growth model with log utility and full depreciation: c = (1 - a b) z k^a, k' = a b z k^a exactly.
+    from qhp.perturb import derivatives, exp, log, simulate, solve_second_order
+    a, b, rho, sd = 0.36, 0.95, 0.9, 0.02
+
+    def f(yp, y, xp, x):
+        return [1.0 / y[0] - b * a * exp(xp[1]) * xp[0] ** (a - 1.0) / yp[0],
+                y[0] + xp[0] - exp(x[1]) * x[0] ** a,
+                xp[1] - rho * x[1]]
+
+    k = (a * b) ** (1.0 / (1.0 - a))
+    sol = solve_second_order(f, [(1.0 - a * b) * k ** a], [k, 0.0], [[0.0], [sd]])
+    val, jac, hes = derivatives(lambda v: [a * b * exp(v[1]) * v[0] ** a, a * b * exp(rho * v[1]) + log(v[0]) / v[0]], [k, 0.0])
+    assert np.allclose(sol.hx[0], jac[0]) and np.allclose(sol.hxx[0], hes[0])           # capital rule
+    assert np.allclose(sol.gx[0], jac[0] * (1 - a * b) / (a * b)) and np.allclose(sol.gxx[0], hes[0] * (1 - a * b) / (a * b))
+    assert np.allclose(sol.hx[1], [0.0, rho]) and np.abs(sol.hxx[1]).max() < 1e-12
+    assert np.abs(sol.gss).max() < 1e-10 and np.abs(sol.hss).max() < 1e-10            # the exact rules do not depend on risk
+    # hand-checked derivatives of the second test function at (k, 0)
+    assert np.isclose(jac[1][0], (1.0 - np.log(k)) / k ** 2) and np.isclose(hes[1][1, 1], a * b * rho ** 2)
+    assert np.isclose(hes[1][0, 0], (2.0 * np.log(k) - 3.0) / k ** 3)
+    x, y = simulate(sol, np.random.default_rng(0).standard_normal((500, 1)))
+    exact = (1.0 - a * b) * np.exp(x[:, 1]) * x[:, 0] ** a
+    x1, y1 = simulate(sol, np.random.default_rng(0).standard_normal((500, 1)), order=1)
+    exact1 = (1.0 - a * b) * np.exp(x1[:, 1]) * x1[:, 0] ** a
+    assert np.abs(y[:, 0] - exact).max() < 1e-3 and np.abs(y[:, 0] - exact).max() < 0.2 * np.abs(y1[:, 0] - exact1).max()
+    assert np.abs(x[0] - [k, sd * np.random.default_rng(0).standard_normal()]).max() < 1e-12
+    with pytest.raises(ValueError):
+        solve_second_order(f, [1.0], [k, 0.0], [[0.0], [sd]])                           # not a steady state
+    explosive = lambda yp, y, xp, x: [yp[0] - 0.5 * y[0] - x[0], xp[0] - 1.2 * x[0]]    # noqa: E731
+    with pytest.raises(ValueError):
+        solve_second_order(explosive, [0.0], [0.0], [[1.0]])
+
+
+def test_abbritti_fahr_against_dynare_and_the_paper():
+    from qhp.abbritti_fahr import AV_SHOCKS, AFParams, IY, paths, simulate_af, solve, steady_state
+    p = AFParams()
+    ys, xs, k3 = steady_state(p)
+    # numbers stated in the paper: separation rate 0.053, matching efficiency 0.62, replacement ratio 0.66,
+    # and steady-state output "around 2" (Aiyar and Voigts)
+    assert abs(k3.rho - 0.053) < 5e-4 and abs(k3.mbar - 0.62) < 5e-3 and abs(k3.b_ratio - 0.66) < 0.01 and abs(k3.y - 2.07) < 0.01
+    sol = solve(p)
+    assert (sol.eigenvalues < 1).sum() == len(xs)
+    # the same shocks through Dynare 6.0 (order 2, pruning), scratch/abbritti_fahr.mod
+    ref = pd.read_csv(ROOT / "tests" / "data" / "abbritti_fahr_dynare.csv")
+    e = np.column_stack([ref["ez"] / p.sd_z, ref["eF"] / p.sd_f, ref["em"] / p.sd_m, np.zeros(len(ref))])
+    out = paths(sol, e, p)
+    for k in ("c", "h", "w", "Pi", "y", "n", "tau"):
+        assert np.abs(out[k] - ref[k].to_numpy()).max() < 1e-9, k
+    # moments: Table 5 has an output sd of 1.26 (1.17 symmetric); Table 6 a skewness of annual growth of
+    # -0.36 for output and 1.06 for wage inflation, and about zero with symmetric costs
+    from scipy.stats import skew
+    e = np.random.default_rng(5).standard_normal((40200, 4))
+    stats = {}
+    for name, q in (("dnwr", p), ("sym", AFParams(psi=0.0))):
+        a = {k: v[200:] for k, v in paths(solve(q), e, q).items()}
+        ly = 100.0 * np.log(a["y"])
+        sd = np.concatenate([hp_filter(ly[j:j + 4000])[1] for j in range(0, 40000, 4000)]).std()
+        stats[name] = (sd, skew(ly[4:] - ly[:-4]), skew(np.convolve(np.log(a["Om"]), np.ones(4), "valid")))
+    assert 1.15 < stats["dnwr"][0] < 1.30 and 1.07 < stats["sym"][0] < 1.20 and stats["dnwr"][0] > stats["sym"][0]
+    assert -0.50 < stats["dnwr"][1] < -0.25 and 0.8 < stats["dnwr"][2] < 1.5
+    assert abs(stats["sym"][1]) < 0.08 and abs(stats["sym"][2]) < 0.15
+    # the flexible economy has no nominal side in its real variables: the monetary shock does not move output
+    flex = solve(p.flexible())
+    assert np.abs(flex.gx[IY["y"], -2]).max() < 1e-10 and np.abs(flex.gx[IY["h"], -2]) < 1e-10
+    for q, lo, hi in ((p, -0.6, -0.1), (AFParams(**AV_SHOCKS), -1.0, -0.3)):
+        g = np.concatenate([simulate_af(304, np.random.default_rng([7, r]), q)["gap"] for r in range(40)])
+        assert lo < g.mean() < hi and skew(g) < -0.5
+    s = simulate_af(304, np.random.default_rng(1), p)
+    assert np.allclose(s["y"], s["trend"] + s["natural"] + s["gap"]) and s["at_bound"].dtype == bool and 6 < s["u"].mean() < 12

@@ -216,3 +216,91 @@ agrees to 1e-8. Results are in `results/hamilton_*.csv` and `results/us_hamilton
   3.60, 2.66, 2.41 (see summary.csv for the other filters). Exploratory, 200 series:
   `scratch/models_tuning_check_dns.csv` (likelihood rule takes 30, 16, 12 percent off HP's
   RMSE; mode rule 11, 7, 6) and `scratch/models_repair_check_dns.csv`.
+
+## Structural models: Abbritti and Fahr (2013) as published (2026-12-13)
+
+- `qhp/perturb.py` (new): second-order perturbation of a model written as
+  E f(y', y, x', x) = 0 (Schmitt-Grohé and Uribe 2004), with exact derivatives from a small
+  forward-mode differentiation class, the first order by generalised Schur decomposition, and
+  the pruned simulation of Kim, Kim, Schaumburg and Sims (2008). No dependency beyond numpy
+  and scipy. Tested on the growth model with log utility and full depreciation, whose
+  decision rules are known in closed form.
+- `qhp/abbritti_fahr.py` (new): Abbritti and Fahr (2013, JME 60(7)), built from the working
+  paper (ECB WP 1321, equations (1) to (11), Table 4): search frictions, capital, Rotemberg
+  prices, an asymmetric (Linex) cost of adjusting nominal wages, Nash bargaining over wages and
+  hours. Printed parameters. The published JME text was not available; the working paper was.
+- The paper solves the model by second-order approximation, and with psi = 35,000 that
+  approximation IS the model: the exact cost function differs from its second-order expansion
+  a fraction of a percent away from the steady state (the expansion's marginal cost of a wage
+  rise turns negative above 0.14 percent a quarter over the steady-state rate). Only the
+  curvature phi_w and the third derivative psi of the cost enter. Without pruning the
+  simulation explodes within 40 quarters, so the authors must have pruned.
+- Cross-check with Dynare 6.0 under Octave 8.4 (`scratch/abbritti_fahr.mod`, my transcription
+  of the same equations, run once in the cloud container): same eigenvalues, and on Dynare's
+  own shocks the Python paths equal Dynare's to 1e-11 over 100,200 quarters
+  (`tests/data/abbritti_fahr_dynare.csv` keeps the first 60). Dynare is not needed to run
+  anything. This checks the solver, not my reading of the paper.
+- Verification against the paper, `scratch/abbritti_fahr_check.py`, 100,000 quarters,
+  HP-filtered logs (their Table 5) and skewness of annual log changes (their Table 6):
+
+  | | Paper, DNWR | Here | Paper, symmetric | Here |
+  |---|---|---|---|---|
+  | sd output | 1.26 | 1.22 | 1.17 | 1.13 |
+  | sd wage inflation | 0.82 | 0.78 | 0.32 | 0.31 |
+  | sd inflation | 0.47 | 0.46 | 0.47 | 0.45 |
+  | sd real wage | 0.93 | 0.88 | 0.50 | 0.49 |
+  | sd unemployment | 4.59 | 4.46 | 3.94 | 3.81 |
+  | sd hours | 0.83 | 0.78 | 0.70 | 0.65 |
+  | sd employment | 0.47 | 0.46 | 0.39 | 0.38 |
+  | sd vacancies | 10.67 | 10.13 | 8.97 | 8.57 |
+  | sd investment | 3.81 | 3.44 | 3.60 | 3.25 |
+  | corr with output: wage inflation, inflation, real wage | 0.16, 0.39, -0.11 | 0.16, 0.37, -0.09 | 0.74, 0.49, 0.39 | 0.73, 0.46, 0.42 |
+  | corr with output: unemployment, hours, investment | -0.83, 0.73, 0.69 | -0.82, 0.71, 0.67 | -0.83, 0.68, 0.65 | -0.82, 0.66, 0.62 |
+  | skewness: output, employment, unemployment | -0.36, -0.56, 0.54 | -0.36, -0.51, 0.49 | about 0 | -0.01, 0.05, -0.05 |
+  | skewness: wage inflation, inflation, real wage | 1.06, 0.48, 0.12 | 1.24, 0.47, 0.16 | about 0 | 0.04, 0.07, 0.01 |
+  | skewness: vacancies (level), investment, hours | -0.59, -0.08, -0.06 | -1.26, -0.10, -0.04 | about 0 | 0.04, -0.05, 0.01 |
+  | corr of wage and price inflation | 0.40 | 0.50 | | 0.77 |
+
+  Standard deviations are 2 to 6 percent below the printed ones (investment 10 percent) in
+  both versions, with ratios to output and correlations within 0.03 (investment: 2.81 against
+  3.02). The differences are not sampling error and do not come from approximating in logs
+  instead of levels (tried) or from pruning. An investment cost of 5 instead of the printed 6
+  brings every standard deviation within 3 percent; the paper says the preference shock was
+  set to hit the output sd, and the printed 1.2 percent is rounded. Not resolved, and no code
+  from the authors was found. Two misses that are larger: the skewness of vacancies and the
+  correlation of wage and price inflation (the target that psi was chosen for).
+- Typo noted: Table 4 prints 0.3 for the production function; the text gives the elasticity of
+  output to hours as 0.7. The rule's response to output growth is zero in the baseline. Trend
+  inflation is not stated and is immaterial if the wage cost is centred at steady-state wage
+  growth (assumed).
+- Output gap, defined as in Aiyar and Voigts (2019): output against the economy with flexible
+  prices and wages and the same shocks. At the published shocks: mean -0.30, sd 1.02, skewness
+  -1.35, positive in 44 percent of quarters; natural output has a sd of 2.65 around its steady
+  state (technology shocks, autocorrelation 0.95), so the deviation of output from trend is
+  mostly natural output and close to symmetric. With symmetric wage costs the gap has mean
+  -0.10 and no skewness. Without the monetary shock the gap sd is 0.60; Aiyar and Voigts
+  report 0.55 for "the original shock calibration" of their version.
+- Aiyar and Voigts' own exercise is NOT reproduced. They use a risk-premium shock in place of
+  the preference shock, no monetary shock, and set the shocks to a gap sd of 1.77 and
+  autocorrelation 0.61 and a natural-output sd of 0.3. Doing the same here (`AV_SHOCKS`:
+  rho_b 0.84, sd_b 0.26 percent, sd_z 0.06 percent) gives a mean gap of -0.60 over 100,000
+  quarters; they report -1.02 and a shock sd of 33 basis points. Matching annual moments
+  instead gives -0.66. Their steady-state output ("around 2") is the same as here (2.07).
+  Their version of the model may be the JME one and their code is not public as far as I
+  could find. The design `af_av` is therefore ours, in their manner.
+- `qhp/modelsection.py`: designs af_base and af_av (17 designs). Results, 1,000 series each,
+  `results/models/raw_af_{base,av}.csv`. af_base: level miss 0.28 for every filter; against the
+  model gap HP has RMSE 1.04 with a gap sd of 0.98 (correlation 0.62, technology leaks into
+  the cycle), Hamilton 2.55; against the deviation from trend HP 2.51, Hamilton 3.25. af_av:
+  mean -0.58, sd 1.76, skewness -1.37; RMSE HP 1.09, Baxter-King 1.42, Hamilton 2.29,
+  UC 1.19; level miss 0.58 to 0.61; HP keeps 80 percent of the skewness, Hamilton 20; the
+  filters call 52 to 57 percent of quarters positive (truth 44).
+- Exploratory, 200 series (`scratch/models_tuning_check_af.csv`, `models_repair_check_af.csv`),
+  RMSE against the deviation from trend. af_av: HP 1.12, quantile HP at 0.65 0.83, at 0.80
+  0.96, at 0.95 1.35; mode rule 0.85, oracle 0.78, likelihood rule 1.13 (it picks 0.80 to 0.95
+  in 96 percent of series: it reads the skewness as a displaced centre, as it did at the zero
+  lower bound). af_base: no quantile helps (HP 2.51, likelihood rule 2.58, mode rule 2.53).
+  So the two rules rank in the opposite order to the plucking model, where the likelihood rule
+  did better.
+- Tests: 35 pass (two added; the three new or affected ones were run after the change, the
+  other 32 were not rerun because nothing they use changed).
