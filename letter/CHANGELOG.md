@@ -156,3 +156,58 @@ agrees to 1e-8. Results are in `results/hamilton_*.csv` and `results/us_hamilton
 - `qhp/modelsection.py`: three designs added (twelve in all). The two scratch checks of the
   repair now score against the deviation from trend, which is the gap in the other models.
 - Tests: 32 pass (one added).
+
+## Structural models: the plucking model as published (2026-12-13)
+
+- `qhp/dns.py`: Dupraz, Nakamura and Steinsson (2025, JME 152) as published: match-specific
+  productivity, endogenous separations, wage floor on ongoing and hiring wages. Built from the
+  paper and its online appendix B, printed parameters (their Table 2), grids as in the
+  appendix (11 points for A, 201 for x, 401 for the wage). `qhp/plucking.py` (the version
+  without match heterogeneity) stays as a simpler comparison.
+- Verification against the paper, with the authors' own statistics (median over samples of
+  866 months; port of their findpeaksandtroughs.m, contractionsexpansions.m, truncation.m and
+  dopluckingregressions.m in `turning_points` and `cycle_statistics`):
+
+  | | Paper | Here |
+  |---|---|---|
+  | Flexible wages: unemployment mean, sd, exit rate | 5.7, 1.6, 2.0 | 5.70, 1.61, 2.01 |
+  | Flexible wages: expansion on contraction, slope and R2 | 0.35, 0.16 | 0.33, 0.13 |
+  | Flexible wages: contraction on expansion, slope and R2 | -0.04, 0.07 | -0.05, 0.05 |
+  | Flexible wages: speed (points a year), duration (months) | 1.56, 1.56; 35.8, 36.1 | 1.67, 1.66; 32.9, 34.5 |
+  | Steady-state unemployment, wage-floor parameters | 3.1 | 3.10 |
+  | Wage floor: unemployment mean, sd, exit rate | 5.7, 1.6, 2.0 | 5.81, 1.50, 1.99 |
+  | Wage floor: expansion on contraction, slope and R2 | 0.64, 0.42 | 0.61, 0.39 |
+  | Wage floor: contraction on expansion, slope and R2 | -0.05, 0.04 | -0.03, 0.03 |
+  | Wage floor: speed of expansions, contractions | 2.53, 4.56 | 2.71, 4.87 |
+  | Wage floor: duration of expansions, contractions | 27.4, 18.3 | 24.9, 16.7 |
+  | Wage floor, shocks 50 percent larger: mean unemployment | 12.3 | 12.4 |
+
+  Flexible wages: 600 samples. Wage floor: 300 samples. The paper uses 5,000.
+- Three things had to be learned from the authors' replication package
+  (eml.berkeley.edu/~enakamura/papers/pluckingReplication.zip, read 2026-12-12, not run: no
+  Matlab here), because the paper does not state them:
+  1. Productivity A is simulated as a continuous AR(1) and the solution is interpolated
+     between the 11 grid points. Simulating A as the 11-state Markov chain gives unemployment
+     a sd of 3.6 instead of 1.6, because every move of the chain is a jump of three
+     innovation standard deviations and the wage floor binds hard at each.
+  2. The calibration targets are moments over whole samples; the statistics of Table 3 leave
+     out expansions and contractions of 6.5 points or more.
+  3. In simulate.m the value of a match (for the firing decision and for vacancy posting) is
+     read at the current wage on a grid that the solution defines over last month's wage, so
+     a wage held up by the floor is valued as if eroded by one more month of inflation. This
+     differs from equations (B.3)-(B.4) and (13)-(14). `floor_path(..., as_coded=True)`
+     reproduces it and gives the column above. Built from the equations alone
+     (`as_coded=False`) the model gives unemployment 6.08, sd 1.76, exit rate 2.04, slopes
+     0.63 and -0.03, speeds 3.54 and 6.91, durations 17.9 and 10.9; with gamma 0.425 and
+     sigma_a 1.455 percent, inside the rounding of the printed 0.43 and 1.5, it gives 5.72,
+     1.58, 1.99. This reading of their code was not confirmed with the authors.
+- Not reproduced from their code: the wage grid (theirs runs from 1 - 4(sigma_a + sigma_x) to
+  1 + 4(sigma_a + sigma_x), step 0.0006; here from the lowest to the highest Nash wage, step
+  0.0002) and their conventions at grid nodes. These are the likely source of what is left
+  (durations 9 percent shorter than printed).
+- An earlier error in this file's first draft, found by this check: none of the equations,
+  but the first simulation used the Markov chain for A (item 1).
+- `qhp/modelsection.py`: designs dns_pi2, dns_pi3, dns_pi4 (as_coded, printed parameters;
+  2 percent inflation is the paper's). Natural output is the flexible-wage economy with the
+  same bargaining power and the same shocks.
+- Tests: 33 pass (one added).

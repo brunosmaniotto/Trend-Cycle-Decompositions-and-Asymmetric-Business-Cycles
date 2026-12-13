@@ -9,6 +9,9 @@ Models so far
     pluck search and matching with downward nominal wage rigidity (Dupraz, Nakamura and
           Steinsson 2025, without match heterogeneity), monthly, averaged to quarters: natural
           output moves with productivity and the gap to it is never positive (qhp/plucking.py)
+    dns   the same paper's model as published: match-specific productivity, endogenous
+          separations, wage floor on ongoing and hiring wages; printed parameters; checked
+          against the paper's Table 3 and calibration targets (qhp/dns.py)
 
 Each model with the bound has a twin without it that uses the same parameters and the
 same shocks (same seed), so the two differ only in the constraint. Without its floor the
@@ -23,7 +26,7 @@ Designs
     d20, d10, d05   dnwr with delta = 2, 1 and 0.5 percent a quarter (the rate at which the
              full-employment wage rises above the floor), rho = 0.80, sigma_eps = 1: the floor
              binds in about 27, 46 and 57 percent of quarters
-    pi2, pi3, pi4   pluck with inflation of 2, 3 and 4 percent a year
+    pi2, pi3, pi4   pluck and dns with inflation of 2, 3 and 4 percent a year (2 is the paper's)
 
 Output is 100 x log: trend (the I(2) trend of dgp.py, same calibration) + natural-output
 deviation + gap. Every filter is scored against two targets:
@@ -52,6 +55,8 @@ import numpy as np
 import pandas as pd
 
 from .dnwr import DNWRParams, simulate_dnwr
+from .dns import DNSParams, simulate_dns
+from .dns import solve as solve_dns
 from .dnwr import solve as solve_dnwr
 from .nk import NKParams, simulate_nk, solve
 from .plucking import PluckParams, simulate_pluck
@@ -74,6 +79,8 @@ def designs():
         d.append(dict(id=f"dnwr_{tag}", model="dnwr", tag=tag, delta=delta, rho=0.80, sigma_eps=1.0, T=304))
     for tag, infl in (("pi2", 1.02), ("pi3", 1.03), ("pi4", 1.04)):
         d.append(dict(id=f"pluck_{tag}", model="pluck", tag=tag, infl=infl, T=304))
+    for tag, infl in (("pi2", 1.02), ("pi3", 1.03), ("pi4", 1.04)):
+        d.append(dict(id=f"dns_{tag}", model="dns", tag=tag, infl=infl, T=304))
     return d
 
 
@@ -95,7 +102,16 @@ def _pluck_solution(infl):
     return p, solve_pluck(p)
 
 
+@lru_cache(maxsize=None)
+def _dns_solution(infl):
+    p = DNSParams(infl=infl ** (1.0 / 12.0))
+    return p, solve_dns(p, tol=1e-8)
+
+
 def draw(design, rep):
+    if design["model"] == "dns":
+        p, sol = _dns_solution(design["infl"])
+        return simulate_dns(design["T"], np.random.default_rng([20261214, rep]), sol, p)
     if design["model"] == "pluck":
         p, sol = _pluck_solution(design["infl"])
         return simulate_pluck(design["T"], np.random.default_rng([20261214, rep]), sol, p)

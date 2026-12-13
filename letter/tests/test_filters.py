@@ -249,7 +249,7 @@ def test_no_equilibrium_is_reported_not_returned():
 def test_model_section_twins_share_shocks_and_targets_differ_only_with_technology():
     from qhp import modelsection as M
     ds = {d["id"]: d for d in M.designs()}
-    assert len(ds) == 12 and sum(d["model"] == "dnwr" for d in ds.values()) == 3
+    assert len(ds) == 15 and sum(d["model"] == "dnwr" for d in ds.values()) == 3 and sum(d["model"] == "dns" for d in ds.values()) == 3
     a, b = M.draw(ds["nk_base"], 3), M.draw(ds["zlb_base"], 3)
     assert np.array_equal(a["r"], b["r"]) and np.array_equal(a["trend"], b["trend"])
     assert not a["natural"].any() and np.allclose(b["y"], b["trend"] + b["gap"])
@@ -315,3 +315,46 @@ def test_plucking_model_solution_and_calibration():
     out = simulate_pluck(304, np.random.default_rng([20261214, 0]), sol, p)
     assert np.allclose(out["y"], out["trend"] + out["natural"] + out["gap"]) and out["gap"].max() < 0
     assert out["natural"].std() > 1.0 and 3.0 < out["u"].mean() < 9.0
+
+
+def test_published_plucking_model_against_the_paper():
+    """Dupraz, Nakamura and Steinsson (2025) as published (qhp/dns.py), against numbers printed
+    in the paper: steady-state unemployment 3.1 percent with the wage-floor parameters, and
+    the calibration targets of the flexible-wage version (5.7, 1.6, 2.0)."""
+    from dataclasses import replace
+
+    from qhp.dns import (DNSParams, cycle_statistics, floor_path, nash_path, nash_steady_output,
+                         productivity_path, solve, turning_points)
+
+    p = DNSParams()
+    sol = solve(p, wage_floor=False)
+    assert abs(100 * nash_steady_output(sol, p)[1] - 3.1) < 0.05
+    assert abs(100 * sol["fN"][p.n_a // 2] - 45.6) < 0.5          # steady-state finding rate in their Fig. 5
+
+    pn = replace(p, gamma=0.57, sd_a=0.016, sd_x=0.021)
+    soln = solve(pn, wage_floor=False)
+    S = 150
+    la = productivity_path(866 * S, np.random.default_rng(3), soln, pn, 300)
+    m = nash_path(la, soln, pn)
+    u = 100 * m["u"][300:].reshape(S, 866)
+    sbar = 100 * ((1 - m["f"]) * m["s"])[300:].reshape(S, 866)
+    st = [cycle_statistics(a, max_size=np.inf, extra=dict(sbar=b)) for a, b in zip(u, sbar)]
+    med = lambda k: np.nanmedian([s[k] for s in st])
+    assert abs(med("mean") - 5.7) < 0.15 and abs(med("sd") - 1.6) < 0.15 and abs(med("sbar") - 2.0) < 0.05
+
+    # the dating rule on a series worked out by hand
+    hand = np.array([4, 3.5, 3.6, 4, 5.2, 6, 5.8, 6.3, 5, 4.6, 4.9, 4.2, 4.0, 4.4, 6.0])
+    pk, tr = turning_points(hand)
+    assert pk.tolist() == [1, 12] and tr.tolist() == [7, 14]
+
+    # wage floor on a small grid: the firm's value is below the Nash value and falls with the
+    # wage, employment is below the flexible-wage economy, and the authors' valuation of a
+    # stuck wage (one more month of erosion) lowers unemployment
+    ps = replace(p, n_x=81, n_w=161)
+    sols = solve(ps, tol=1e-7)
+    assert (sols["J"] <= sols["JN"][:, :, None] + 1e-9).all()
+    assert (np.diff(sols["J"], axis=2) <= 1e-12).all()
+    la = productivity_path(1500, np.random.default_rng(5), sols, ps, 300)
+    nash, paper, coded = nash_path(la, sols, ps), floor_path(la, sols, ps), floor_path(la, sols, ps, as_coded=True)
+    assert (paper["u"][300:] > nash["u"][300:]).all() and (paper["y"][300:] < nash["y"][300:]).all()
+    assert coded["u"][300:].mean() < paper["u"][300:].mean()
