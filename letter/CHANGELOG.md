@@ -876,3 +876,4 @@ New module `qhp/learnedrealtime.py`, results in `results/learned/end_raw.csv.gz`
 - Limits: final-vintage data; the "final" estimate comes from a different network; agreement with the CBO gap is not accuracy.
 - Bibliography: pages of Yamada (2023) added (1631-1645, as listed on RePEc). The article number of Dupraz, Nakamura and Steinsson (2025) is still missing.
 - Test `test_learned_filter_at_the_end_of_the_sample` (52 tests in all).
+- Read-through of draft 4 against its own tables. Corrected: the abstract and the conclusion said the mean error "equals" (and "exactly") the mean of the cycle, now "to within 0.05" as in the introduction; Section 4.2 says why the equality is not exact (12 quarters left out at each end); Section 8.1 said five training mixes and lists four; Section 3 gave one true skewness for two designs. The abstract now covers Sections 7 and 8.
