@@ -928,3 +928,17 @@ Henderson (1924) and of Randles et al. (1980), and the year of Whittaker's
 paper (the publisher dates volume 41 to 1922, the literature cites 1923). The
 published Aiyar and Voigts article itself is still unread; the publisher's page
 refused the request.
+
+### Aiyar and Voigts settled on the working-paper versions
+
+Bruno (13 December): the published article cannot be obtained, use the working
+paper. The introduction cites the published article and a footnote says that
+our account follows the working-paper versions (IMF WP 19/183 and a version of
+February 2022). The February 2022 version was read through an automatic reader
+(the direct download was refused), so no number of theirs is quoted in the
+introduction. What it covers, as read: two-sided HP filter and the IMF
+multivariate filter on the Abbritti-Fahr model; a one-sided HP filter inside a
+policy rule; no Hamilton, band-pass or unobserved-components filter on
+simulated data; no test of asymmetry; mean gap -1.08 before and -0.46 after a
+correction for uncertainty. The positioning paragraph was rewritten to match,
+and the open-point box on the unread article was removed.
