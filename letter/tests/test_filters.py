@@ -249,7 +249,7 @@ def test_no_equilibrium_is_reported_not_returned():
 def test_model_section_twins_share_shocks_and_targets_differ_only_with_technology():
     from qhp import modelsection as M
     ds = {d["id"]: d for d in M.designs()}
-    assert len(ds) == 20 and sum(d["model"] == "sgu" for d in ds.values()) == 3 and sum(d["model"] == "dnwr" for d in ds.values()) == 3 and sum(d["model"] == "dns" for d in ds.values()) == 3
+    assert len(ds) == 22 and sum(d["model"] == "hns" for d in ds.values()) == 2 and sum(d["model"] == "sgu" for d in ds.values()) == 3 and sum(d["model"] == "dnwr" for d in ds.values()) == 3 and sum(d["model"] == "dns" for d in ds.values()) == 3
     assert sum(d["model"] == "af" for d in ds.values()) == 2
     a, b = M.draw(ds["nk_base"], 3), M.draw(ds["zlb_base"], 3)
     assert np.array_equal(a["r"], b["r"]) and np.array_equal(a["trend"], b["trend"])
@@ -455,3 +455,35 @@ def test_schmitt_grohe_uribe_peg_against_the_authors_numbers():
     s = simulate_sgu(304, np.random.default_rng(2), p)
     assert np.all(s["gap"] <= 1e-9) and np.allclose(s["y"], s["trend"] + s["natural"] + s["gap"]) and s["gap"].mean() < -2.0
     assert np.all(s["gap"][~s["at_bound"]] > -1e-9)
+
+
+def test_hills_nakata_schmidt_lower_bound_model_against_their_table_2():
+    from dataclasses import replace
+    from qhp.hns import (HNSParams, deterministic_steady_state, flexible_price_output, risky_steady_state,
+                         simulate_hns, simulate_paths, solve)
+    p = HNSParams()
+    ss = deterministic_steady_state(p)
+    assert abs(400 * (ss["R"] - 1) - 3.75) < 0.01 and flexible_price_output(p) == 1.0     # their Table 2, first row
+    free = solve(p.without_bound())
+    r = risky_steady_state(free, p.without_bound())
+    assert abs(r["inflation"] - 1.98) < 0.015 and abs(r["output"] + 0.04) < 0.015 and abs(r["rate"] - 3.71) < 0.02
+    sol = solve(p)
+    r = risky_steady_state(sol, p)                                   # theirs: 1.59, 0.15, 2.93
+    assert abs(r["inflation"] - 1.59) < 0.05 and abs(r["output"] - 0.15) < 0.04 and abs(r["rate"] - 2.93) < 0.08
+    m = simulate_paths(400_000, np.random.default_rng(1), sol, p)
+    pi = 400 * (m["Pi"] - 1)
+    assert abs((m["R"] <= 1 + 1e-12).mean() - 0.20) < 0.03 and abs(pi.mean() - 1.45) < 0.08     # theirs: 20 percent, 1.45
+    assert pi.mean() < np.median(pi) and abs(np.median(pi) - r["inflation"]) < 0.03
+    # the equilibrium conditions hold at the grid points: Euler equation residual, by quadrature
+    nodes, wts = np.polynomial.hermite_e.hermegauss(p.n_quad)
+    nxt = 1 + p.rho * (sol.grid[:, None] - 1) + p.sd * nodes[None, :]
+    from qhp.hns import _interp
+    e1 = (1 / _interp(nxt, sol.grid, sol.C) / _interp(nxt, sol.grid, sol.Pi)) @ (wts / wts.sum())
+    assert np.abs(1 / sol.C - p.beta * sol.grid * sol.R * e1).max() < 1e-8
+    # with the printed coefficient of 1.5 the iteration finds no equilibrium with positive rates
+    printed = solve(replace(p, phi_pi=1.5))
+    assert 400 * (printed.Pi.max() - 1) < -10
+    s = simulate_hns(304, np.random.default_rng(3), p)
+    t = simulate_hns(304, np.random.default_rng(3), p.without_bound())
+    assert np.allclose(s["trend"], t["trend"]) and not t["at_bound"].any() and s["at_bound"].any()
+    assert np.all(s["gap"][~s["at_bound"]] > -6) and np.allclose(s["y"], s["trend"] + s["gap"])

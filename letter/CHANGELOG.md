@@ -356,3 +356,55 @@ agrees to 1e-8. Results are in `results/hamilton_*.csv` and `results/us_hamilton
   3.75 (at 0.80: 7.59, 4.75, 3.35); likelihood rule 8.29, 4.64, 3.41 (23, 35, 24 percent off
   HP); mode rule 9.81, 5.82, 3.53 (9, 19, 21); oracle 6.36, 4.17, 3.03.
 - Tests: 36 pass (one added; it and the design-count test were run, the others were not rerun).
+
+## Structural models: the lower bound as published, Hills, Nakata and Schmidt (2019) (2026-12-13)
+
+- `qhp/hns.py` (new): the stylised model of Hills, Nakata and Schmidt (2019, European Economic
+  Review 120; read as FEDS 2019-077, section 3 and appendices A and B): nonlinear New
+  Keynesian model with Rotemberg price costs, a discount-factor shock and a lower bound of
+  zero on the interest rate, solved globally by time iteration on the authors' grid. Its twin
+  has no bound. `qhp/nk.py` (the log-linear three-equation model) stays as the stylised
+  comparison.
+- Verification against their Table 2 and Figure 2 (risky steady state: inflation, output in
+  percent from the deterministic steady state, policy rate; 400,000 quarters for the rest):
+
+  | | Paper | Here |
+  |---|---|---|
+  | Without the bound | 1.98, -0.04, 3.71 | 1.98, -0.04, 3.72 |
+  | With the bound | 1.59, 0.15, 2.93 | 1.56, 0.17, 2.87 |
+  | Share of quarters at the bound | 20 percent | 21 percent |
+  | Mean inflation | 1.45 | 1.41 |
+  | Skewness of inflation | -0.34 | -0.52 |
+
+- Three things the paper does not say, or says differently:
+  1. These numbers need an inflation coefficient of 2 in the rule. Table 1 prints 1.5. In both
+     rows of their Table 2 the wedge of the policy rate (-0.82, -0.04) is exactly twice the
+     wedge of inflation (-0.41, -0.02), which the printed rule cannot produce. With 1.5 the
+     economy without the bound has a risky steady state of 1.93, -0.10, 3.65 and the iteration
+     finds no equilibrium with positive rates when the bound is on. The default here is 2.
+  2. The solution rests on the truncated grid: 201 points on 1 +/- 4 sigma, with sigma the
+     innovation's sd, which is 2.4 unconditional sd, and linear extrapolation beyond. On a grid
+     out to 3 unconditional sd the risky steady state of inflation is 1.47; out to 3.4 or more
+     the iteration finds no equilibrium. The linearised model is at the edge of existence
+     ((1 - rho)(1 - beta rho) = 0.0407 against rho kappa = 0.04). About 1.6 percent of
+     simulated quarters lie outside the grid.
+  3. Numerical settings matter at the level of the remaining differences: with 5 quadrature
+     nodes instead of 21 the risky steady state is 1.59, 0.18, 2.92 and mean inflation 1.44.
+     With an innovation sd of 0.37 instead of 0.38 percent it is 1.73 and the bound binds in 16
+     percent of quarters.
+  The main text's Phillips curve also leaves out the production subsidy that is in appendix A
+  (it changes levels, not dynamics).
+- The output gap is output against flexible-price output, which is constant. Mean 0.19, sd
+  2.00, skewness -0.45 with the bound; mean 0.23, sd 1.55, skewness +0.38 without it. The mean
+  is the effect of 2 percent trend inflation with unindexed price costs (0.17 at the
+  deterministic steady state); the bound lowers it by 0.04. So the bound changes the shape of
+  the gap and not its level, as in the stylised model.
+- `qhp/modelsection.py`: designs hns_elb and hns_free (22 designs), 1,000 series each,
+  `results/models/raw_hns_*.csv`. With the bound: RMSE HP 1.19, Baxter-King 1.39, Hamilton
+  2.46, UC 1.21 (HP: 0.59 of the gap's sd; 0.61 in the twin); skewness kept HP 84 percent,
+  Baxter-King 58, Hamilton 7, UC 82; at the bound the gap is -2.69 and HP is 0.88 too shallow.
+- Exploratory, 200 series (`scratch/models_tuning_check_hns.csv`, `models_repair_check_hns.csv`):
+  with the bound HP 1.18, likelihood rule 1.29 (10 percent worse, it picks 0.65 or 0.80 in 67
+  percent of series), mode rule 1.15, quantile 0.80 1.79. Without the bound both rules stay at
+  the median.
+- Tests: 37 pass (one added; it and the design-count test were run, the others not rerun).
