@@ -878,3 +878,11 @@ def test_learned_filter_run():
     assert m.loc["sgu_g99", "learned, symmetric designs"] > 0.8 * m.loc["sgu_g99", "HP"]
     us = pd.read_csv(ROOT / "results" / "learned" / "us.csv").set_index("estimate")["mean"]
     assert us["learned, skewed"] < us["learned, all"] < us["learned, symmetric"] < 0.1
+    # three training runs: the first is the one in summary.csv, and the mix moves the U.S. level by more than the run
+    sd = pd.read_csv(ROOT / "results" / "learned" / "seeds.csv")
+    first = sd[sd["seed"] == 0].set_index(["design", "estimate"])["vs_hp"]
+    assert sd["seed"].nunique() == 3 and np.allclose(first, s["vs_hp"].loc[first.index], atol=2e-4)
+    spread = sd[sd["estimate"] == "learned, all"].groupby("design")["vs_hp"].agg(lambda r: r.max() - r.min())
+    assert spread.max() < 0.15
+    u = pd.read_csv(ROOT / "results" / "learned" / "us_seeds.csv").pivot(index="estimate", columns="seed", values="mean")
+    assert u.loc["learned, skewed"].max() < u.loc["learned, all"].min() and u.loc["learned, all"].max() < u.loc["learned, symmetric"].min()

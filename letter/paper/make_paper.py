@@ -227,6 +227,22 @@ class Data:
         elif kind == "lusrange":   # mean of the US cycle over the seven nets with one family left out
             x = [self.lus.loc[f"learned, without {f}", "mean"] for f in ("dns", "af", "sgu", "hns", "gi", "gs", "kn")]
             v = min(x) if p[1] == "min" else max(x)
+        elif kind == "lrnseed":    # variation across training runs, results/learned/seeds.csv and us_seeds.csv
+            sd = pd.read_csv(RES / "learned" / "seeds.csv")
+            us = pd.read_csv(RES / "learned" / "us_seeds.csv")
+            if p[1] == "n":
+                v = sd["seed"].nunique()
+            elif p[1] == "spread":         # lrnseed:spread:<estimate>: largest range of the ratio to HP across runs, over designs
+                x = sd[sd["estimate"] == LRN[p[2]]].groupby("design")["vs_hp"]
+                v = (x.max() - x.min()).max()
+            elif p[1] == "below":          # lrnseed:below:<estimate>:<min|max>: designs with a ratio below one, fewest and most across runs
+                x = sd[sd["estimate"] == LRN[p[2]]].groupby("seed")["vs_hp"].apply(lambda r: (r < 1).sum())
+                v = x.min() if p[3] == "min" else x.max()
+            elif p[1] == "us":             # lrnseed:us:<mix>:<min|max>: mean of the U.S. cycle across runs
+                x = us[us["estimate"] == LUS[p[2]]]["mean"]
+                v = x.min() if p[3] == "min" else x.max()
+            else:
+                raise KeyError(key)
         elif kind == "lus":
             v = self.lus.loc[LUS[p[1]], p[2]]
         elif kind == "stat":

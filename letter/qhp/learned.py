@@ -22,10 +22,11 @@ per series on the same series. All scores are over the quarters for which the ne
 
 The same nets are applied to U.S. real GDP (sample to 2019Q4).
 
-    python -m qhp.learned [n_train per family] [n_test per design] [workers]      (from letter/)
+    python -m qhp.learned [n_train per family] [n_test per design] [workers] [n_seeds]      (from letter/)
 
 Set OMP_NUM_THREADS=1 first. Writes results/learned/raw.csv.gz (one row per test series and estimate),
-summary.csv and us.csv.
+summary.csv and us.csv for the first training run, and seeds.csv and us_seeds.csv for all training runs
+(the nets are trained n_seeds times, default 3, from different starting weights and orders of the data).
 """
 from __future__ import annotations
 
@@ -118,17 +119,17 @@ def fit_predict(mix):
     return its predictions for all test windows and for the U.S. windows."""
     from sklearn.neural_network import MLPRegressor
     from sklearn.preprocessing import StandardScaler
-    name, only, without = mix
+    name, only, without, seed = mix
     warnings.filterwarnings("ignore")
     rows = [(X, t) for fam in FAMILIES if fam != without for did, X, t in _TRAIN[fam] if only is None or did in only]
     X, Y = np.vstack([a for a, _ in rows]), np.concatenate([b for _, b in rows])
     sc = StandardScaler().fit(X)
-    net = MLPRegressor(hidden_layer_sizes=HIDDEN, batch_size=512, max_iter=EPOCHS, early_stopping=False, random_state=0,
+    net = MLPRegressor(hidden_layer_sizes=HIDDEN, batch_size=512, max_iter=EPOCHS, early_stopping=False, random_state=seed,
                        learning_rate_init=1e-3).fit(sc.transform(X), Y)
-    return name, len(Y), net.predict(sc.transform(_XT)).astype(np.float32), net.predict(sc.transform(_XUS)).astype(np.float32)
+    return name, seed, len(Y), net.predict(sc.transform(_XT)).astype(np.float32), net.predict(sc.transform(_XUS)).astype(np.float32)
 
 
-def main(n_train=800, n_test=200, workers=3):
+def main(n_train=800, n_test=200, workers=3, n_seeds=3):
     global _TRAIN, _XT, _XUS
     from .us import load
     OUT.mkdir(parents=True, exist_ok=True)
@@ -146,8 +147,10 @@ def main(n_train=800, n_test=200, workers=3):
     mixes = [("all", None, None), ("symmetric", list(SYMMETRIC), None), ("skewed", skewed, None)] + [(f"without {f}", None, f) for f in FAMILIES]
     t0 = time.time()
     with Pool(workers) as pool:                      # forked after the data are in place
-        fits = {name: (n, pt, pu) for name, n, pt, pu in pool.imap_unordered(fit_predict, mixes)}
-    print("trained", len(fits), "nets", round(time.time() - t0), "s", {k: v[0] for k, v in fits.items()}, flush=True)
+        every = {(name, seed): (n, pt, pu) for name, seed, n, pt, pu in
+                 pool.imap_unordered(fit_predict, [m + (seed,) for seed in range(n_seeds) for m in mixes])}
+    fits = {name: v for (name, seed), v in every.items() if seed == 0}       # the run reported; the others measure its variation
+    print("trained", len(every), "nets", round(time.time() - t0), "s", {k: v[0] for k, v in fits.items()}, flush=True)
 
     rows, pos = [], 0
     for did, rep, X, s, c, est in tests:
@@ -163,6 +166,7 @@ def main(n_train=800, n_test=200, workers=3):
     summarise(raw).to_csv(OUT / "summary.csv", index=False, float_format="%.4f")
 
     sl = slice(K, yus.size - K)
+    seeds(tests, every, n_seeds, s_us, us["usrec"].to_numpy()[sl] == 1)
     cbo, rec = us["cbo_gap"].to_numpy()[sl], us["usrec"].to_numpy()[sl] == 1
     gaps = {"CBO": cbo, "HP": hp_filter(yus, 1600.0)[1][sl], **{f"learned, {k}": v[2] * s_us for k, v in fits.items()}}
     u = pd.DataFrame([dict(estimate=k, n=len(e), mean=e.mean(), sd=e.std(), skew=skew(e), positive=(e > 0).mean(), min=e.min(),
@@ -171,6 +175,35 @@ def main(n_train=800, n_test=200, workers=3):
     u.to_csv(OUT / "us.csv", index=False, float_format="%.4f")
     pd.DataFrame(gaps, index=us.index[sl]).to_csv(OUT / "us_gaps.csv", float_format="%.4f")
     print(u.to_string(index=False, float_format=lambda v: f"{v:.2f}"))
+
+
+def seeds(tests, every, n_seeds, s_us, rec):
+    """The learned estimates for every training run: RMSE relative to HP and mean error by design, and the
+    U.S. statistics. Run 0 is the one in raw.csv.gz and summary.csv."""
+    kinds = {"learned, all": lambda fam: "all", "learned, family left out": lambda fam: f"without {fam}",
+             "learned, symmetric designs": lambda fam: "symmetric", "learned, skewed designs": lambda fam: "skewed"}
+    acc, pos = {}, 0
+    for did, rep, X, s, c, est in tests:
+        n = X.shape[0]
+        fam = _D[did]["model"]
+        a = acc.setdefault((did, "HP"), [])
+        a.append((np.sqrt(((est["HP"] - c) ** 2).mean()), 0.0))
+        for seed in range(n_seeds):
+            for name, mix in kinds.items():
+                err = every[(mix(fam), seed)][1][pos:pos + n] * s - c
+                acc.setdefault((did, name, seed), []).append((np.sqrt((err ** 2).mean()), err.mean()))
+        pos += n
+    rows = []
+    for key, v in acc.items():
+        if key[1] == "HP":
+            continue
+        did, name, seed = key
+        v, hp = np.array(v), np.array(acc[(did, "HP")])
+        rows.append(dict(seed=seed, design=did, estimate=name, rmse=v[:, 0].mean(), vs_hp=v[:, 0].mean() / hp[:, 0].mean(), mean_err=v[:, 1].mean()))
+    pd.DataFrame(rows).to_csv(OUT / "seeds.csv", index=False, float_format="%.4f")
+    u = [dict(seed=seed, estimate=f"learned, {name}", mean=(pu * s_us).mean(), sd=(pu * s_us).std(), mean_in_recessions=(pu * s_us)[rec].mean())
+         for (name, seed), (_, _, pu) in sorted(every.items())]
+    pd.DataFrame(u).to_csv(OUT / "us_seeds.csv", index=False, float_format="%.4f")
 
 
 def summarise(raw):

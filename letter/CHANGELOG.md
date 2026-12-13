@@ -853,3 +853,12 @@ gs_high); the other five are af_base, hns_free (skewness +0.38), gi_occ, gi_lin 
   is not measured; the network sees a window and has no estimate for the last 40 quarters.
 - Paper: Section 8 rewritten with these results, Tables 12 and 13; 27 pages, 250 generated
   numbers. Tests: 51 (one added). Run: the new one and the test of the paper's numbers.
+- Variation across training runs (added after the first run): `python -m qhp.learned 800 200 4 3`
+  trains every network three times from different starting weights and orders of the data;
+  `results/learned/seeds.csv`, `us_seeds.csv`. The first run reproduces `summary.csv` exactly.
+  Ratio to HP below one: trained on all in 15 or 16 of 17 designs, family left out in 11 to 13.
+  Largest move of a ratio across runs: 0.10 (all), 0.10 (left out), 0.12 (skewed mix), 0.24
+  (symmetric mix, in the plucking and wage-rigidity designs). US mean of the cycle: all -0.79
+  to -0.67, symmetric mix -0.10 to 0.22, skewed mix -1.14 to -0.98: the mix moves the level by
+  more than the run does. The paper reports the first run and these ranges; the statement that
+  each network is trained once is gone. 265 generated numbers.
