@@ -769,7 +769,7 @@ gs_high); the other five are af_base, hns_free (skewness +0.38), gi_occ, gi_lin 
 ## Replication run, and the estimates at the end of the sample
 
 - `qhp/replication.py` (new): one tracked run of each structural model against numbers printed
-  in its paper, `results/replication/checks.csv` (model, check, paper, here, unit, note; 86
+  in its paper, `results/replication/checks.csv` (model, check, paper, here, unit, note; 80
   rows). `python -m qhp.replication [models]`, resumable by model. The paper's Table 4 and the
   numbers of Appendix B are now built from this file; Table 3 keeps only the list of models.
   Seeds and sizes are fixed in the file, so the numbers differ in the second decimal from the
