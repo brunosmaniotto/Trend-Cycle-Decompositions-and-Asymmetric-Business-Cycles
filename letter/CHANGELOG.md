@@ -117,3 +117,21 @@ agrees to 1e-8. Results are in `results/hamilton_*.csv` and `results/us_hamilton
 - With the bound the mean gap is between -0.02 and -0.07: the Phillips curve gives
   E x = (1 - beta) E pi / kappa. The bound skews the gap and leaves its mean near zero.
 - Tests: 30 pass (four added).
+
+## Structural models: downward nominal wage rigidity (2026-12-13)
+
+- `qhp/dnwr.py`: the labour market of Schmitt-Grohe and Uribe (2016) (fixed labour supply,
+  competitive firms, nominal wage growth with a floor) with the Euler equation, shock and
+  interest-rate rule of `qhp/nk.py` and flexible prices. Two states (inherited real-wage
+  overhang, natural rate), global solution by time iteration.
+- Simulation solves each period's problem again from the stored expectation functions
+  instead of interpolating the policy functions. A first version interpolated the policies
+  across the kink: the wage floor was slack and employment below full in up to 6 percent of
+  quarters, and the share of quarters with the floor binding moved with the grid (0.52 and
+  0.48 on two grids). With the period solved exactly the share is 0.460 on both grids and the
+  Euler error is about 0.01 percent of output.
+- Designs: delta (the rate at which the full-employment wage rises above the floor) 2, 1 and
+  0.5 percent a quarter, shock persistence 0.8, shock sd 1. Mean gap -0.56, -1.30, -1.90;
+  floor binding in 27, 46, 57 percent of quarters. The gap is never positive.
+- Limit: prices are flexible, so inflation has a sd of 1.7 to 2.1 percent a quarter.
+- `qhp/modelsection.py`: three designs added (nine in all). Tests: 31 pass (one added).

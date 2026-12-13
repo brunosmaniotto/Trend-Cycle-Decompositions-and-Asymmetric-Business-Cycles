@@ -249,7 +249,7 @@ def test_no_equilibrium_is_reported_not_returned():
 def test_model_section_twins_share_shocks_and_targets_differ_only_with_technology():
     from qhp import modelsection as M
     ds = {d["id"]: d for d in M.designs()}
-    assert len(ds) == 6
+    assert len(ds) == 9 and sum(d["model"] == "dnwr" for d in ds.values()) == 3
     a, b = M.draw(ds["nk_base"], 3), M.draw(ds["zlb_base"], 3)
     assert np.array_equal(a["r"], b["r"]) and np.array_equal(a["trend"], b["trend"])
     assert not a["natural"].any() and np.allclose(b["y"], b["trend"] + b["gap"])
@@ -259,3 +259,31 @@ def test_model_section_twins_share_shocks_and_targets_differ_only_with_technolog
     rows = M.one((ds["zlb_tech"], 0))
     assert len(rows) == 8 and [r["target"] for r in rows] == ["trend"] * 4 + ["gap"] * 4
     assert rows[0]["rmse"] != rows[4]["rmse"] and rows[0]["sd_est"] == rows[4]["sd_est"]
+
+
+def test_wage_floor_model_solution_and_simulation():
+    from dataclasses import replace
+    from qhp.dnwr import DNWRParams, policy, residuals, simulate_dnwr, solve
+    p = DNWRParams(n_s=161, n_r=31)
+    sol = solve(p)
+    # solving the period again at the grid points returns the stored policy functions
+    S1, R = np.meshgrid(sol["sg"], sol["r"], indexing="ij")
+    s, pi = policy(sol, S1, R, p)
+    assert np.abs(s - sol["s"]).max() < 1e-8 and np.abs(pi - sol["pi"]).max() < 1e-8
+    assert residuals(sol, p) < 0.03
+    # the wage is never below its floor, and employment is full whenever it is above it
+    floor = s - (S1 - p.delta - pi)
+    assert floor.min() > -1e-9 and np.abs(s * floor).max() < 1e-9 and s.min() >= 0
+    # overhang rises with the inherited overhang and falls with the natural rate
+    assert np.all(np.diff(s, axis=0) >= -1e-9) and np.all(np.diff(s, axis=1) <= 1e-9)
+    out = simulate_dnwr(304, np.random.default_rng([20261214, 0]), sol, p)
+    assert np.allclose(out["y"], out["trend"] + out["gap"]) and out["gap"].max() <= 0 and out["gap"].min() < -1
+    assert np.array_equal(out["at_bound"], out["gap"] < 0)
+    # degree-one homogeneity in (delta, sigma_eps): the same draws give twice the gap
+    p2 = replace(p, delta=2 * p.delta, sigma_eps=2 * p.sigma_eps)
+    out2 = simulate_dnwr(304, np.random.default_rng([20261214, 0]), solve(p2), p2)
+    assert np.allclose(out2["gap"], 2 * out["gap"], atol=1e-6)
+    # a higher delta (more inflation, or wages that can fall) means less slack
+    p3 = replace(p, delta=2.0)
+    out3 = simulate_dnwr(304, np.random.default_rng([20261214, 0]), solve(p3), p3)
+    assert out3["gap"].mean() > out["gap"].mean() and out3["at_bound"].mean() < out["at_bound"].mean()

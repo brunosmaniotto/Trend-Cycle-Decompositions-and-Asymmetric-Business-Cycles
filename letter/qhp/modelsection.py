@@ -1,12 +1,15 @@
 """Structural-models section: the four filters of simsection.py on output simulated
 from structural models, where the true gap is known.
 
-Models so far (qhp/nk.py)
-    nk    three-equation New Keynesian model, linear: symmetric gap
-    zlb   the same model with the zero lower bound, solved globally: skewed gap
+Models so far
+    nk    three-equation New Keynesian model, linear: symmetric gap (qhp/nk.py)
+    zlb   the same model with the zero lower bound, solved globally: skewed gap, mean near zero
+    dnwr  the same demand side and rule with flexible prices and a floor on nominal wage
+          growth, solved globally: the gap is never positive (qhp/dnwr.py)
 
 Each model with the bound has a twin without it that uses the same parameters and the
-same shocks (same seed), so the two differ only in the constraint.
+same shocks (same seed), so the two differ only in the constraint. Without its floor the
+dnwr model has a gap of zero in every quarter, so it has no twin.
 
 Designs
     base     rho = 0.80, sigma_eps = 0.50: the bound binds in about 8 percent of quarters
@@ -14,6 +17,9 @@ Designs
              variance for which an equilibrium exists
     tech     base, with a quarter of the variance of the natural rate coming from stationary
              technology, so that natural output moves around the trend
+    d20, d10, d05   dnwr with delta = 2, 1 and 0.5 percent a quarter (the rate at which the
+             full-employment wage rises above the floor), rho = 0.80, sigma_eps = 1: the floor
+             binds in about 27, 46 and 57 percent of quarters
 
 Output is 100 x log: trend (the I(2) trend of dgp.py, same calibration) + natural-output
 deviation + gap. Every filter is scored against two targets:
@@ -22,7 +28,8 @@ deviation + gap. Every filter is scored against two targets:
 The two are the same series unless technology moves natural output (tech designs).
 
 Statistics are those of simsection.py on the same interior sample (12 quarters dropped at
-each end), plus the share of quarters at the bound and the mean error in those quarters.
+each end), plus the share of quarters in which the constraint binds (the bound on the
+interest rate, or the wage floor) and the mean error in those quarters.
 
 Replication r uses default_rng([20261214, r]) in every design.
 
@@ -40,6 +47,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from .dnwr import DNWRParams, simulate_dnwr
+from .dnwr import solve as solve_dnwr
 from .nk import NKParams, simulate_nk, solve
 from .simsection import FILTERS, K, _single_thread, apply_filters, score
 
@@ -55,6 +64,8 @@ def designs():
         for model, zlb in (("nk", False), ("zlb", True)):
             d.append(dict(id=f"{model}_{tag}", model=model, tag=tag, zlb=zlb, rho=rho, sigma_eps=sig,
                           tech_share=tech, T=304))
+    for tag, delta in (("d20", 2.0), ("d10", 1.0), ("d05", 0.5)):
+        d.append(dict(id=f"dnwr_{tag}", model="dnwr", tag=tag, delta=delta, rho=0.80, sigma_eps=1.0, T=304))
     return d
 
 
@@ -64,7 +75,16 @@ def _solution(rho, sigma_eps, zlb):
     return p, solve(p, zlb=zlb)
 
 
+@lru_cache(maxsize=None)
+def _dnwr_solution(delta, rho, sigma_eps):
+    p = DNWRParams(delta=delta, rho=rho, sigma_eps=sigma_eps)
+    return p, solve_dnwr(p)
+
+
 def draw(design, rep):
+    if design["model"] == "dnwr":
+        p, sol = _dnwr_solution(design["delta"], design["rho"], design["sigma_eps"])
+        return simulate_dnwr(design["T"], np.random.default_rng([20261214, rep]), sol, p)
     p, sol = _solution(design["rho"], design["sigma_eps"], design["zlb"])
     return simulate_nk(design["T"], np.random.default_rng([20261214, rep]), sol, p,
                        tech_share=design["tech_share"])
