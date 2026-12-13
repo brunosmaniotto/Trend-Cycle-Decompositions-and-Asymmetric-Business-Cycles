@@ -249,7 +249,7 @@ def test_no_equilibrium_is_reported_not_returned():
 def test_model_section_twins_share_shocks_and_targets_differ_only_with_technology():
     from qhp import modelsection as M
     ds = {d["id"]: d for d in M.designs()}
-    assert len(ds) == 9 and sum(d["model"] == "dnwr" for d in ds.values()) == 3
+    assert len(ds) == 12 and sum(d["model"] == "dnwr" for d in ds.values()) == 3
     a, b = M.draw(ds["nk_base"], 3), M.draw(ds["zlb_base"], 3)
     assert np.array_equal(a["r"], b["r"]) and np.array_equal(a["trend"], b["trend"])
     assert not a["natural"].any() and np.allclose(b["y"], b["trend"] + b["gap"])
@@ -287,3 +287,31 @@ def test_wage_floor_model_solution_and_simulation():
     p3 = replace(p, delta=2.0)
     out3 = simulate_dnwr(304, np.random.default_rng([20261214, 0]), solve(p3), p3)
     assert out3["gap"].mean() > out["gap"].mean() and out3["at_bound"].mean() < out["at_bound"].mean()
+
+
+def test_plucking_model_solution_and_calibration():
+    from dataclasses import replace
+    from qhp.plucking import PluckParams, finding_rate, simulate_months, simulate_pluck, solve, steady_state
+    p = PluckParams()
+    ss, sol = steady_state(p), solve(p)
+    bd = p.beta * (1 - p.delta)
+    # steady state solves the Nash recursion and the flow equation
+    assert abs(ss["J"] - ((1 - p.gamma) * (1 - p.z) + bd * (1 - p.gamma * ss["f"]) * ss["J"])) < 1e-12
+    assert abs(ss["u"] - (1 - ss["f"]) * (ss["u"] + p.delta * (1 - ss["u"]))) < 1e-12
+    # the value under the wage floor solves its recursion and is never above the Nash value
+    w = np.maximum(sol["wN"][:, None], sol["wg"][None, :] / p.infl)
+    G = sol["P"] @ sol["J"]
+    rhs = sol["A"][:, None] - w + bd * np.vstack([np.interp(w[i], sol["wg"], G[i]) for i in range(p.n_a)])
+    assert np.abs(rhs - sol["J"]).max() < 1e-10
+    assert (sol["J"] - sol["JN"][:, None]).max() < 1e-10
+    # with inflation so high that the floor never binds, the model is the Nash model
+    free = replace(p, infl=1.5)
+    assert np.abs(solve(free)["J"] - solve(free)["JN"][:, None]).max() < 1e-9
+    # calibration targets of Dupraz, Nakamura and Steinsson: mean unemployment 5.7, sd 1.6, exit rate 2.0
+    m = simulate_months(240000, np.random.default_rng(20261213), sol, p)
+    assert abs(100 * m["u"].mean() - 5.7) < 0.25 and abs(100 * m["u"].std() - 1.6) < 0.25
+    assert abs(100 * ((1 - m["f"]) * p.delta).mean() - 2.0) < 0.1
+    assert np.all(m["u"] >= m["uN"] - 1e-12) and np.all(m["f"] <= m["fN"] + 1e-12)
+    out = simulate_pluck(304, np.random.default_rng([20261214, 0]), sol, p)
+    assert np.allclose(out["y"], out["trend"] + out["natural"] + out["gap"]) and out["gap"].max() < 0
+    assert out["natural"].std() > 1.0 and 3.0 < out["u"].mean() < 9.0

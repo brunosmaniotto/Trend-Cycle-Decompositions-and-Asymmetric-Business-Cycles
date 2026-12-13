@@ -135,3 +135,24 @@ agrees to 1e-8. Results are in `results/hamilton_*.csv` and `results/us_hamilton
   floor binding in 27, 46, 57 percent of quarters. The gap is never positive.
 - Limit: prices are flexible, so inflation has a sd of 1.7 to 2.1 percent a quarter.
 - `qhp/modelsection.py`: three designs added (nine in all). Tests: 31 pass (one added).
+
+## Structural models: plucking (2026-12-13)
+
+- `qhp/plucking.py`: search and matching with downward nominal wage rigidity, the model of
+  Dupraz, Nakamura and Steinsson (2025) without match heterogeneity (one productivity level,
+  exogenous separations). Monthly, averaged to quarters. Their published model has
+  match-specific productivity and endogenous separations and was not rebuilt.
+- Parameters from their Table 2 (beta, eta, c, z, rho_a, inflation). Separation rate,
+  bargaining power and productivity sd calibrated to their three targets with
+  `scratch/plucking_calibration.py` (600,000 months): delta 0.0305, gamma 0.409, sd 0.0150,
+  giving mean unemployment 5.70, sd 1.60, exit rate 2.00. Their values for the published model
+  are gamma 0.43 and sd 1.5 percent.
+- Differences from their reported numbers: unemployment without shocks is 3.5 percent here and
+  3.1 in the paper; with shocks 50 percent larger mean unemployment is 15.5 here and 12.3 there.
+- With zero inflation the model has no stationary equilibrium with employment: the real wage
+  never falls and hiring stops. Designs use inflation of 2, 3 and 4 percent a year.
+- The gap to the flexible-wage economy is negative in every month, also when the floor is
+  slack, because firms hire less when wages may be stuck later.
+- `qhp/modelsection.py`: three designs added (twelve in all). The two scratch checks of the
+  repair now score against the deviation from trend, which is the gap in the other models.
+- Tests: 32 pass (one added).

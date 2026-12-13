@@ -6,6 +6,9 @@ Models so far
     zlb   the same model with the zero lower bound, solved globally: skewed gap, mean near zero
     dnwr  the same demand side and rule with flexible prices and a floor on nominal wage
           growth, solved globally: the gap is never positive (qhp/dnwr.py)
+    pluck search and matching with downward nominal wage rigidity (Dupraz, Nakamura and
+          Steinsson 2025, without match heterogeneity), monthly, averaged to quarters: natural
+          output moves with productivity and the gap to it is never positive (qhp/plucking.py)
 
 Each model with the bound has a twin without it that uses the same parameters and the
 same shocks (same seed), so the two differ only in the constraint. Without its floor the
@@ -20,6 +23,7 @@ Designs
     d20, d10, d05   dnwr with delta = 2, 1 and 0.5 percent a quarter (the rate at which the
              full-employment wage rises above the floor), rho = 0.80, sigma_eps = 1: the floor
              binds in about 27, 46 and 57 percent of quarters
+    pi2, pi3, pi4   pluck with inflation of 2, 3 and 4 percent a year
 
 Output is 100 x log: trend (the I(2) trend of dgp.py, same calibration) + natural-output
 deviation + gap. Every filter is scored against two targets:
@@ -50,6 +54,8 @@ import pandas as pd
 from .dnwr import DNWRParams, simulate_dnwr
 from .dnwr import solve as solve_dnwr
 from .nk import NKParams, simulate_nk, solve
+from .plucking import PluckParams, simulate_pluck
+from .plucking import solve as solve_pluck
 from .simsection import FILTERS, K, _single_thread, apply_filters, score
 
 HERE = Path(__file__).resolve().parent.parent
@@ -66,6 +72,8 @@ def designs():
                           tech_share=tech, T=304))
     for tag, delta in (("d20", 2.0), ("d10", 1.0), ("d05", 0.5)):
         d.append(dict(id=f"dnwr_{tag}", model="dnwr", tag=tag, delta=delta, rho=0.80, sigma_eps=1.0, T=304))
+    for tag, infl in (("pi2", 1.02), ("pi3", 1.03), ("pi4", 1.04)):
+        d.append(dict(id=f"pluck_{tag}", model="pluck", tag=tag, infl=infl, T=304))
     return d
 
 
@@ -81,7 +89,16 @@ def _dnwr_solution(delta, rho, sigma_eps):
     return p, solve_dnwr(p)
 
 
+@lru_cache(maxsize=None)
+def _pluck_solution(infl):
+    p = PluckParams(infl=infl ** (1.0 / 12.0))
+    return p, solve_pluck(p)
+
+
 def draw(design, rep):
+    if design["model"] == "pluck":
+        p, sol = _pluck_solution(design["infl"])
+        return simulate_pluck(design["T"], np.random.default_rng([20261214, rep]), sol, p)
     if design["model"] == "dnwr":
         p, sol = _dnwr_solution(design["delta"], design["rho"], design["sigma_eps"])
         return simulate_dnwr(design["T"], np.random.default_rng([20261214, rep]), sol, p)

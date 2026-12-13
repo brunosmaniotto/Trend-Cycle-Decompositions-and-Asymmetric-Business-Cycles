@@ -28,7 +28,7 @@ def one(args):
     warnings.filterwarnings("ignore")
     d = {x["id"]: x for x in M.designs()}[did]
     sim = M.draw(d, rep)
-    y, c = sim["y"], sim["gap"]
+    y, c = sim["y"], sim["natural"] + sim["gap"]      # deviation from trend (the gap, except in pluck)
     s = slice(K, y.size - K)
     q = {t: match_roughness(y, t)[2] for t in TAUS}
     t_fit = max(TAUS, key=lambda t: ald_criterion(q[t], t))
@@ -43,11 +43,13 @@ def one(args):
 
 if __name__ == "__main__":
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 200
-    jobs = [(d, r) for d in ("nk_base", "nk_severe", "zlb_base", "zlb_severe", "dnwr_d20", "dnwr_d10", "dnwr_d05") for r in range(n)]
+    ids = sys.argv[2].split(",") if len(sys.argv) > 2 else ["nk_base", "nk_severe", "zlb_base", "zlb_severe", "dnwr_d20", "dnwr_d10", "dnwr_d05"]
+    tag = "_" + sys.argv[3] if len(sys.argv) > 3 else ""
+    jobs = [(d, r) for d in ids for r in range(n)]
     with Pool(4, initializer=_single_thread) as p:
         out = p.map(one, jobs, chunksize=5)
     df = pd.DataFrame(out)
-    df.to_csv(Path(__file__).resolve().parent / "models_tuning_check.csv", index=False, float_format="%.5f")
+    df.to_csv(Path(__file__).resolve().parent / f"models_tuning_check{tag}.csv", index=False, float_format="%.5f")
     pd.set_option("display.width", 220)
     print(df.groupby("design", sort=False).mean().drop(columns="rep").round(3).to_string())
     for col in ("tau_fit", "tau_mode"):
