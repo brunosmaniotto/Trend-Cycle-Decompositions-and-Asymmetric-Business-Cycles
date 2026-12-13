@@ -249,7 +249,7 @@ def test_no_equilibrium_is_reported_not_returned():
 def test_model_section_twins_share_shocks_and_targets_differ_only_with_technology():
     from qhp import modelsection as M
     ds = {d["id"]: d for d in M.designs()}
-    assert len(ds) == 17 and sum(d["model"] == "dnwr" for d in ds.values()) == 3 and sum(d["model"] == "dns" for d in ds.values()) == 3
+    assert len(ds) == 20 and sum(d["model"] == "sgu" for d in ds.values()) == 3 and sum(d["model"] == "dnwr" for d in ds.values()) == 3 and sum(d["model"] == "dns" for d in ds.values()) == 3
     assert sum(d["model"] == "af" for d in ds.values()) == 2
     a, b = M.draw(ds["nk_base"], 3), M.draw(ds["zlb_base"], 3)
     assert np.array_equal(a["r"], b["r"]) and np.array_equal(a["trend"], b["trend"])
@@ -430,3 +430,28 @@ def test_abbritti_fahr_against_dynare_and_the_paper():
         assert lo < g.mean() < hi and skew(g) < -0.5
     s = simulate_af(304, np.random.default_rng(1), p)
     assert np.allclose(s["y"], s["trend"] + s["natural"] + s["gap"]) and s["at_bound"].dtype == bool and 6 < s["u"].mean() < 12
+
+
+def test_schmitt_grohe_uribe_peg_against_the_authors_numbers():
+    from qhp.sgu import SGUParams, full_employment_wage, simulate_quarters, simulate_sgu, solve, unconditional_cov
+    p = SGUParams()
+    V = unconditional_cov(p)
+    # the authors' summary of the driving process: sd of traded output 12 percent, of the interest rate
+    # 6 percent a year, correlation -0.86
+    assert abs(np.sqrt(V[0, 0]) - 0.12) < 0.005 and abs(400 * np.sqrt(V[1, 1]) - 6.0) < 0.7 and abs(V[0, 1] / np.sqrt(V[0, 0] * V[1, 1]) + 0.86) < 0.02
+    sol = solve(p)
+    assert np.allclose(sol.P.sum(axis=1), 1.0) and sol.cT.min() > 0
+    m = simulate_quarters(300_000, np.random.default_rng(1), sol, p)
+    assert abs(np.log(m["yT"]).std() - 0.12) < 0.01 and m["at_limit"].mean() < 0.01
+    assert np.all(m["h"] <= 1.0) and np.all(m["h"][~m["binds"]] == 1.0) and np.all(m["w"] >= full_employment_wage(m["cT"], p) * (1 - 1e-12))
+    assert np.all(m["w"][1:] >= p.gamma * m["w"][:-1] * (1 - 1e-12))
+    exact = 100 * (1 - m["h"]).mean()
+    # their Table 9.4: mean unemployment 11.7 percent. They carry the wage on a grid with steps of 0.64 percent;
+    # on that grid the number here is 11.3, with the wage as a number it is 13.0.
+    on_grid = 100 * (1 - simulate_quarters(300_000, np.random.default_rng(1), sol, p, wage_grid=(0.25, 6.0, 500))["h"]).mean()
+    assert abs(on_grid - 11.7) < 0.8 and 12.3 < exact < 13.7
+    looser = 100 * (1 - simulate_quarters(300_000, np.random.default_rng(1), sol, p, gamma=0.96)["h"]).mean()
+    assert 3.5 < looser < 4.7                                   # their 4.6
+    s = simulate_sgu(304, np.random.default_rng(2), p)
+    assert np.all(s["gap"] <= 1e-9) and np.allclose(s["y"], s["trend"] + s["natural"] + s["gap"]) and s["gap"].mean() < -2.0
+    assert np.all(s["gap"][~s["at_bound"]] > -1e-9)

@@ -304,3 +304,55 @@ agrees to 1e-8. Results are in `results/hamilton_*.csv` and `results/us_hamilton
   did better.
 - Tests: 35 pass (two added; the three new or affected ones were run after the change, the
   other 32 were not rerun because nothing they use changed).
+
+## Structural models: the wage floor as published, Schmitt-Grohé and Uribe (2016) (2026-12-13)
+
+- `qhp/sgu.py` (new): the small open economy of Schmitt-Grohé and Uribe (2016, JPE 124(5)) under
+  a currency peg, baseline case of equal intra- and intertemporal elasticities. Traded
+  endowment and country interest rate follow the VAR(1) estimated on Argentine data; debt by
+  value function iteration on 21 x 11 x 501 points; the wage is max(gamma x last wage,
+  full-employment wage) and hours fall when the floor binds. The natural economy is the
+  optimal exchange-rate policy (full employment), which shares debt and traded consumption
+  with the peg in this case. `qhp/dnwr.py` (the same labour market inside a New Keynesian
+  demand side) stays as the stylised comparison.
+- Sources: the authors' slides for chapter 9 of their book
+  (columbia.edu/~mu2166/book/dnwr/slides_dnwr.pdf: model, calibration table, grids, driving
+  process, Table 9.4) and the paper's online appendix. NOT available: the JPE text itself and
+  the authors' code archive usg_dnwr.zip (the server refused the download), so their
+  discretised driving process (tpm.mat) is replaced by my implementation of their simulation
+  approach (grids of plus and minus sqrt(10) standard deviations, 5 million draws; 155 of the
+  231 grid points are ever visited). The half-width is from memory of their 2009 note, not
+  from a source read in this pass.
+- Verification. Driving process: sd of traded output 11.8 percent, of the interest rate 6.5
+  percent a year, correlation -0.85 (their slide: 12, 6, -0.86). Mean unemployment under the
+  peg, their Table 9.4, 400,000 quarters here:
+
+  | gamma | 0.995 | 0.99 | 0.98 | 0.97 | 0.96 |
+  |---|---|---|---|---|---|
+  | Authors | 19.5 | 11.7 | 8.9 | 5.6 | 4.6 |
+  | Here, wage on their grid (nearest point) | 16.3 | 11.3 | 8.5 | 5.4 | 4.4 |
+  | Here, wage as a number | 18.1 | 13.0 | 8.1 | 5.6 | 4.1 |
+
+- What the printed numbers do not say: the authors carry last period's wage on a grid of 500
+  points between 0.25 and 6, equally spaced in logs, a step of 0.64 percent, while gamma = 0.99
+  lets the wage fall by 1 percent a quarter. The rounding moves mean unemployment by one to two
+  points, in a direction that changes with gamma (at 0.99 two steps down are 1.27 percent, at
+  0.98 three steps are 1.91). With nearest-point rounding (my guess at their convention) four
+  of the five numbers are within 0.4 points of theirs; gamma = 0.995, where the permitted fall
+  is less than one step, is not (rounding up instead gives 45). The designs use the wage as a
+  number, which is the model as written.
+- Output for the filters: traded output plus nontraded output at a constant relative price
+  (2.41, its mean under full employment; traded goods are 29 percent of output). The gap is
+  output against full-employment output and is never positive.
+- `qhp/modelsection.py`: designs sgu_g99 (the paper's baseline), sgu_g98, sgu_g96 (20 designs),
+  1,000 series each, `results/models/raw_sgu_*.csv`. Deviation from trend: mean -7.80, -4.73,
+  -2.30; sd 9.26, 7.33, 5.37; positive in 23, 28, 35 percent of quarters (the filters say 51
+  to 58); the floor binds in 85, 74, 57 percent. RMSE HP 10.48, 6.99, 4.39; Baxter-King 10.61,
+  7.23, 4.71; Hamilton 11.89, 8.51, 5.74; UC 9.46, 6.19, 4.03. The level miss equals the mean
+  for every filter. Against the gap to full employment HP has RMSE 9.23, 5.79, 3.11 with gap
+  sd 6.74, 5.08, 3.26.
+- Exploratory, 200 series (`scratch/models_tuning_check_sgu.csv`, `models_repair_check_sgu.csv`),
+  RMSE against the deviation from trend: HP 10.78, 7.18, 4.49; quantile HP at 0.95 6.39, 4.41,
+  3.75 (at 0.80: 7.59, 4.75, 3.35); likelihood rule 8.29, 4.64, 3.41 (23, 35, 24 percent off
+  HP); mode rule 9.81, 5.82, 3.53 (9, 19, 21); oracle 6.36, 4.17, 3.03.
+- Tests: 36 pass (one added; it and the design-count test were run, the others were not rerun).

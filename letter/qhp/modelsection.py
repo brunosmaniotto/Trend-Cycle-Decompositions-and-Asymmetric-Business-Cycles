@@ -12,6 +12,11 @@ Models so far
     dns   the same paper's model as published: match-specific productivity, endogenous
           separations, wage floor on ongoing and hiring wages; printed parameters; checked
           against the paper's Table 3 and calibration targets (qhp/dns.py)
+    sgu   Schmitt-Grohe and Uribe (2016): small open economy with a currency peg and a floor on
+          nominal wage growth, calibrated to Argentina, solved globally with the authors' method;
+          natural output is output with full employment (the optimal exchange-rate policy), which
+          moves with traded output; mean unemployment under the peg checked against the authors'
+          printed 11.7 percent (qhp/sgu.py)
     af    Abbritti and Fahr (2013): New Keynesian model with search frictions and an asymmetric
           cost of adjusting nominal wages, second-order perturbation as in the paper; natural
           output is output with flexible prices and wages and the same shocks; checked against
@@ -31,6 +36,8 @@ Designs
              full-employment wage rises above the floor), rho = 0.80, sigma_eps = 1: the floor
              binds in about 27, 46 and 57 percent of quarters
     pi2, pi3, pi4   pluck and dns with inflation of 2, 3 and 4 percent a year (2 is the paper's)
+    g99, g98, g96   sgu with gamma = 0.99 (the paper's baseline), 0.98 and 0.96: wages can fall by
+             at most 1, 2 and 4 percent a quarter
     af_base  the paper's calibration (technology, preference and monetary shocks)
     af_av    shocks in the manner of Aiyar and Voigts (2019): a risk-premium shock and small
              technology shocks, gap sd 1.77 and autocorrelation 0.61; their mean gap of -1.02
@@ -71,6 +78,7 @@ from .dnwr import solve as solve_dnwr
 from .nk import NKParams, simulate_nk, solve
 from .plucking import PluckParams, simulate_pluck
 from .plucking import solve as solve_pluck
+from .sgu import SGUParams, simulate_sgu
 from .simsection import FILTERS, K, _single_thread, apply_filters, score
 
 HERE = Path(__file__).resolve().parent.parent
@@ -93,6 +101,8 @@ def designs():
         d.append(dict(id=f"dns_{tag}", model="dns", tag=tag, infl=infl, T=304))
     for tag in ("base", "av"):
         d.append(dict(id=f"af_{tag}", model="af", tag=tag, T=304))
+    for tag, gamma in (("g99", 0.99), ("g98", 0.98), ("g96", 0.96)):
+        d.append(dict(id=f"sgu_{tag}", model="sgu", tag=tag, gamma=gamma, T=304))
     return d
 
 
@@ -121,6 +131,8 @@ def _dns_solution(infl):
 
 
 def draw(design, rep):
+    if design["model"] == "sgu":
+        return simulate_sgu(design["T"], np.random.default_rng([20261214, rep]), SGUParams(gamma=design["gamma"]))
     if design["model"] == "af":
         p = AFParams(**AV_SHOCKS) if design["tag"] == "av" else AFParams()
         return simulate_af(design["T"], np.random.default_rng([20261214, rep]), p)
