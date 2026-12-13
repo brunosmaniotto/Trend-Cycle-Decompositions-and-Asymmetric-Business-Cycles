@@ -249,7 +249,7 @@ def test_no_equilibrium_is_reported_not_returned():
 def test_model_section_twins_share_shocks_and_targets_differ_only_with_technology():
     from qhp import modelsection as M
     ds = {d["id"]: d for d in M.designs()}
-    assert len(ds) == 27 and sum(d["model"] == "gs" for d in ds.values()) == 3 and sum(d["model"] == "gi" for d in ds.values()) == 2 and sum(d["model"] == "hns" for d in ds.values()) == 2 and sum(d["model"] == "sgu" for d in ds.values()) == 3 and sum(d["model"] == "dnwr" for d in ds.values()) == 3 and sum(d["model"] == "dns" for d in ds.values()) == 3
+    assert len(ds) == 29 and sum(d["model"] == "kn" for d in ds.values()) == 2 and sum(d["model"] == "gs" for d in ds.values()) == 3 and sum(d["model"] == "gi" for d in ds.values()) == 2 and sum(d["model"] == "hns" for d in ds.values()) == 2 and sum(d["model"] == "sgu" for d in ds.values()) == 3 and sum(d["model"] == "dnwr" for d in ds.values()) == 3 and sum(d["model"] == "dns" for d in ds.values()) == 3
     assert sum(d["model"] == "af" for d in ds.values()) == 2
     a, b = M.draw(ds["nk_base"], 3), M.draw(ds["zlb_base"], 3)
     assert np.array_equal(a["r"], b["r"]) and np.array_equal(a["trend"], b["trend"])
@@ -646,7 +646,7 @@ def test_repairs_on_one_model_series():
     from qhp import modelrepairs as R
     from qhp import modelsection as M
     ids = [d["id"] for d in R.designs()]
-    assert len(ids) == 15 and "nk_base" not in ids and {"dns_pi2", "af_av", "sgu_g99", "hns_elb", "gi_occ", "gs_elb"} <= set(ids)
+    assert len(ids) == 17 and "nk_base" not in ids and {"dns_pi2", "af_av", "sgu_g99", "hns_elb", "gi_occ", "gs_elb", "kn_pluck"} <= set(ids)
     d = next(d for d in R.designs() if d["id"] == "gs_elb")
     rows, info = R.one((d, 0))
     df = pd.DataFrame(rows).set_index(["target", "filter"])
@@ -676,7 +676,7 @@ def test_cross_model_table_is_built_from_the_two_tracked_runs():
     four, rep = pd.read_csv(M.OUT / "summary.csv"), pd.read_csv(R.OUT / "summary.csv")
     for target in ("trend", "gap"):
         t = T.build(target).set_index("design")
-        assert len(t) == 15 and (t["n"] == 1000).all()
+        assert len(t) == 17 and (t["n"] == 1000).all()
         # the two runs filter the same series: HP has the same RMSE in both
         a = four[(four["target"] == target) & (four["filter"] == "HP")].set_index("design")["rmse"]
         b = rep[(rep["target"] == target) & (rep["filter"] == "HP")].set_index("design")["rmse"]
@@ -691,3 +691,45 @@ def test_cross_model_table_is_built_from_the_two_tracked_runs():
         # the oracle is at least as good as each rule on its grid, and the median is on both grids
         for g in ("upper", "full"):
             assert (t[f"oracle, {g}"] <= t[[f"likelihood rule, {g}", f"mode rule, {g}", "qHP50"]].min(axis=1) + 1e-9).all()
+
+
+def test_kim_nelson_plucking_model_at_the_estimates_of_their_table_1():
+    from scipy.stats import skew
+    from qhp.kn import KNParams, moments, simulate_kn
+    p, c4 = KNParams(), KNParams.model4()
+    # their Table 1, Model 1 and Model 4, and the sums of the autoregressive coefficients that the text quotes
+    assert (p.phi1, p.phi2, p.pi, p.p, p.q) == (1.2565, -0.4595, -0.0111, 0.7116, 0.9326)
+    assert (p.sd_u0, p.sd_u1, p.sd_v0, p.sd_v1, p.sd_w) == (0.0024, 0.0, 0.0057, 0.0098, 0.0007)
+    assert abs(moments(p)["ar_sum"] - 0.7969) < 2e-4 and abs(moments(c4)["ar_sum"] - 0.9458) < 1e-4
+    # implied by the parameters: pluck in 19 percent of quarters, spells of 3.5 quarters, a transitory
+    # component with mean -1.04 and standard deviation 1.71 percent; the simulation has them
+    m = moments(p)
+    assert abs(m["share"] - 0.1894) < 1e-4 and abs(m["spell1"] - 3.467) < 1e-3 and abs(m["mean"] + 1.036) < 1e-3
+    sim = simulate_kn(200000, np.random.default_rng(0), p)
+    c = sim["gap"]
+    assert abs(sim["at_bound"].mean() - m["share"]) < 0.005 and abs(c.mean() - m["mean"]) < 0.03 and abs(c.std() - m["sd"]) < 0.03
+    assert skew(c) < -1.0 and (c > 0).mean() < 0.35
+    # the deepest point a long pluck can reach is pi / (1 - phi1 - phi2) plus the overshoot of the second-order
+    # dynamics: 5.7 percent, against troughs of 3.4 to 4.6 percent in the filtered estimates of their Figure 2
+    assert -5.8 < np.quantile(c, 0.001) < -5.4
+    # the trend is the model's own: output minus the transitory component has the growth and the level shocks
+    v = np.diff(sim["trend"]) / 100 - sim["growth"][:-1] / 400
+    S = sim["at_bound"][1:]
+    assert np.allclose(sim["y"], sim["trend"] + sim["gap"]) and abs(sim["growth"][0] / 400 - p.g0) < 0.003
+    assert abs(v[~S].std() - p.sd_v0) < 1e-4 and abs(v[S].std() - p.sd_v1) < 2e-4 and abs(np.diff(sim["growth"]).std() / 400 - p.sd_w) < 1e-5
+    # Model 4 has no pluck: a symmetric transitory component
+    lin = simulate_kn(200000, np.random.default_rng(0), c4)["gap"]
+    assert abs(lin.std() - moments(c4)["sd"]) < 0.08 and abs(skew(lin)) < 0.05
+
+
+def test_repairs_on_us_gdp():
+    from qhp import usrepairs as U
+    t = U.main().set_index(["sample", "gap"])
+    for sample in ("2019Q4", "2024Q4"):
+        x = t.loc[sample]
+        # a shift moves the mean and nothing else; the median trend leaves half of the quarters above zero
+        assert abs(x.loc["HP+shift80", "sd"] - x.loc["HP", "sd"]) < 1e-9 and abs(x.loc["HP+shift80", "positive"] - 0.2) < 0.01
+        assert abs(x.loc["qHP50", "positive"] - 0.5) < 0.01 and abs(x.loc["qHP80", "positive"] - 0.2) < 0.01
+        # the two rules disagree on US GDP: the likelihood rule goes to 0.8 or 0.9, the mode rule stays at the median
+        assert x.loc["likelihood rule, upper", "chosen_quantile"] >= 0.8 and x.loc["mode rule, upper", "chosen_quantile"] == 0.5
+        assert x.loc["CBO", "mean"] < 0 and x.loc["CBO", "rmse_cbo"] == 0

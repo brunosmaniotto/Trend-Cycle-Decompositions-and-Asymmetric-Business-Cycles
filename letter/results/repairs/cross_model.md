@@ -21,6 +21,8 @@ The cycle and the four filters (RMSE in percent of output). Level share: the par
 | gs_elb | -0.33 | 2.30 | -0.83 | 47% | 1.98 | 2.06 | 2.97 | 2.09 | 0.34 | 36% |
 | gs_free | -0.04 | 1.93 | 0.00 | 49% | 1.68 | 1.73 | 2.62 | 1.80 | 0.04 | 33% |
 | gs_high | -1.21 | 3.20 | -1.56 | 42% | 3.18 | 3.29 | 4.15 | 3.24 | 1.21 | 55% |
+| kn_pluck | -1.03 | 1.67 | -1.23 | 32% | 1.65 | 1.63 | 3.63 | 1.73 | 1.03 | 41% |
+| kn_clark | 0.04 | 2.82 | -0.01 | 51% | 2.19 | 2.17 | 3.28 | 2.00 | -0.04 | 9% |
 
 Skewness of the estimated cycles, and the HP error in the quarters at the constraint.
 
@@ -41,6 +43,8 @@ Skewness of the estimated cycles, and the HP error in the quarters at the constr
 | gs_elb | -0.83 | -0.90 | -0.65 | -0.08 | -0.74 | -4.83 | 2.72 |
 | gs_free | 0.00 | -0.00 | -0.00 | 0.00 | 0.00 | nan | nan |
 | gs_high | -1.56 | -1.83 | -1.26 | -0.38 | -1.54 | -7.29 | 4.34 |
+| kn_pluck | -1.23 | -0.45 | -0.44 | -0.02 | -0.38 | -3.33 | 1.97 |
+| kn_clark | -0.01 | 0.00 | -0.00 | -0.01 | -0.01 | nan | nan |
 
 Repairs, RMSE relative to HP (below one is a gain).
 
@@ -61,6 +65,8 @@ Repairs, RMSE relative to HP (below one is a gain).
 | gs_elb | 0.93 | 0.94 | 1.00 | 0.96 | 1.00 | 1.00 | 65 | 0.93 | 65 | 0.97 | 65 | 0.99 |
 | gs_free | 1.01 | 1.00 | 1.00 | 1.03 | 1.12 | 1.00 | 50 | 1.01 | 65 | 1.01 | 65 | 1.02 |
 | gs_high | 0.89 | 0.91 | 1.00 | 0.92 | 0.88 | 1.00 | 80 | 0.85 | 90 | 0.89 | 80 | 0.95 |
+| kn_pluck | 0.94 | 0.96 | 1.01 | 0.96 | 1.68 | 1.00 | 80 | 0.72 | 90 | 0.71 | 80 | 0.80 |
+| kn_clark | 1.01 | 1.00 | 1.00 | 1.05 | 0.97 | 1.00 | 50 | 1.01 | 35 | 1.02 | 35 | 1.04 |
 
 Rules that choose the quantile from the data, RMSE relative to HP, and how often they leave the median.
 
@@ -81,6 +87,8 @@ Rules that choose the quantile from the data, RMSE relative to HP, and how often
 | gs_elb | 0.90 | 0.93 | 0.81 | 68% | 82% | 72% | 9% |
 | gs_free | 1.02 | 1.01 | 0.92 | 41% | 42% | 27% | 12% |
 | gs_high | 0.80 | 0.89 | 0.72 | 74% | 89% | 88% | 5% |
+| kn_pluck | 0.79 | 0.87 | 0.70 | 90% | 86% | 93% | 38% |
+| kn_clark | 1.09 | 1.03 | 0.99 | 31% | 35% | 38% | 14% |
 
 | design | likelihood rule, full | mode rule, full | oracle, full | likelihood rule, full: wins | mode rule, full: wins | likelihood rule, full: leaves median | mode rule, full: leaves median |
 |---|---|---|---|---|---|---|---|
@@ -99,6 +107,8 @@ Rules that choose the quantile from the data, RMSE relative to HP, and how often
 | gs_elb | 0.90 | 0.93 | 0.76 | 68% | 82% | 76% | 11% |
 | gs_free | 1.04 | 1.02 | 0.84 | 38% | 41% | 52% | 20% |
 | gs_high | 0.80 | 0.89 | 0.68 | 74% | 89% | 90% | 6% |
+| kn_pluck | 0.79 | 0.87 | 0.70 | 90% | 86% | 94% | 38% |
+| kn_clark | 1.16 | 1.03 | 0.97 | 24% | 34% | 72% | 26% |
 
 ## Target: the model's gap
 
@@ -121,6 +131,8 @@ The cycle and the four filters (RMSE in percent of output). Level share: the par
 | gs_elb | -0.16 | 2.28 | -0.86 | 50% | 1.69 | 1.78 | 2.71 | 1.81 | 0.16 | 13% |
 | gs_free | -0.01 | 1.90 | 0.00 | 50% | 1.45 | 1.51 | 2.42 | 1.58 | 0.01 | 12% |
 | gs_high | -0.38 | 3.07 | -1.77 | 50% | 2.20 | 2.35 | 3.25 | 2.27 | 0.38 | 14% |
+| kn_pluck | -1.03 | 1.67 | -1.23 | 32% | 1.65 | 1.63 | 3.63 | 1.73 | 1.03 | 41% |
+| kn_clark | 0.04 | 2.82 | -0.01 | 51% | 2.19 | 2.17 | 3.28 | 2.00 | -0.04 | 9% |
 
 Skewness of the estimated cycles, and the HP error in the quarters at the constraint.
 
@@ -141,6 +153,8 @@ Skewness of the estimated cycles, and the HP error in the quarters at the constr
 | gs_elb | -0.86 | -0.90 | -0.65 | -0.08 | -0.74 | -4.66 | 2.55 |
 | gs_free | 0.00 | -0.00 | -0.00 | 0.00 | 0.00 | nan | nan |
 | gs_high | -1.77 | -1.83 | -1.26 | -0.38 | -1.54 | -6.50 | 3.55 |
+| kn_pluck | -1.23 | -0.45 | -0.44 | -0.02 | -0.38 | -3.33 | 1.97 |
+| kn_clark | -0.01 | 0.00 | -0.00 | -0.01 | -0.01 | nan | nan |
 
 Repairs, RMSE relative to HP (below one is a gain).
 
@@ -161,6 +175,8 @@ Repairs, RMSE relative to HP (below one is a gain).
 | gs_elb | 0.92 | 0.93 | 1.00 | 0.96 | 1.01 | 1.00 | 50 | 0.92 | 65 | 0.98 | 65 | 1.02 |
 | gs_free | 1.01 | 1.00 | 1.01 | 1.04 | 1.15 | 1.00 | 50 | 1.01 | 65 | 1.02 | 65 | 1.04 |
 | gs_high | 0.83 | 0.86 | 1.00 | 0.89 | 0.83 | 1.00 | 65 | 0.82 | 80 | 0.91 | 65 | 1.00 |
+| kn_pluck | 0.94 | 0.96 | 1.01 | 0.96 | 1.68 | 1.00 | 80 | 0.72 | 90 | 0.71 | 80 | 0.80 |
+| kn_clark | 1.01 | 1.00 | 1.00 | 1.05 | 0.97 | 1.00 | 50 | 1.01 | 35 | 1.02 | 35 | 1.04 |
 
 Rules that choose the quantile from the data, RMSE relative to HP, and how often they leave the median.
 
@@ -181,6 +197,8 @@ Rules that choose the quantile from the data, RMSE relative to HP, and how often
 | gs_elb | 0.93 | 0.92 | 0.87 | 64% | 82% | 72% | 9% |
 | gs_free | 1.03 | 1.02 | 0.97 | 38% | 41% | 27% | 12% |
 | gs_high | 0.83 | 0.83 | 0.75 | 70% | 91% | 88% | 5% |
+| kn_pluck | 0.79 | 0.87 | 0.70 | 90% | 86% | 93% | 38% |
+| kn_clark | 1.09 | 1.03 | 0.99 | 31% | 35% | 38% | 14% |
 
 | design | likelihood rule, full | mode rule, full | oracle, full | likelihood rule, full: wins | mode rule, full: wins | likelihood rule, full: leaves median | mode rule, full: leaves median |
 |---|---|---|---|---|---|---|---|
@@ -199,4 +217,6 @@ Rules that choose the quantile from the data, RMSE relative to HP, and how often
 | gs_elb | 0.93 | 0.92 | 0.84 | 65% | 82% | 76% | 11% |
 | gs_free | 1.05 | 1.02 | 0.94 | 34% | 40% | 52% | 20% |
 | gs_high | 0.83 | 0.83 | 0.73 | 71% | 92% | 90% | 6% |
+| kn_pluck | 0.79 | 0.87 | 0.70 | 90% | 86% | 94% | 38% |
+| kn_clark | 1.16 | 1.03 | 0.97 | 24% | 34% | 72% | 26% |
 

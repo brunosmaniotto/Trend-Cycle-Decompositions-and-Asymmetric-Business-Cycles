@@ -27,7 +27,7 @@ REPAIRS = ("qHP50", "Huber", "sq-abs", "abs-abs", "abs-abs 300", "elastic net")
 RULES = ("likelihood rule, upper", "mode rule, upper", "likelihood rule, full", "mode rule, full",
          "oracle, upper", "oracle, full")
 LABEL = dict(dns="Plucking (DNS)", af="Wage rigidity (AF)", sgu="Wage floor (SGU)", hns="Lower bound (HNS)",
-             gi="Collateral (GI)", gs="Hysteresis (GS)")
+             gi="Collateral (GI)", gs="Hysteresis (GS)", kn="Plucking, statistical (KN)")
 
 
 def _best(x, prefix):

@@ -39,6 +39,11 @@ Models so far
           of productivity (potential output in the paper's sense), which the model's own shocks
           move for good; the deviation from trend is then output against the path without shocks
 
+    kn    Kim and Nelson (1999): their unobserved-components model of US GDP with a Markov-switching
+          pluck (qhp/kn.py), at the estimates of their Table 1. A statistical model, with its own
+          stochastic trend (a random walk with regime-dependent variance and a random walk in growth),
+          so the gap is its transitory component and there is no natural output apart from the trend
+
 Each model with the bound has a twin without it that uses the same parameters and the
 same shocks (same seed), so the two differ only in the constraint. Without its floor the
 dnwr model has a gap of zero in every quarter, so it has no twin.
@@ -66,6 +71,8 @@ Designs
     gs_high  gs_elb with an inverse innovation elasticity of 1.09 instead of 1.47 (inside the range
              of the paper's Table 3; the research share is kept at 25 percent, which is ours):
              hysteresis about two and a half times as strong
+    kn_pluck, kn_clark   their Model 1 (the plucking model) and their Model 4 (Clark's linear model,
+             which they estimate on the same data as the symmetric alternative), on the same seeds
     af_base  the paper's calibration (technology, preference and monetary shocks)
     af_av    shocks in the manner of Aiyar and Voigts (2019): a risk-premium shock and small
              technology shocks, gap sd 1.77 and autocorrelation 0.61; their mean gap of -1.02
@@ -104,6 +111,7 @@ from .hns import HNSParams, simulate_hns
 from .dns import DNSParams, simulate_dns
 from .gi import simulate_gi
 from .gs import GSParams, simulate_gs
+from .kn import KNParams, simulate_kn
 from .dns import solve as solve_dns
 from .dnwr import solve as solve_dnwr
 from .nk import NKParams, simulate_nk, solve
@@ -140,6 +148,8 @@ def designs():
         d.append(dict(id=f"gi_{tag}", model="gi", tag=tag, T=304))
     for tag in ("elb", "free", "high"):
         d.append(dict(id=f"gs_{tag}", model="gs", tag=tag, T=304))
+    for tag in ("pluck", "clark"):
+        d.append(dict(id=f"kn_{tag}", model="kn", tag=tag, T=304))
     return d
 
 
@@ -168,6 +178,9 @@ def _dns_solution(infl):
 
 
 def draw(design, rep):
+    if design["model"] == "kn":
+        p = KNParams() if design["tag"] == "pluck" else KNParams.model4()
+        return simulate_kn(design["T"], np.random.default_rng([20261214, rep]), p)
     if design["model"] == "gs":
         p = dict(elb=GSParams(), free=GSParams().without_bound(), high=GSParams(varrho=1.09))[design["tag"]]
         return simulate_gs(design["T"], np.random.default_rng([20261214, rep]), p)

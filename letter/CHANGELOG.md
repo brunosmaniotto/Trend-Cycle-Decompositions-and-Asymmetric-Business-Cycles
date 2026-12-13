@@ -663,3 +663,61 @@ gs_high); the other five are af_base, hns_free (skewness +0.38), gi_occ, gi_lin 
   repairs on one series against the four-filter run, the cross-model table). The 26 filter
   tests were rerun against the changed `filters.py`; the model tests were not rerun (nothing
   they use changed).
+
+## Kim and Nelson (1999) as published; the repairs on US GDP (2026-12-13)
+
+- `qhp/kn.py` (new): the unobserved-components model with a Markov-switching pluck of Kim and
+  Nelson (1999, JMCB), their equations 1 to 14, at the estimates for US GDP of their Table 1.
+  `KNParams()` is their Model 1; `KNParams.model4()` is Clark's linear model, which they
+  estimate on the same data as the symmetric alternative. `moments` gives what the parameters
+  imply, `simulate_kn` the series.
+  The paper is a statistical model and reports no simulated moments, so there is no number of
+  theirs that a simulation can reproduce. What is checked: the parameter table, read from the
+  page image (the text layer of the scan is garbled); the sums of the autoregressive
+  coefficients that the text quotes (0.7969 and 0.9458); the simulation against the moments
+  implied by the parameters (pluck in 18.9 percent of quarters, spells of 3.5 quarters,
+  transitory component with mean -1.04 and sd 1.71 percent, skewness -1.24). The deepest point
+  of a long pluck is 5.7 percent; the filtered estimates of their Figure 2 have troughs of 3.4
+  to 4.6 percent between 1954 and 1982.
+  Ours, not theirs: trend growth starts at 0.72 percent a quarter (the average of the two
+  values of their footnote 7); the paper's main model gives none.
+  Correction to an earlier note: 0.0057 and 0.0098 are the standard deviations of the shock to
+  the level of the trend in normal times and in recessions, and 0.0024 that of the symmetric
+  transitory shock in normal times (zero in recessions). An earlier reading had these
+  reversed. Nothing was built on the earlier reading.
+  With a random walk in trend growth of 0.07 percent a quarter, growth after 76 years has a
+  standard deviation of 1.2 percent a quarter around its start. That is the published
+  estimate, kept as it is.
+- Designs `kn_pluck` and `kn_clark` (29 designs in all, 17 published), same seeds.
+  Four filters, 1,000 series each. kn_pluck: cycle mean -1.03, sd 1.67, skewness -1.23, above
+  zero in 32 percent of quarters. RMSE HP 1.65, Baxter-King 1.63, Hamilton 3.63, UC 1.73.
+  Mean error 1.03 for every filter. Skewness of the estimated cycle: HP -0.45, Baxter-King
+  -0.44, Hamilton -0.02, UC -0.38. In plucked quarters the cycle is at -3.33 and HP is 1.97
+  too shallow. kn_clark: sd 2.82, RMSE 2.19, 2.17, 3.28, 2.00.
+- Repairs, 1,000 series each, relative to HP. kn_pluck: median 0.94, Huber 0.96, l1 trend
+  filter 1.01, elastic net 1.00, absolute fit and penalty 0.96 at the size of the HP cycle and
+  1.68 at 300; best fixed quantile 0.80 (0.72); HP cycle shifted 0.80; likelihood rule 0.79
+  (leaves the median in 93 percent of series), mode rule 0.87 (38 percent), best quantile per
+  series 0.70. Level share of HP's mean squared error 41 percent. kn_clark: median 1.01,
+  likelihood rule 1.09 (leaves the median in 38 percent), mode rule 1.03 (14 percent).
+  The pattern of the structural models holds in the statistical one.
+- `qhp/usrepairs.py` (new): the same estimates, from the same function, on US real GDP for the
+  samples ending in 2019Q4 and 2024Q4, next to the four filters; output
+  `results/us/us_repairs.csv`, `us_repairs_gaps.csv`. No truth here; the CBO gap is a
+  reference, not a target.
+  Sample to 2019Q4 (interior quarters): CBO gap mean -0.30, sd 2.28, skewness -0.19, -1.49 in
+  recessions. HP 0.01, 1.52, -0.41, -0.70. Median trend -0.10, 1.55, -0.61, -0.91. Quantile
+  0.80: -1.28, 1.68, -1.13, -2.48. l1 trend filter and elastic net as HP (means -0.01 and
+  0.00, skewness -0.37 and -0.39). RMSE against the CBO gap: HP 1.44, median 1.44, Huber 1.43,
+  expectile 0.65 1.41, quantile 0.80 1.80, UC 1.32, Hamilton 2.33.
+  The likelihood rule chooses 0.80 (0.90 on the sample to 2024Q4); the mode rule chooses the
+  median on both. On the sample to 2024Q4 the skewness of every square-fit cycle is driven by
+  2020 (HP -0.95 against -0.41).
+- How much the rules' choices on US GDP say. In the 1,000 series of kn_pluck (same length as
+  the sample to 2024Q4) the likelihood rule is at 0.80 or above and the mode rule at the
+  median in 31 percent of series; in kn_clark in 11 percent. For 0.90 or above with the mode
+  rule at the median: 13 and 5 percent. What the two rules do on US GDP is about three times
+  as likely under the plucking model as under the linear one, both as estimated on US GDP by
+  the same authors. That is weak evidence, and it is evidence between these two models only.
+- Tests: 46 pass (two added). Run: the two new ones, the cross-model table, the repairs on one
+  series, the design counts. Not rerun: the others (nothing they use changed).
