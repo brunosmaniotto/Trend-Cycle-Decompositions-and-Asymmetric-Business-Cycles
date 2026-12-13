@@ -939,3 +939,66 @@ def test_learned_filter_at_the_end_of_the_sample():
     net = u[u["estimate"] == "learned, all"]
     assert len(net) == 3 and net["noise_to_signal"].max() < 0.75 < hp["noise_to_signal"]
     assert net["rms_revision"].max() < hp["rms_revision"] and net["corr_cbo"].min() > hp["corr_cbo"] + 0.2
+
+
+def test_asymmetry_diagnostic():
+    """qhp/asymtest.py: the statistics are what they say, the bootstrap series is symmetric by construction
+    and uses the series alone, and the stored run has the size and power the text reports."""
+    from qhp import asymtest as A
+    from scipy.stats import skew
+    rng = np.random.default_rng(5)
+    # triples statistic against its definition
+    x = rng.gamma(2.0, size=25)
+    n, tot = x.size, 0.0
+    for i in range(n):
+        for j in range(i + 1, n):
+            for k in range(j + 1, n):
+                tot += np.sign(x[i] + x[j] - 2 * x[k]) + np.sign(x[i] + x[k] - 2 * x[j]) + np.sign(x[j] + x[k] - 2 * x[i])
+    assert abs(A.triples(x) - tot / (n * (n - 1) * (n - 2) / 2)) < 1e-12
+    assert A.triples(x) > 0 and A.triples(-x) == -A.triples(x)
+    # every statistic changes sign when the cycle is mirrored around a straight line (so deep slumps are negative)
+    t = np.arange(304.0)
+    c = -np.abs(np.convolve(rng.standard_normal(330), np.ones(8) / 8, "valid")[:304]) * 5
+    up, down = A.statistics(0.7 * t + c), A.statistics(0.7 * t - c)
+    for k in ("skew_hp", "triples_hp", "medgap_hp", "pos_hp", "l1l2", "skew_d1"):
+        assert abs(up[k] + down[k]) < 1e-6 * (1 + abs(up[k])), k
+    assert up["skew_hp"] < 0 and up["l1l2"] < 0 and up["triples_hp"] < 0
+    # the null series: same start, same mean growth on average, symmetric innovations, reproducible
+    y = np.cumsum(0.8 + rng.standard_normal(304)) + c
+    fit = A.sieve_fit(y)
+    b1 = A.sieve_null(y, np.random.default_rng(1), fit)
+    b2 = A.sieve_null(y, np.random.default_rng(1), fit)
+    assert np.array_equal(b1, b2) and b1[0] == y[0] and b1.size == y.size
+    assert abs(fit[2].mean()) < 1e-12 and np.abs(np.roots(np.concatenate([[1.0], -fit[1]]))).max() < 0.999
+    sk = [skew(np.diff(A.sieve_null(y, np.random.default_rng(i), fit))) for i in range(200)]
+    assert abs(np.mean(sk)) < 0.1
+    # the stored run
+    s = pd.read_csv(ROOT / "results" / "asymtest" / "summary.csv")
+    assert s["design"].nunique() == 49
+    full = s[s["T"] == s.groupby("design")["T"].transform("max")]
+    hp = full[full["stat"].isin(["skew_hp", "triples_hp", "l1l2", "medgap_hp", "pos_hp"])]
+    sym = hp[(hp["true_skew"].abs() < 0.1) & (hp["design"] != "af_base")]
+    assert sym["design"].nunique() >= 15 and sym["reject"].max() < 0.10 and 0.035 < sym["reject"].mean() < 0.065
+    sk_ = full[full["stat"] == "skew_hp"].set_index("design")["reject"]
+    skewed = ["dns_pi2", "dns_pi3", "dns_pi4", "af_av", "hns_elb", "sgu_g99", "sgu_g98", "sgu_g96", "gs_elb", "gs_high", "kn_pluck"]
+    assert sk_[skewed].min() > 0.3 and sk_[skewed].max() > 0.99
+    assert sk_["trend_rw_k100"] < 0.5 < sk_["kappa_k100"] < sk_["trend_linear_k100"]        # trend noise dilutes the skewness
+    d1 = full[full["stat"] == "skew_d1"].set_index("design")["reject"]
+    assert d1[[f"kappa_k{k:03d}" for k in (25, 50, 75, 100)]].max() < 0.2                    # changes do not show deepness
+    # the second null keeps each residual at its date: same absolute residuals in the same order, random signs
+    w = A.sieve_null_wild(y, np.random.default_rng(1), fit)
+    assert w.size == y.size and w[0] == y[0]
+    mu, b, e = fit
+    zw = np.diff(w) - mu
+    ew = zw[12:] - np.array([zw[t - b.size:t][::-1] @ b for t in range(12, zw.size)])
+    assert np.allclose(np.abs(ew), np.abs(e)) and 0.3 < (np.sign(ew) != np.sign(e)).mean() < 0.7
+    # symmetric innovations that are not identically normal: resampling the residuals gives too many false alarms
+    # for skewness, keeping them at their dates does not
+    r = pd.read_csv(ROOT / "results" / "asymtest" / "robust_summary.csv").set_index(["design", "stat"])
+    odd = ["vol_break_k000", "vol_garch_k000", "fat_tails_k000"]
+    assert r.loc[("vol_garch_k000", "skew_hp"), "reject_boot"] > 0.12 and r.loc[("fat_tails_k000", "skew_hp"), "reject_boot"] > 0.10
+    for st in ("skew_hp", "triples_hp", "l1l2"):
+        assert max(r.loc[(d, st), "reject_wild"] for d in odd + ["plain_k000"]) < 0.09, st
+        assert min(r.loc[(d, st), "reject_wild"] for d in ("vol_break_k100", "vol_garch_k100", "fat_tails_k100", "plain_k100")) > 0.4, st
+    symw = sym[sym["reject_wild"].notna()]
+    assert symw["design"].nunique() >= 15 and symw["reject_wild"].max() < 0.10 and 0.035 < symw["reject_wild"].mean() < 0.065
