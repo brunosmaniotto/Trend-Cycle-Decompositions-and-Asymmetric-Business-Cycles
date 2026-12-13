@@ -849,3 +849,32 @@ def test_estimates_at_the_end_of_the_sample():
     full = pd.read_csv(ROOT / "results" / "realtime" / "raw_kn_clark.csv.gz")
     x = full[(full["target"] == "trend") & (full["filter"] == "HP")]
     assert abs(np.sqrt(((x["est"] - x["true"]) ** 2).mean()) - s.loc[("kn_clark", "trend", "HP"), "rmse"]) < 1e-3
+
+
+def test_learned_filter_run():
+    """results/learned: the files have the designs and estimates the paper reads, one test series is
+    reproduced, and the statements of the text hold in the summary."""
+    from qhp import learned
+    raw = pd.read_csv(ROOT / "results" / "learned" / "raw.csv.gz")
+    s = pd.read_csv(ROOT / "results" / "learned" / "summary.csv").set_index(["design", "estimate"])
+    assert raw["design"].nunique() == 17 and raw["estimate"].nunique() == 9 and len(raw) == 17 * 200 * 9
+    learned._init()
+    did, rep, X, scale, c, est = learned.test_series(("kn_clark", 7))
+    assert X.shape == (304 - 2 * learned.K, 2 * learned.K + 3) and c.shape == (X.shape[0],)
+    row = raw[(raw["design"] == "kn_clark") & (raw["rep"] == 7)].set_index("estimate")
+    for name in ("HP", "median trend", "likelihood rule"):
+        assert abs(np.sqrt(((est[name] - c) ** 2).mean()) - row.loc[name, "rmse"]) < 1e-3, name
+    # the window has its straight line removed: a series that is a straight line has zero features
+    Xl, _ = learned.features(np.arange(304.0) * 0.7 + 3.0 + 1e-3 * np.sin(np.arange(304.0)))
+    assert np.abs(Xl[:, :-2] @ np.ones(2 * learned.K + 1)).max() < 1e-3
+    # a training series never uses a seed of the tracked runs, and keeps every second window
+    did, Xt, yt = learned.train_series(("kn", 0))
+    assert Xt.shape[0] == yt.shape[0] == (304 - 2 * learned.K) // 2
+    v = s["vs_hp"].unstack()
+    m = s["mean_err"].unstack()
+    assert (v["learned, all"] < 1).sum() >= 14 and (v["learned, family left out"] < 1).sum() >= 11
+    assert v.loc[["hns_elb", "hns_free"], "learned, family left out"].min() > 1.05
+    assert m.loc[["gi_lin", "kn_clark"], "learned, skewed designs"].max() < -0.8
+    assert m.loc["sgu_g99", "learned, symmetric designs"] > 0.8 * m.loc["sgu_g99", "HP"]
+    us = pd.read_csv(ROOT / "results" / "learned" / "us.csv").set_index("estimate")["mean"]
+    assert us["learned, skewed"] < us["learned, all"] < us["learned, symmetric"] < 0.1

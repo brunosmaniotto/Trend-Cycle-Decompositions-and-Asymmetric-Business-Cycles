@@ -16,6 +16,9 @@ paper.tex, looks the value up in the result files, and writes numbers.tex. An un
     rt:<estimate>:<column>[:format]                    results/us/us_realtime.csv
     rtrule:<rule>:<column>[:format]                    results/us/us_realtime_rules.csv
     end:<design>:<target>:<estimate>:<column>[:format] results/realtime/summary.csv (estimates at the last quarter)
+    lrn:<design>:<estimate>:<column>[:format]          results/learned/summary.csv (estimates: HP, med, lik, mode, best, all, out, sym, skw)
+    lrnrange:<estimate>:<group>:<min|max>[:column]     the same over a group of designs (skewed, other, high, all)
+    lus:<estimate>:<column>[:format]                   results/learned/us.csv (CBO, HP, all, sym, skw, or a family left out)
 
 Formats: 0, 1, 2 (default), 3 decimals; pct (x 100, no decimals); gain (100 (1 - v)); loss (100 (v - 1));
 abs (absolute value, 2 decimals); abs1.
@@ -85,6 +88,10 @@ CHK = {"dns_ss": ("dns", "steady-state unemployment, flexible wages at the wage-
           for a, x in (("liq", "liquidity demand"), ("mon", "monetary"))
           for b, y in (("y", "output"), ("w", "wage inflation"), ("r", "real rate"), ("g", "growth rate"))
           for c, z in (("", "coefficient 0.25"), ("_text", "coefficient 0.5 as in the text"))}}
+LRN = {"HP": "HP", "med": "median trend", "lik": "likelihood rule", "mode": "mode rule", "best": "best quantile", "all": "learned, all",
+       "out": "learned, family left out", "sym": "learned, symmetric designs", "skw": "learned, skewed designs"}
+LUS = {"CBO": "CBO", "HP": "HP", "all": "learned, all", "sym": "learned, symmetric", "skw": "learned, skewed",
+       **{f: f"learned, without {f}" for f in ("dns", "af", "sgu", "hns", "gi", "gs", "kn")}}
 SKEWED = ("dns_pi2", "dns_pi3", "dns_pi4", "af_av", "hns_elb", "sgu_g99", "sgu_g98", "sgu_g96", "gs_elb", "gs_high",
           "kn_pluck")
 OTHER = ("af_base", "hns_free", "gi_occ", "gi_lin", "gs_free", "kn_clark")
@@ -125,6 +132,9 @@ class Data:
         self.chk = pd.read_csv(RES / "replication" / "checks.csv").set_index(["model", "check"])
         self.rt = pd.read_csv(RES / "us" / "us_realtime.csv").set_index("estimate")
         self.rtrule = pd.read_csv(RES / "us" / "us_realtime_rules.csv").set_index("rule")
+        f = RES / "learned" / "summary.csv"
+        self.lrn = pd.read_csv(f).set_index(["design", "estimate"]).sort_index() if f.exists() else None
+        self.lus = pd.read_csv(RES / "learned" / "us.csv").set_index("estimate") if f.exists() else None
         f = RES / "realtime" / "summary.csv"
         self.end = pd.read_csv(f).set_index(["design", "target", "filter"]).sort_index() if f.exists() else None
         self.kn = {"m1": moments(KNParams()), "m4": moments(KNParams.model4())}
@@ -202,6 +212,23 @@ class Data:
             v = {"hp_ratio_min": (hp / inner).min(), "hp_ratio_max": (hp / inner).max(), "ham_above110": (ham > 1.10).sum(),
                  "ham_min": ham.min(), "ham_max": ham.max(), "se_max": shown["vs_hp_se"].max(), "n": e["n"].max(),
                  "se_max_two_sided": shown[shown.index.get_level_values("filter") != "Hamilton"]["vs_hp_se"].max()}[p[1]]
+        elif kind == "lrn":
+            v = self.lrn.loc[(p[1], LRN[p[2]]), p[3]]
+        elif kind == "lrnrange":
+            group = {"skewed": SKEWED, "other": OTHER, "high": HIGH, "all": SKEWED + OTHER}[p[2]]
+            x = [self.lrn.loc[(d, LRN[p[1]]), p[4] if len(p) > 4 else "vs_hp"] for d in group]
+            v = min(x) if p[3] == "min" else max(x)
+        elif kind == "lrncount":   # lrncount:<estimate>:<below|above>:<other estimate or a number>: designs where vs_hp is below / above
+            x = self.lrn.xs(LRN[p[1]], level="estimate")["vs_hp"].loc[list(SKEWED + OTHER)]
+            y = float(p[3]) if p[3][0].isdigit() else self.lrn.xs(LRN[p[3]], level="estimate")["vs_hp"].loc[list(SKEWED + OTHER)]
+            v = (x < y).sum() if p[2] == "below" else (x > y).sum()
+        elif kind == "lrnse":
+            v = self.lrn[self.lrn.index.get_level_values("estimate") != "HP"]["vs_hp_se"].max()
+        elif kind == "lusrange":   # mean of the US cycle over the seven nets with one family left out
+            x = [self.lus.loc[f"learned, without {f}", "mean"] for f in ("dns", "af", "sgu", "hns", "gi", "gs", "kn")]
+            v = min(x) if p[1] == "min" else max(x)
+        elif kind == "lus":
+            v = self.lus.loc[LUS[p[1]], p[2]]
         elif kind == "stat":
             four = list(FOUR.values())
             pub = self.mod.xs("trend", level="target").loc[list(SKEWED + OTHER)]
@@ -401,6 +428,28 @@ def more_tables(D):
                 "Design & Interior & Last quarter & Mean error & Hamilton & UC & Median & Quantile 0.8 & Likelihood & Mode", rows, "lrrrrrrrrr")
 
 
+def learned_tables(D):
+    if D.lrn is None:
+        return
+    rows = []
+    for d in [x["id"] for x in R.designs()]:
+        x = D.lrn.loc[d]
+        rows.append([LABEL[d]] + [f2(x.loc[LRN[k], "vs_hp"]) for k in ("lik", "mode", "best", "all", "out", "sym", "skw")]
+                    + [f2(x.loc[LRN[k], "mean_err"]) for k in ("HP", "all", "out", "sym", "skw")])
+    write_table("learned", " & \\multicolumn{3}{c}{Quantile trends} & \\multicolumn{4}{c}{Learned filter, trained on} & \\multicolumn{5}{c}{Mean error} \\\\\n"
+                "\\cmidrule(lr){2-4}\\cmidrule(lr){5-8}\\cmidrule(lr){9-13}\n"
+                "Design & Likelihood & Mode & Best & All & Others & Symmetric & Skewed & HP & All & Others & Symmetric & Skewed", rows, "lrrrrrrrrrrrr")
+    rows = []
+    for lab, k in (("CBO gap", "CBO"), ("HP", "HP"), ("Learned, all models", "all"), ("Learned, symmetric designs", "sym"),
+                   ("Learned, skewed designs", "skw"), ("Learned, without plucking", "dns"), ("Learned, without wage rigidity", "af"),
+                   ("Learned, without wage floor", "sgu"), ("Learned, without lower bound", "hns"), ("Learned, without collateral", "gi"),
+                   ("Learned, without hysteresis", "gs"), ("Learned, without statistical", "kn")):
+        x = D.lus.loc[LUS[k]]
+        rows.append([lab, f2(x["mean"]), f2(x["sd"]), f2(x["skew"]), f"{100 * x['positive']:.0f}", f2(x["min"]), f2(x["mean_in_recessions"]),
+                     "" if k == "CBO" else f2(x["corr_cbo"])])
+    write_table("learned_us", "Estimate & Mean & S.d. & Skew. & Positive & Minimum & In recessions & Corr. with CBO", rows, "lrrrrrrr")
+
+
 def numbers(D):
     text = (HERE / "paper.tex").read_text()
     keys = sorted(set(re.findall(r"\\N\{([^}]*)\}", text)))
@@ -466,6 +515,7 @@ def main():
     D = Data()
     tables(D)
     more_tables(D)
+    learned_tables(D)
     figures(D)
     n = numbers(D)
     print(f"{n} numbers, tables and figures written")

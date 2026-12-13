@@ -818,3 +818,38 @@ gs_high); the other five are af_base, hns_free (skewness +0.38), gi_occ, gi_lin 
   statements of the text; one US window, one model series and the summaries of the two
   end-of-sample runs). Run: the four that touch the paper. Not rerun: the others (nothing they
   use changed).
+
+## A learned filter on the published models (Section 8 of the paper)
+
+- `qhp/learned.py` (new), a tracked version of `scratch/learned_cross_model.py` on the published
+  designs. A network with two hidden layers (256, 128; scikit-learn, 12 passes) maps the
+  81-quarter window around a quarter (straight line removed, divided by the sd of the series' HP
+  cycle) and the skewness and first autocorrelation of the HP cycle to the deviation from trend
+  in that quarter. Training: 800 series per model family (seven families, designs drawn at
+  random within a family, seeds 100,000 and up, trend roughness drawn log-uniformly between
+  0.02 and 0.09, every second window). Test: the first 200 tracked series of each of the 17
+  designs, with HP, the median trend, the two quantile rules and the best quantile per series
+  computed on the same series. Scores over the quarters with a full window (40 dropped at each
+  end). Ten training mixes: all; each family left out; the six designs without negative
+  skewness; the eleven with it. `python -m qhp.learned 800 200 4` with `OMP_NUM_THREADS=1`,
+  about 20 minutes. Output `results/learned/raw.csv.gz`, `summary.csv`, `us.csv`, `us_gaps.csv`.
+- RMSE relative to HP. Trained on all: below one in 16 of 17 designs (0.54 to 0.96; lower
+  bound 1.08), below the best quantile per series in 10; also in designs where no quantile
+  helps (collateral 0.84, 0.84; linear statistical 0.86), because its cycle has 0.67 to 1.27 of
+  the true sd where the HP cycle has 0.49 to 0.94. Family left out: below one in 13 of 17 and
+  below the likelihood rule in 8; plucking 0.74, 0.72, 0.77; wage floor 0.79, 0.73, 0.72;
+  collateral 0.85, 0.86; fails in the lower-bound model (1.33, 1.16; mean error -1.04 against
+  -0.20 for HP) and in the statistical plucking model (1.13).
+- The level follows the training mix. Trained on the skewed designs: mean error -1.10 in the
+  linear collateral model and -1.33 in the linear statistical model, RMSE 1.09 and 1.11.
+  Trained on the symmetric designs: mean error 7.32 against HP's 8.10 in the baseline
+  wage-floor model, 0.78 against 1.02 in the statistical plucking model; 1.90 of HP's RMSE in
+  the wage-rigidity model with demand shocks.
+- US GDP, 1959Q1 to 2009Q4 (the quarters with a full window): mean of the learned cycle -0.79
+  (all), -0.10 (symmetric designs), -1.03 (skewed designs), -0.51 to -1.02 with one family left
+  out; HP 0.02, CBO -0.20. In recessions -2.16 (all), HP -0.64, CBO -1.73. Sd 2.26, HP 1.54,
+  CBO 2.21.
+- Limits, stated in the paper: each network is trained once, so variation across training runs
+  is not measured; the network sees a window and has no estimate for the last 40 quarters.
+- Paper: Section 8 rewritten with these results, Tables 12 and 13; 27 pages, 250 generated
+  numbers. Tests: 51 (one added). Run: the new one and the test of the paper's numbers.
