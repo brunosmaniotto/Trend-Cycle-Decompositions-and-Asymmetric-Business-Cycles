@@ -249,7 +249,7 @@ def test_no_equilibrium_is_reported_not_returned():
 def test_model_section_twins_share_shocks_and_targets_differ_only_with_technology():
     from qhp import modelsection as M
     ds = {d["id"]: d for d in M.designs()}
-    assert len(ds) == 22 and sum(d["model"] == "hns" for d in ds.values()) == 2 and sum(d["model"] == "sgu" for d in ds.values()) == 3 and sum(d["model"] == "dnwr" for d in ds.values()) == 3 and sum(d["model"] == "dns" for d in ds.values()) == 3
+    assert len(ds) == 24 and sum(d["model"] == "gi" for d in ds.values()) == 2 and sum(d["model"] == "hns" for d in ds.values()) == 2 and sum(d["model"] == "sgu" for d in ds.values()) == 3 and sum(d["model"] == "dnwr" for d in ds.values()) == 3 and sum(d["model"] == "dns" for d in ds.values()) == 3
     assert sum(d["model"] == "af" for d in ds.values()) == 2
     a, b = M.draw(ds["nk_base"], 3), M.draw(ds["zlb_base"], 3)
     assert np.array_equal(a["r"], b["r"]) and np.array_equal(a["trend"], b["trend"])
@@ -487,3 +487,75 @@ def test_hills_nakata_schmidt_lower_bound_model_against_their_table_2():
     t = simulate_hns(304, np.random.default_rng(3), p.without_bound())
     assert np.allclose(s["trend"], t["trend"]) and not t["at_bound"].any() and s["at_bound"].any()
     assert np.all(s["gap"][~s["at_bound"]] > -6) and np.allclose(s["y"], s["trend"] + s["gap"])
+
+
+def test_piecewise_linear_solver_on_a_model_that_is_piecewise_linear():
+    # the asset-price example of Guerrieri and Iacoviello (2015): q = b(1-r) E q' + r q_last - s i + u, i = max(floor, f q)
+    from qhp.occbin import Constraint, PiecewiseLinear
+    b, r, s, f, floor, ru = 0.99, 0.5, 5.0, 0.2, -0.02, 0.5
+
+    def model(yp, y, ym, e, regime):
+        return [y[0] - (b * (1 - r) * yp[0] + r * ym[0] - s * y[1] + y[2]),
+                (y[1] - floor if regime[0] else y[1] - f * y[0]),
+                y[2] - (ru * ym[2] + e[0])]
+
+    c = Constraint(relax=lambda Y, L: f * Y[:, 0] < floor - 1e-12, rebind=lambda Y, L: f * Y[:, 0] > floor + 1e-12)
+    m = PiecewiseLinear(model, np.zeros(3), 1, [c], horizon=40)
+    small = np.zeros((30, 1)); small[0] = -0.02
+    Y, reg = m.simulate(small)
+    assert not reg.any() and np.allclose(Y, m.simulate_linear(small))
+    big = np.zeros((30, 1)); big[0] = -0.5
+    Y, reg = m.simulate(big)
+    assert 2 < reg.sum() < 15 and reg[0, 0] and not reg[-1, 0] and m.unconfirmed == 0
+    q, i, u = Y.T
+    assert np.allclose(i, np.maximum(floor, f * q), atol=1e-10)
+    resid = q[1:-1] - (b * (1 - r) * q[2:] + r * q[:-2] - s * i[1:-1] + u[1:-1])
+    assert np.abs(resid).max() < 1e-10
+    lin = m.simulate_linear(big)
+    assert Y[:, 0].min() < lin[:, 0].min() - 0.01                      # the floor on the rate deepens the fall
+
+
+def test_guerrieri_iacoviello_collateral_model_against_their_figure_3():
+    from dataclasses import replace
+    from scipy.linalg import solve_discrete_lyapunov
+    from qhp.gi import IX, GIParams, measures, simulate_gi, solution, steady_state
+    p = GIParams()
+    ss = dict(zip(IX, steady_state(p)))
+    # the ratios the paper states: capital to annual output 2.1, investment to output 0.21, housing wealth 1.5
+    assert abs(ss["k"] / (4 * ss["y"]) - 2.1) < 0.03 and abs(ss["i"] / ss["y"] - 0.21) < 0.003
+    assert abs(ss["q"] / (4 * ss["y"]) - 1.5) < 0.06 and ss["lam"] > 0
+    sol = solution(p)
+    out = {}
+    for name, size in (("rise", 0.8420 / 7), ("fall", -0.8067 / 7)):   # the innovations in the authors' script
+        sh = np.zeros((40, 6)); sh[1:8, 0] = size
+        Y, reg = sol.simulate(sh)
+        out[name] = (measures(Y, p, sol.ybar), reg, Y)
+    assert sol.unconfirmed == 0
+    up, down = out["rise"][0], out["fall"][0]
+    assert abs(up["q"][7] - 20) < 0.1 and abs(down["q"][7] + 20) < 0.1           # what the two sizes were chosen for
+    # read off their Figure 3: consumption trough about -2.6 in quarter 9 or 10, hours about -1.7, multiplier
+    # about 0.065; after the rise consumption peaks near 0.8 and the limit is slack until about quarter 29
+    assert abs(down["c"].min() + 2.6) < 0.15 and down["c"].argmin() in (8, 9) and abs(down["hours"].min() + 1.7) < 0.1
+    assert abs(down["lam"].max() - 0.065) < 0.004 and not out["fall"][1].any()
+    assert abs(up["c"].max() - 0.8) < 0.1 and up["c"].max() < -down["c"].min() / 3
+    slack = np.flatnonzero(out["rise"][1][:, 0])
+    assert slack[0] == 1 and abs(slack[-1] - 28) <= 2 and np.abs(up["lam"][slack]).max() < 1e-12
+    # once the innovations stop the path is a perfect-foresight path of the piecewise-linear system
+    Y, reg = out["rise"][2] - sol.ybar, out["rise"][1]
+    for t in range(9, 38):
+        L = sol.lin[tuple(bool(v) for v in reg[t])]
+        assert np.abs(L.A @ Y[t + 1] + L.B @ Y[t] + L.C @ Y[t - 1] + L.k).max() < 1e-9
+    # their text: standard deviation of consumption 2.2 percent, of house prices 11.3 percent
+    V = solve_discrete_lyapunov(sol.P, sol.Q @ np.diag(p.sds ** 2) @ sol.Q.T)
+    w = np.zeros(sol.n); w[IX["c"]] = w[IX["c2"]] = 1 / (ss["c"] + ss["c2"])
+    assert abs(100 * np.sqrt(w @ V @ w) - 2.2) < 0.05 and abs(100 * np.sqrt(V[IX["q"], IX["q"]]) / ss["q"] - 11.3) < 0.05
+    # the printed Table 1 (5th percentiles in four rows) gives nearly the same figure
+    alt = solution(replace(p, r_pi=1.5379, theta_pi=0.8913, sd_j=0.0513, sd_r=0.0012))
+    sh = np.zeros((40, 6)); sh[1:8, 0] = -0.8067 / 7
+    assert abs(measures(alt.simulate(sh)[0], p, alt.ybar)["c"].min() + 2.53) < 0.05
+    # the simulated design and its linear twin: same trend and shocks; the constraints only lower output
+    a = simulate_gi(304, np.random.default_rng(3), p)
+    b = simulate_gi(304, np.random.default_rng(3), p, constrained=False)
+    assert np.allclose(a["trend"], b["trend"]) and a["at_bound"].any() and not b["at_bound"].any()
+    assert np.allclose(a["y"], a["trend"] + a["gap"]) and (a["gap"] - b["gap"]).mean() < 0
+    assert (a["gap"] - b["gap"]).max() < 0.5

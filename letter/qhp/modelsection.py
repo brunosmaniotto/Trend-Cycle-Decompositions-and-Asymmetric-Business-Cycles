@@ -25,6 +25,12 @@ Models so far
           cost of adjusting nominal wages, second-order perturbation as in the paper; natural
           output is output with flexible prices and wages and the same shocks; checked against
           the paper's Tables 5 and 6 (qhp/abbritti_fahr.py)
+    gi    Guerrieri and Iacoviello (2017): estimated model with housing as collateral, a borrowing
+          limit that binds only occasionally and a lower bound on the interest rate, solved by the
+          piecewise-linear method of the paper (qhp/occbin.py, qhp/gi.py); posterior modes from the
+          authors' files (four entries of the printed Table 1 are 5th percentiles); checked against
+          their Figure 3 and the two standard deviations they report. The paper defines no natural
+          output: the gap is the deviation of output from its steady state
 
 Each model with the bound has a twin without it that uses the same parameters and the
 same shocks (same seed), so the two differ only in the constraint. Without its floor the
@@ -44,6 +50,9 @@ Designs
              qhp/hns.py) with and without the bound; at the bound in 21 percent of quarters
     g99, g98, g96   sgu with gamma = 0.99 (the paper's baseline), 0.98 and 0.96: wages can fall by
              at most 1, 2 and 4 percent a quarter
+    gi_occ, gi_lin   the published model, and the same model on the same shocks with the borrowing
+             limit always binding and no lower bound (its linear version); the limit is slack in
+             about 35 percent of quarters
     af_base  the paper's calibration (technology, preference and monetary shocks)
     af_av    shocks in the manner of Aiyar and Voigts (2019): a risk-premium shock and small
              technology shocks, gap sd 1.77 and autocorrelation 0.61; their mean gap of -1.02
@@ -80,6 +89,7 @@ from .abbritti_fahr import AV_SHOCKS, AFParams, simulate_af
 from .dnwr import DNWRParams, simulate_dnwr
 from .hns import HNSParams, simulate_hns
 from .dns import DNSParams, simulate_dns
+from .gi import simulate_gi
 from .dns import solve as solve_dns
 from .dnwr import solve as solve_dnwr
 from .nk import NKParams, simulate_nk, solve
@@ -112,6 +122,8 @@ def designs():
         d.append(dict(id=f"hns_{tag}", model="hns", tag=tag, T=304))
     for tag, gamma in (("g99", 0.99), ("g98", 0.98), ("g96", 0.96)):
         d.append(dict(id=f"sgu_{tag}", model="sgu", tag=tag, gamma=gamma, T=304))
+    for tag in ("occ", "lin"):
+        d.append(dict(id=f"gi_{tag}", model="gi", tag=tag, T=304))
     return d
 
 
@@ -140,6 +152,8 @@ def _dns_solution(infl):
 
 
 def draw(design, rep):
+    if design["model"] == "gi":
+        return simulate_gi(design["T"], np.random.default_rng([20261214, rep]), constrained=design["tag"] == "occ")
     if design["model"] == "hns":
         p = HNSParams() if design["tag"] == "elb" else HNSParams().without_bound()
         return simulate_hns(design["T"], np.random.default_rng([20261214, rep]), p)

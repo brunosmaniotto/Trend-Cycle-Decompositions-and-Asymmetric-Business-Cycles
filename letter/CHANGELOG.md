@@ -408,3 +408,85 @@ agrees to 1e-8. Results are in `results/hamilton_*.csv` and `results/us_hamilton
   percent of series), mode rule 1.15, quantile 0.80 1.79. Without the bound both rules stay at
   the median.
 - Tests: 37 pass (one added; it and the design-count test were run, the others not rerun).
+
+## Structural models: the collateral constraint as published, Guerrieri and Iacoviello (2017) (2026-12-13)
+
+- New `qhp/occbin.py`: a piecewise-linear solver for models with occasionally binding
+  constraints, written from the description of the method in Guerrieri and Iacoviello (2015)
+  and in appendix D of the 2017 paper. Each regime is linearised around the steady state of
+  the reference regime with the exact derivatives of `qhp/perturb.py`; the reference regime is
+  solved by a generalised Schur decomposition; in each period the sequence of future regimes
+  is guessed and verified with the authors' update rule. Any number of constraints.
+- New `qhp/gi.py`: the estimated model of their section 3 and appendix B (patient and
+  impatient households, housing as collateral, a borrowing limit with inertia that binds only
+  occasionally, sticky prices and wages, habits, investment adjustment costs, a rule on
+  year-on-year inflation with a lower bound of zero), 33 variables in levels, six shocks.
+- Verification. The authors' replication files (ASYMMETRIES_CODES_JULY2017.zip on
+  Iacoviello's page) were read, not run: the model file, the parameter file and the script for
+  Figure 3.
+
+  | | Paper | Here |
+  |---|---|---|
+  | Capital to annual output, investment to output, housing wealth to annual output | 2.1, 0.21, 1.5 | 2.08, 0.208, 1.55 |
+  | Figure 3, house prices with the authors' two innovation sizes | +20, -20 | +20.04, -20.01 |
+  | Figure 3, fall: consumption trough | "nearly 3%", about -2.6 on the figure, quarter 9 or 10 | -2.55, quarter 9 |
+  | Figure 3, fall: hours | "about 2%", about -1.7 on the figure | -1.71 |
+  | Figure 3, fall: peak of the multiplier | about 0.065 | 0.064 |
+  | Figure 3, rise: consumption peak | "about 1%", about 0.8 on the figure | 0.76 |
+  | Figure 3, rise: hours peak | "about 0.5%", about 0.35 on the figure | 0.36 |
+  | Figure 3, rise: quarters with the limit slack | 2 to about 29 | 2 to 29 |
+  | Standard deviation of consumption | 2.2 | 2.22 (linear model, population); 2.11 to 2.16 simulated |
+  | Standard deviation of house prices | 11.3 | 11.28 (linear model, population); 10.3 to 11.3 simulated |
+
+  After the last innovation the simulated path satisfies the linearised equations of the
+  regime in force in each quarter to 1e-9 (a test). The solver is also tested on a small model
+  that is itself piecewise linear, where its path satisfies the model's equations exactly.
+- Things the paper does not say, or says differently:
+  1. Four posterior modes in the printed Table 1 are the 5th percentiles (the two columns are
+     equal in those rows): the inflation coefficient of the rule 1.5379, the Calvo parameter
+     for prices 0.8913, the sd of the housing shock 0.0513 and of the monetary shock 0.0012.
+     The authors' parameter file and stored estimates have 1.7196, 0.9182, 0.0737 and 0.0013,
+     and the text says both Calvo parameters are 0.92. The defaults here are the file's values.
+     With the printed values Figure 3 is nearly the same (consumption trough -2.53) but the sd
+     of house prices would be 8.0 instead of 11.3 and that of consumption 2.11.
+  2. Figure 3 uses innovations in quarters 2 to 8 (seven, none in the first quarter), of
+     0.8420/7 for the rise and 0.8067/7 for the fall. The text says quarters 1 to 8 and "the
+     same magnitude"; the rise needs a shock 4 percent larger to reach 20 percent.
+  3. The authors' files discount the impatient household's wage Phillips curve with the
+     patient household's discount factor; equation B.19 has the impatient one. `as_coded=True`
+     (the default) follows the files; the difference is in the second decimal. Their capital
+     accumulation has no adjustment-cost term (second order, no effect here). "Hours" in the
+     figure is sigma n + (1 - sigma) n', each relative to its steady state.
+  4. The text says about three quarters of house-price volatility comes from the housing
+     shock. Here its share of the variance of house prices is 95 percent (linear model), 86
+     percent of the one-quarter forecast error and 83 percent for quarterly growth. Not
+     resolved; the total (11.28 against 11.3) matches.
+  5. In 6.6 percent of simulated quarters the guess of future regimes is not confirmed: it
+     alternates between two neighbouring dates for the return of the binding limit, neither of
+     which meets both conditions. The authors' toolkit prints a warning and keeps the last
+     path. Here the sequence with fewer slack quarters is kept; the two candidates differ by
+     at most 0.02 percent of output in the current quarter.
+- What the model implies for output. The paper defines no natural output, so the cycle is
+  the deviation of output from its steady state (in levels, as the authors measure it; logs
+  would add a skewness of -0.09 to the linear model). The limit is slack in 35 percent of
+  quarters and the rate is at zero in 0.3 percent. Against the same economy on the same shocks
+  with the limit always binding and no lower bound (1,000 series of 304 quarters), the
+  constraints lower mean output by 0.15 (se 0.002), its sd by 0.07 (2.46 against 2.52) and its
+  skewness by 0.03 (-0.05 against -0.02). The asymmetry of the paper is conditional on house
+  prices: in Figure 3 output falls 1.13 percent after the fall in house prices and by 0.32
+  after the rise. Housing shocks are 1.6 percent of the variance of output (investment shocks
+  78 percent), so the unconditional distribution of output is close to symmetric. With housing
+  shocks alone output has sd 0.27 and skewness -0.28, consumption -0.66.
+- `qhp/modelsection.py`: designs gi_occ and gi_lin (24 designs), 1,000 series each,
+  `results/models/raw_gi_*.csv`. RMSE with the constraints: HP 1.91, Baxter-King 1.91,
+  Hamilton 2.97, UC 1.76; without: 1.97, 1.96, 3.03, 1.80. As a share of the cycle's sd the
+  two are the same (HP 0.78, Hamilton 1.21, UC 0.71). Level miss 0.19 to 0.21 with the
+  constraints, 0.04 to 0.06 without. HP keeps 54 percent of the cycle's sd: output is more
+  persistent here (first autocorrelation 0.97, eighth 0.45) than in the other models, and HP
+  1600 gives half of it to the trend.
+- Exploratory, 200 series (`scratch/models_tuning_check_gi.csv`, `models_repair_check_gi.csv`):
+  HP 1.94, likelihood rule 2.09, mode rule 1.97, best fixed quantile per series 1.86. In the
+  linear twin, which is symmetric, the likelihood rule leaves the median in 44 percent of
+  series and loses 8 percent (HP 1.99, rule 2.15); the mode rule leaves it in 16 percent and
+  loses 1.5 percent. Every fixed upper quantile is worse than HP in both.
+- Tests: 39 pass (two added; they and the design-count test were run, the others not rerun).
