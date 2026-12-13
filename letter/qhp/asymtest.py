@@ -260,6 +260,13 @@ def one(args):
     if which == "wild":
         b = statistics(sieve_null_wild(y, np.random.default_rng([SEED, 6, rep])))
         return [dict(design=design["id"], rep=rep, T=y.size, stat=k, wild=b[k]) for k in b]
+    if which == "wildshort":
+        rows = []
+        for L in LENGTHS[:-1]:
+            if L < y.size:
+                b = statistics(sieve_null_wild(y[-L:], np.random.default_rng([SEED, 7, rep, L])))
+                rows += [dict(design=design["id"], rep=rep, T=L, stat=k, wild=b[k]) for k in b]
+        return rows
     rng = np.random.default_rng([SEED, rep])
     f = statistics if which == "raw" else rule_statistics
     rows = []
@@ -290,7 +297,8 @@ def all_designs():
 def run(n_sim=500, n_pub=300, workers=4, only=None, which="raw"):
     """which="raw": the ten statistics at three lengths. which="rules": the statistics of rule_statistics
     at full length (files rules_<design>.csv.gz), on the same series. which="wild": one series from
-    sieve_null_wild for each series at full length (files wild_<design>.csv.gz)."""
+    sieve_null_wild for each series at full length (files wild_<design>.csv.gz); which="wildshort": the
+    same at 120 and 200 quarters (files wildshort_<design>.csv.gz)."""
     OUT.mkdir(parents=True, exist_ok=True)
     for kind, d in all_designs():
         if only and not any(d["id"].startswith(o) for o in only):
@@ -320,6 +328,9 @@ def summarise(level=0.05):
             df = pd.concat([df, r2[~r2["stat"].isin(["true_skew", "true_mean"])]])
         f3 = OUT / f"wild_{d['id']}.csv.gz"
         wild = pd.read_csv(f3) if f3.exists() else None
+        f4 = OUT / f"wildshort_{d['id']}.csv.gz"
+        if wild is not None and f4.exists():
+            wild = pd.concat([wild, pd.read_csv(f4)])
         for T, g in df.groupby("T"):
             truth = g[g["stat"].isin(["true_skew", "true_mean"])].groupby("stat")["actual"].mean()
             for stat, x in g[~g["stat"].isin(["true_skew", "true_mean"])].groupby("stat", sort=False):
@@ -421,4 +432,4 @@ if __name__ == "__main__":
     run(n_sim, n_pub, w, only, a[4] if len(a) > 4 else "raw")
     s = summarise()
     full = s[s["T"] == s.groupby("design")["T"].transform("max")]
-    print(full.pivot(index="design", columns="stat", values="reject_wild" if a[4:5] == ["wild"] else "reject").round(2).to_string())
+    print(full.pivot(index="design", columns="stat", values="reject_wild" if a[4:5] in (["wild"], ["wildshort"]) else "reject").round(2).to_string())

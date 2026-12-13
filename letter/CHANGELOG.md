@@ -903,3 +903,4 @@ New modules `qhp/asymtest.py` and `qhp/asymlearn.py`, results in `results/asymte
 - Shape and level. Across the 49 designs the average skewness of the HP cycle has a correlation of 0.83 with the skewness of the true cycle and of 0.20 with its mean. The diagnostic tells a user that the shape is asymmetric. It carries no information on how far the level is displaced.
 - The analysis of input subsets is now `python -m qhp.asymlearn 4 groups` and reproduces the file from the scratch script.
 - Test `test_asymmetry_diagnostic` (53 tests in all).
+- Started and on hold: the second null at 120 and 200 quarters (`python -m qhp.asymtest 500 300 4 all wildshort`, files `wildshort_<design>.csv.gz`, resumable by design). Six of 49 designs are stored; the run was stopped on 2026-12-13 until the direction is discussed, and `summary.csv` does not include them yet.
