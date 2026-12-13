@@ -916,3 +916,15 @@ No new runs beyond the diagnostic. `paper/paper.tex` is rebuilt; draft 4 is in t
 - Not taken up, because they need new runs or Bruno: a second trend process for the structural designs; other filters (Kamber-Morley-Wong, Phillips-Shi, Quast-Wolters); other countries and real-time vintages; errors with the level removed beside every relative error; the reading of the published Aiyar and Voigts.
 - `paper/make_paper.py`: lookups for the diagnostic (`asy`, `asyT`, `asygrp`, `asygrpT`, `asyn`, `asycorr`, `rob`, `asyus`, `asychk`, `asylrn`, `asylrnd`, `asygroups`, `asyfeat`, `asyrule`), four tables (`diag`, `diag_robust`, `diag_us`, `diag_classifier`), and a missing value now stops the run. 434 generated numbers, 37 pages.
 - New bibliography entries were typed from bibliographic listings and from memory and have not been checked against the sources.
+
+### Reference check after draft 5
+
+The sixteen bibliography entries added in draft 5 were compared with the
+journals' or RePEc's listings. Fifteen matched as typed. `verbrugge1997` had
+page numbers that no listing confirms (the journal is electronic); they were
+replaced by the DOI. `aiyar_voigts2025` gained its DOI; volume, issue and pages
+are confirmed by RePEc. Not confirmed by a listing we saw: the last page of
+Henderson (1924) and of Randles et al. (1980), and the year of Whittaker's
+paper (the publisher dates volume 41 to 1922, the literature cites 1923). The
+published Aiyar and Voigts article itself is still unread; the publisher's page
+refused the request.
