@@ -490,3 +490,83 @@ agrees to 1e-8. Results are in `results/hamilton_*.csv` and `results/us_hamilton
   series and loses 8 percent (HP 1.99, rule 2.15); the mode rule leaves it in 16 percent and
   loses 1.5 percent. Every fixed upper quantile is worse than HP in both.
 - Tests: 39 pass (two added; they and the design-count test were run, the others not rerun).
+
+## Structural models: hysteresis as published, Garga and Singh (2021) (2026-12-13)
+
+- The dissertation's hysteresis model was a reduced form (trend growth lowered by 0.2 times
+  the negative part of last quarter's cycle) and not a published model. It is replaced by the
+  benchmark model of Garga and Singh (2021, JME), read in the open Federal Reserve Bank of
+  Boston working paper 19-19 (December 2019; the JME text has not been seen, and this file has
+  no appendix): a New Keynesian model with staggered wages in which research spending
+  responds to demand, so the growth rate of productivity is endogenous and a shortfall of
+  demand lowers the level of output for good. The paper states the model in log-linear form
+  with a lower bound of zero on the interest rate.
+- New `qhp/gs.py`: their equations 22 to 30 with the parameters of their Table 1, solved with
+  `qhp/occbin.py`. The solver now accepts roots on the unit circle, which the level of
+  productivity needs (no effect on the Guerrieri and Iacoviello results; its test passes
+  unchanged). No authors' code was found.
+- Verification against their Figure 2 (impact responses read off the figure; wage inflation,
+  real rate and growth at annual rates):
+
+  | | Paper | Here, coefficient 0.25 | Here, coefficient 0.5 |
+  |---|---|---|---|
+  | Liquidity demand: output | -0.65 | -0.657 | -0.397 |
+  | Liquidity demand: wage inflation | -0.25 | -0.247 | -0.149 |
+  | Liquidity demand: real rate | -0.83 | -0.821 | -0.892 |
+  | Liquidity demand: growth rate | -0.0155 | -0.0157 | -0.0095 |
+  | Monetary: output | -0.45 | -0.451 | -0.271 |
+  | Monetary: wage inflation | -0.21 | -0.208 | -0.125 |
+  | Monetary: real rate | +0.10 | +0.098 | +0.059 |
+  | Monetary: growth rate | -0.0105 | -0.0105 | -0.0063 |
+
+- Things the paper does not say, or says differently:
+  1. The text gives a coefficient on employment of 0.5 in the interest-rate rule. All eight
+     numbers of Figure 2 are reproduced with 0.25 and none with 0.5. The default here is 0.25.
+  2. Their lower-bound experiment (section 3.3, a two-state process for the natural rate and
+     strict inflation targeting) is stated as an expected duration of 4.6 quarters and a
+     natural rate of -3 percent, with a fall in output of 5 percent, in wage inflation of 1
+     percent, and a permanent loss of 0.88 percent after 28 quarters at the bound. From their
+     equations (and their own closed form in Proposition 7, which is the same linear system)
+     those inputs give -6.4, -1.15 and -1.11 (27 quarters of lost growth). A persistence of
+     0.80 and a natural rate of -2.0 percent give -5.0, -0.97 and -0.86. Not resolved;
+     `low_state` computes the experiment.
+  3. Their Table 3 (the permanent loss for other innovation elasticities) changes the research
+     share along with the elasticity, by a mapping that is in the appendix. Not checked.
+  4. The paper gives no shock variance for this model. Ours: liquidity-demand shocks with
+     the persistence of Figure 2 (0.9) and an innovation of 0.33 percent a quarter, so the
+     natural rate has an sd of 3 points a year and the gap would have an sd of 1.9 without the
+     bound. The economy is then at the bound in 10 percent of quarters.
+- What the model implies. With one shock, the growth rate of productivity is proportional to
+  the gap: 0.006 a quarter per point of gap (0.011 with an inverse elasticity of 1.09), in
+  booms as in slumps. The dissertation's reduced form had 0.2, on negative gaps only. The
+  asymmetry comes from the lower bound and works through the gap. Over 76 years potential
+  output ends 0.33 percent below its initial path on average with the bound (sd 1.08) and
+  0.03 without (sd 0.90); with the elasticity of 1.09, 1.58 below (sd 2.78).
+- Output for the filters: common stochastic trend + level of productivity relative to the
+  initial path (`natural`, zero at the start of the sample) + output relative to productivity
+  (`gap`). The deviation from trend is output against the path without shocks and has a unit
+  root; the gap is output against potential in the paper's sense.
+
+  | 1,000 series | gs_elb | gs_free | gs_high |
+  |---|---|---|---|
+  | Gap: mean, sd, skewness | -0.16, 2.28, -0.86 | -0.01, 1.90, 0.00 | -0.38, 3.07, -1.77 |
+  | Deviation from trend: mean, sd, skewness | -0.34, 2.30, -0.83 | -0.04, 1.93, 0.01 | -1.21, 3.20, -1.56 |
+  | RMSE against the gap: HP, Baxter-King, Hamilton, UC | 1.69, 1.78, 2.71, 1.81 | 1.45, 1.51, 2.42, 1.58 | 2.20, 2.36, 3.25, 2.27 |
+  | RMSE against the deviation from trend | 1.98, 2.06, 2.97, 2.09 | 1.68, 1.73, 2.62, 1.80 | 3.18, 3.29, 4.15, 3.24 |
+  | Skewness kept (gap), percent | 104, 76, 10, 85 | | 103, 71, 21, 87 |
+  | Gap at the bound; HP's error there | -4.66; 2.55 too shallow | | -6.50; 3.55 too shallow |
+
+  The level miss equals the mean of the target for every filter (0.16 to 0.18 against the
+  gap, 0.33 to 0.36 against the deviation from trend; 0.38 and 1.21 in gs_high). A filter
+  cannot see the permanent loss: its error against the deviation from trend is larger than
+  against the gap by the size of the hysteresis term.
+- Exploratory, 200 series, against the deviation from trend
+  (`scratch/models_tuning_check_gs.csv`, `models_repair_check_gs.csv`): gs_elb HP 1.94,
+  median trend (quantile 0.5) 1.80, quantile 0.65 1.80, likelihood rule 1.75 (10 percent
+  better), mode rule 1.80, best quantile per series 1.58. gs_high: HP 3.09, quantile 0.65 or
+  0.80 2.64, likelihood rule 2.47 (20 percent better), mode rule 2.73, best 2.23. gs_free:
+  HP 1.66, likelihood rule 1.68 (it leaves the median in 30 percent of series), mode rule
+  1.67. Unlike the lower-bound model of Hills, Nakata and Schmidt, both rules gain here, and
+  so does the median trend on its own.
+- Tests: 40 pass (one added; it, the two solver and collateral tests and the design-count
+  test were run, the others not rerun).

@@ -249,7 +249,7 @@ def test_no_equilibrium_is_reported_not_returned():
 def test_model_section_twins_share_shocks_and_targets_differ_only_with_technology():
     from qhp import modelsection as M
     ds = {d["id"]: d for d in M.designs()}
-    assert len(ds) == 24 and sum(d["model"] == "gi" for d in ds.values()) == 2 and sum(d["model"] == "hns" for d in ds.values()) == 2 and sum(d["model"] == "sgu" for d in ds.values()) == 3 and sum(d["model"] == "dnwr" for d in ds.values()) == 3 and sum(d["model"] == "dns" for d in ds.values()) == 3
+    assert len(ds) == 27 and sum(d["model"] == "gs" for d in ds.values()) == 3 and sum(d["model"] == "gi" for d in ds.values()) == 2 and sum(d["model"] == "hns" for d in ds.values()) == 2 and sum(d["model"] == "sgu" for d in ds.values()) == 3 and sum(d["model"] == "dnwr" for d in ds.values()) == 3 and sum(d["model"] == "dns" for d in ds.values()) == 3
     assert sum(d["model"] == "af" for d in ds.values()) == 2
     a, b = M.draw(ds["nk_base"], 3), M.draw(ds["zlb_base"], 3)
     assert np.array_equal(a["r"], b["r"]) and np.array_equal(a["trend"], b["trend"])
@@ -559,3 +559,49 @@ def test_guerrieri_iacoviello_collateral_model_against_their_figure_3():
     assert np.allclose(a["trend"], b["trend"]) and a["at_bound"].any() and not b["at_bound"].any()
     assert np.allclose(a["y"], a["trend"] + a["gap"]) and (a["gap"] - b["gap"]).mean() < 0
     assert (a["gap"] - b["gap"]).max() < 0.5
+
+
+def test_garga_singh_hysteresis_model_against_their_figure_2():
+    from dataclasses import replace
+    from qhp.gs import IX, GSParams, low_state, simulate_gs, solution
+    p = GSParams()
+    sol = solution(p)
+
+    def impact(sol, e):
+        sh = np.zeros((26, 2)); sh[0] = e
+        Y = sol.simulate_linear(sh)
+        real = Y[0, IX["i"]] - (Y[1, IX["pw"]] - Y[0, IX["g"]])
+        return 100 * Y[0, IX["y"]], 400 * Y[0, IX["pw"]], 400 * real, 400 * Y[0, IX["g"]]
+
+    # read off their Figure 2. Liquidity demand (natural rate down one point a year): output -0.65, wage inflation
+    # -0.25, real rate -0.83, growth -0.0155. Monetary (68 basis points): -0.45, -0.21, +0.10, -0.0105
+    liq, mon = impact(sol, [0.0025, 0]), impact(sol, [0, 0.0068 / 4])
+    assert np.allclose(liq, (-0.65, -0.25, -0.83, -0.0155), atol=0.012)
+    assert np.allclose(mon, (-0.45, -0.21, 0.10, -0.0105), atol=0.012)
+    # with the coefficient on employment of 0.5 that the text gives, output falls by 0.40 and not 0.65
+    assert abs(impact(solution(replace(p, phi_y=0.5)), [0.0025, 0])[0] + 0.40) < 0.01
+    # their lower-bound experiment: the text's calibration (4.6 quarters, -3 percent) gives -6.4, -1.15 and
+    # -1.11, not the -5, -1 and -0.88 they report; a persistence of 0.80 and -2 percent give those
+    L = low_state(p, 1 - 1 / 4.6, -0.0075)
+    assert abs(100 * L["y"] + 6.43) < 0.01 and abs(400 * L["pw"] + 1.15) < 0.01 and abs(2700 * L["g"] + 1.11) < 0.01
+    L = low_state(p, 0.80, -0.0203 / 4)
+    assert abs(100 * L["y"] + 5.0) < 0.02 and abs(400 * L["pw"] + 0.98) < 0.02 and abs(2700 * L["g"] + 0.88) < 0.03
+    # a shock large enough for the bound: the path is a perfect-foresight path of the piecewise-linear system,
+    # the rate is at its floor exactly when the rule asks for less, and productivity never recovers its path
+    sh = np.zeros((80, 2)); sh[0, 0] = 0.02
+    Y, reg = sol.simulate(sh)
+    floor = -(1 - p.beta)
+    rule = p.phi_pi * Y[:, IX["pw"]] + p.phi_y * Y[:, IX["y"]]
+    assert 3 < reg.sum() < 40 and sol.unconfirmed == 0 and np.allclose(Y[:, IX["i"]], np.maximum(floor, rule), atol=1e-12)
+    for k in range(1, 78):
+        L = sol.lin[(bool(reg[k, 0]),)]
+        assert np.abs(L.A @ Y[k + 1] + L.B @ Y[k] + L.C @ Y[k - 1] + L.k).max() < 1e-10
+    lin = sol.simulate_linear(sh)
+    assert Y[-1, IX["a"]] < lin[-1, IX["a"]] < 0 and abs(Y[-1, IX["y"]]) < 1e-3
+    # the designs: same trend and shocks with and without the bound; potential output is the sum of past growth
+    a = simulate_gs(304, np.random.default_rng(5), p)
+    b = simulate_gs(304, np.random.default_rng(5), p.without_bound())
+    assert np.allclose(a["trend"], b["trend"]) and a["at_bound"].any() and not b["at_bound"].any()
+    assert np.allclose(a["y"], a["trend"] + a["natural"] + a["gap"]) and a["natural"][0] == 0
+    assert np.allclose(np.diff(a["natural"]), a["growth"][:-1] / 4) and np.all(a["rate"] > -1e-9)
+    assert a["gap"].min() < b["gap"].min() and a["natural"][-1] < b["natural"][-1]

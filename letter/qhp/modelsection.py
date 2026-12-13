@@ -31,6 +31,13 @@ Models so far
           authors' files (four entries of the printed Table 1 are 5th percentiles); checked against
           their Figure 3 and the two standard deviations they report. The paper defines no natural
           output: the gap is the deviation of output from its steady state
+    gs    Garga and Singh (2021), benchmark model: New Keynesian model with staggered wages and
+          endogenous growth through research, so that weak demand lowers the level of output for
+          good, with a lower bound on the interest rate; piecewise linear, solved with
+          qhp/occbin.py (qhp/gs.py); checked against their Figure 2, which needs a coefficient on
+          employment of 0.25 in the rule and not the 0.5 of the text. Natural output is the level
+          of productivity (potential output in the paper's sense), which the model's own shocks
+          move for good; the deviation from trend is then output against the path without shocks
 
 Each model with the bound has a twin without it that uses the same parameters and the
 same shocks (same seed), so the two differ only in the constraint. Without its floor the
@@ -53,6 +60,12 @@ Designs
     gi_occ, gi_lin   the published model, and the same model on the same shocks with the borrowing
              limit always binding and no lower bound (its linear version); the limit is slack in
              about 35 percent of quarters
+    gs_elb, gs_free   the paper's parameters with and without the lower bound, liquidity-demand
+             shocks with persistence 0.9 as in its Figure 2; the paper gives no shock variance, and
+             ours (0.33 percent a quarter) puts the economy at the bound in 9 percent of quarters
+    gs_high  gs_elb with an inverse innovation elasticity of 1.09 instead of 1.47 (inside the range
+             of the paper's Table 3; the research share is kept at 25 percent, which is ours):
+             hysteresis about two and a half times as strong
     af_base  the paper's calibration (technology, preference and monetary shocks)
     af_av    shocks in the manner of Aiyar and Voigts (2019): a risk-premium shock and small
              technology shocks, gap sd 1.77 and autocorrelation 0.61; their mean gap of -1.02
@@ -90,6 +103,7 @@ from .dnwr import DNWRParams, simulate_dnwr
 from .hns import HNSParams, simulate_hns
 from .dns import DNSParams, simulate_dns
 from .gi import simulate_gi
+from .gs import GSParams, simulate_gs
 from .dns import solve as solve_dns
 from .dnwr import solve as solve_dnwr
 from .nk import NKParams, simulate_nk, solve
@@ -124,6 +138,8 @@ def designs():
         d.append(dict(id=f"sgu_{tag}", model="sgu", tag=tag, gamma=gamma, T=304))
     for tag in ("occ", "lin"):
         d.append(dict(id=f"gi_{tag}", model="gi", tag=tag, T=304))
+    for tag in ("elb", "free", "high"):
+        d.append(dict(id=f"gs_{tag}", model="gs", tag=tag, T=304))
     return d
 
 
@@ -152,6 +168,9 @@ def _dns_solution(infl):
 
 
 def draw(design, rep):
+    if design["model"] == "gs":
+        p = dict(elb=GSParams(), free=GSParams().without_bound(), high=GSParams(varrho=1.09))[design["tag"]]
+        return simulate_gs(design["T"], np.random.default_rng([20261214, rep]), p)
     if design["model"] == "gi":
         return simulate_gi(design["T"], np.random.default_rng([20261214, rep]), constrained=design["tag"] == "occ")
     if design["model"] == "hns":

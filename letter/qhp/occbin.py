@@ -54,15 +54,15 @@ def linearise(f, ybar, n_e, regime) -> Linear:
 
 
 def solve_reference(lin: Linear):
-    """P and Q of y = P y_last + Q e for A E y' + B y + C y_last + D e = 0, by generalised Schur decomposition."""
+    """P and Q of y = P y_last + Q e for A E y' + B y + C y_last + D e = 0, by generalised Schur decomposition.
+    Roots on the unit circle count as stable, so a model may carry a level that shocks move for good."""
     n = lin.B.shape[0]
     I, Z0 = np.eye(n), np.zeros((n, n))
     lhs = np.block([[I, Z0], [Z0, lin.A]])                 # times [y; y']
     rhs = np.block([[Z0, I], [-lin.C, -lin.B]])            # times [y_last; y]
-    S, T, alpha, beta, Q, Z = ordqz(rhs, lhs, sort="iuc", output="real")
-    with np.errstate(divide="ignore", invalid="ignore"):
-        eig = np.abs(alpha) / np.abs(beta)
-    stable = int((eig < 1.0 - 1e-9).sum())
+    inside = lambda alpha, beta: np.abs(alpha) <= (1.0 + 1e-8) * np.abs(beta)
+    S, T, alpha, beta, Q, Z = ordqz(rhs, lhs, sort=inside, output="real")
+    stable = int(inside(alpha, beta).sum())
     if stable != n:
         raise ValueError(f"{stable} stable roots for {n} variables: " + ("no stable solution" if stable < n else "indeterminate"))
     P = np.linalg.solve(Z[:n, :n].T, Z[n:, :n].T).T
