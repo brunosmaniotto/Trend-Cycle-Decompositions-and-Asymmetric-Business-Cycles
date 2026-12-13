@@ -11,8 +11,8 @@ from statsmodels.tsa.filters.hp_filter import hpfilter
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from qhp.dgp import Calibration, simulate  # noqa: E402
-from qhp.filters import (hp_filter, match_roughness, ols_line, qhp_filter,  # noqa: E402
-                         roughness, trend_filter)
+from qhp.filters import (elastic_net_filter, hp_filter, huber_hp_filter, match_cycle_sd,  # noqa: E402
+                         match_roughness, ols_line, qhp_filter, roughness, trend_filter)
 
 
 @pytest.fixture(scope="module")
@@ -605,3 +605,89 @@ def test_garga_singh_hysteresis_model_against_their_figure_2():
     assert np.allclose(a["y"], a["trend"] + a["natural"] + a["gap"]) and a["natural"][0] == 0
     assert np.allclose(np.diff(a["natural"]), a["growth"][:-1] / 4) and np.all(a["rate"] > -1e-9)
     assert a["gap"].min() < b["gap"].min() and a["natural"][-1] < b["natural"][-1]
+
+
+def test_huber_and_elastic_net_filters_reach_the_cvxpy_optimum(series):
+    y, lam = series, 200.0
+    # Huber: a threshold above every residual is the HP filter; otherwise the optimum of the stated objective
+    assert np.abs(huber_hp_filter(y, lam, 1e6)[0] - hp_filter(y, lam)[0]).max() < 1e-9
+    k = 0.8 * np.abs(hp_filter(y, lam)[1]).std()
+    x = cp.Variable(len(y))
+    prob = cp.Problem(cp.Minimize(cp.sum(cp.huber(y - x, k)) + lam * cp.sum_squares(cp.diff(x, 2))))
+    prob.solve(solver=cp.CLARABEL)
+    tr, cy = huber_hp_filter(y, lam, k)
+    obj = np.where(np.abs(cy) <= k, cy ** 2, 2 * k * np.abs(cy) - k ** 2).sum() + lam * roughness(tr)
+    assert (np.abs(cy) > k).mean() > 0.1 and obj <= prob.value * (1 + 1e-8) and np.abs(tr - x.value).max() < 1e-4
+    # elastic net: no absolute-value term is the HP filter, no squared term the l1 trend filter
+    assert np.abs(elastic_net_filter(y, 0.0, lam)[0] - hp_filter(y, lam)[0]).max() < 1e-12
+    for la, ls in ((30.0, 0.0), (30.0, 100.0), (5.0, 800.0)):
+        prob = cp.Problem(cp.Minimize(cp.sum_squares(y - x) + ls * cp.sum_squares(cp.diff(x, 2)) + la * cp.norm1(cp.diff(x, 2))))
+        prob.solve(solver=cp.CLARABEL)
+        tr, cy = elastic_net_filter(y, la, ls)
+        d = np.diff(tr, 2)
+        assert cy @ cy + ls * d @ d + la * np.abs(d).sum() <= prob.value * (1 + 1e-6)
+        assert np.abs(tr - x.value).max() < 2e-3 * np.abs(cy).std()
+    assert np.abs(elastic_net_filter(y, 30.0, 0.0)[0] - trend_filter(y, 30.0, "square", "abs")[0]).max() < 2e-3 * np.abs(cy).std()
+    # a straight line added to the series is added to the trend
+    t = np.arange(len(y))
+    assert np.abs(elastic_net_filter(y + 3 + 0.7 * t, 30.0, 100.0)[1] - elastic_net_filter(y, 30.0, 100.0)[1]).max() < 1e-4
+
+
+def test_cycle_size_matching(series):
+    target = hp_filter(series, 1600.0)[1].std()
+    lam, tr, cy = match_cycle_sd(series, lambda v, l: hp_filter(v, l), target)
+    assert abs(lam / 1600.0 - 1) < 0.02 and abs(cy.std() / target - 1) < 1e-3
+    for filt in (lambda v, l: trend_filter(v, l, "square", "abs"), lambda v, l: elastic_net_filter(v, l, 800.0)):
+        lam, tr, cy = match_cycle_sd(series, filt, target)
+        assert abs(cy.std() / target - 1) < 1e-2 and np.allclose(tr + cy, series)
+
+
+def test_repairs_on_one_model_series():
+    from qhp import modelrepairs as R
+    from qhp import modelsection as M
+    ids = [d["id"] for d in R.designs()]
+    assert len(ids) == 15 and "nk_base" not in ids and {"dns_pi2", "af_av", "sgu_g99", "hns_elb", "gi_occ", "gs_elb"} <= set(ids)
+    d = next(d for d in R.designs() if d["id"] == "gs_elb")
+    rows, info = R.one((d, 0))
+    df = pd.DataFrame(rows).set_index(["target", "filter"])
+    # the same series and the same score as the four-filter run of the models section
+    raw = pd.read_csv(M.OUT / "raw_gs_elb.csv")
+    ref = raw[(raw["rep"] == 0) & (raw["filter"] == "HP")].set_index("target")
+    for target in ("trend", "gap"):
+        x = df.loc[target]
+        assert abs(x.loc["HP", "rmse"] - ref.loc[target, "rmse"]) < 1e-5 and abs(x.loc["HP", "skew_true"] - ref.loc[target, "skew_true"]) < 1e-5
+        # moving the cycle by a constant changes its mean and nothing else
+        assert abs(x.loc["HP+shift80", "sd_err"] - x.loc["HP", "sd_err"]) < 1e-9
+        # the oracle is the best quantile on its grid, and the rules pick from that grid
+        grid = [x.loc[f"qHP{int(100 * t):02d}", "rmse"] for t in R.TAUS]
+        assert abs(x.loc["oracle, full", "rmse"] - min(grid)) < 1e-12
+        assert x.loc["oracle, full", "rmse"] <= x.loc["oracle, upper", "rmse"] <= x.loc["likelihood rule, upper", "rmse"] + 1e-12
+        assert x.loc["oracle, upper", "rmse"] <= x.loc["mode rule, upper", "rmse"] + 1e-12
+    assert info["tau_fit_upper"] in R.UPPER and info["tau_mode_full"] in R.TAUS
+    # filters matched to the size of the HP cycle have it
+    sd = df.loc["trend"]["sd_est"]
+    assert abs(sd["sq-abs"] / sd["HP"] - 1) < 0.05 and abs(sd["elastic net"] / sd["HP"] - 1) < 0.05
+
+
+def test_cross_model_table_is_built_from_the_two_tracked_runs():
+    from qhp import modelrepairs as R
+    from qhp import modelsection as M
+    from qhp import modeltable as T
+    four, rep = pd.read_csv(M.OUT / "summary.csv"), pd.read_csv(R.OUT / "summary.csv")
+    for target in ("trend", "gap"):
+        t = T.build(target).set_index("design")
+        assert len(t) == 15 and (t["n"] == 1000).all()
+        # the two runs filter the same series: HP has the same RMSE in both
+        a = four[(four["target"] == target) & (four["filter"] == "HP")].set_index("design")["rmse"]
+        b = rep[(rep["target"] == target) & (rep["filter"] == "HP")].set_index("design")["rmse"]
+        assert np.abs(a.reindex(t.index) - b.reindex(t.index)).max() < 2e-4
+        assert np.abs(t["rmse HP"] - a.reindex(t.index)).max() == 0
+        # the level miss is the mean of the target with the sign changed; where the target is far from zero
+        # on average it is most of the error
+        assert np.abs(t["HP mean error"] + t["mean"]).max() < 0.01 and t["HP level share"].between(0, 1).all()
+        assert t.loc["sgu_g99", "HP level share"] > 0.5 and t.loc["gi_lin", "HP level share"] < 0.2
+        # at equal cycle size the norm of the penalty does not matter
+        assert t["sq-abs"].between(0.99, 1.02).all() and t["elastic net"].between(0.99, 1.01).all()
+        # the oracle is at least as good as each rule on its grid, and the median is on both grids
+        for g in ("upper", "full"):
+            assert (t[f"oracle, {g}"] <= t[[f"likelihood rule, {g}", f"mode rule, {g}", "qHP50"]].min(axis=1) + 1e-9).all()

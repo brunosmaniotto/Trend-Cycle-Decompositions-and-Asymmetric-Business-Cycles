@@ -570,3 +570,96 @@ agrees to 1e-8. Results are in `results/hamilton_*.csv` and `results/us_hamilton
   so does the median trend on its own.
 - Tests: 40 pass (one added; it, the two solver and collateral tests and the design-count
   test were run, the others not rerun).
+
+## Repairs on the published models: tracked run and cross-model table (2026-12-13)
+
+The rule and repair checks on the published models were exploratory (200 series, files in
+`scratch/`). They are replaced by a tracked run on all 15 published designs with the same
+1,000 series as the four-filter run of the models section.
+
+- `qhp/filters.py`, three additions, no existing function changed.
+  `huber_hp_filter` (Huber's fit term, squared penalty; iteratively reweighted HP steps).
+  Against cvxpy: objective not above the reference, trend within 1e-4; a threshold above
+  every residual gives the HP filter to 1e-9.
+  `elastic_net_filter` (square fit, squared plus absolute-value penalty on the second
+  differences). Against cvxpy: objective within 1e-6, trend within 0.2 percent of the cycle's
+  standard deviation; no absolute-value term gives the HP filter, no squared term the l1 trend
+  filter.
+  `match_cycle_sd`: the smoothing parameter at which a filter's cycle has a given standard
+  deviation. Filters with an absolute-value penalty have piecewise-linear trends, for which the
+  roughness of the HP trend is not a usable common measure, so they are compared with HP at
+  equal cycle size. With an absolute-value fit as well the problem is a linear programme whose
+  solution moves in jumps; there the closest attainable size is taken (the first trial failed
+  on 2 of 90 series before this).
+- `qhp/modelrepairs.py` (new). For each series: HP; the HP cycle moved by a constant
+  (`HP+shift`, same trend shape, another centre); quantile HP at nine quantiles and expectile
+  HP at five, each as rough as the HP trend; Huber (threshold 1.345 robust standard deviations
+  of the HP cycle), as rough as the HP trend; square fit with absolute-value penalty, absolute
+  fit and penalty, elastic net (squared weight 800), each with the cycle size of HP; absolute
+  fit and penalty at the dissertation's 300; the likelihood rule and the mode rule on the
+  upper grid (0.5 and above) and on the full grid; the best quantile for the series (oracle).
+  Scored against the deviation from trend and against the model's gap.
+  15,000 series, none failed. About 80 minutes on four cores.
+  Output: `results/repairs/raw_<design>.csv.gz`, `rules_<design>.csv`, `summary.csv`,
+  `rules.csv`.
+- `qhp/modeltable.py` (new) builds the cross-model table from the two tracked summaries:
+  `results/repairs/cross_model_trend.csv`, `cross_model_gap.csv`, `cross_model.md`.
+
+Results. RMSE relative to HP, deviation from trend as the target unless said otherwise;
+paired standard errors are 0.016 or less for every number quoted. Ten designs have a
+negatively skewed target (the three plucking, af_av, hns_elb, the three wage-floor, gs_elb,
+gs_high); the other five are af_base, hns_free (skewness +0.38), gi_occ, gi_lin and gs_free.
+
+1. The norm of the penalty does not matter. At equal cycle size the l1 trend filter is at
+   1.000 to 1.012 of HP in all 15 designs and the elastic net at 0.999 to 1.002 (against the
+   gap 0.998 to 1.014 and 0.999 to 1.003).
+2. The dissertation's filter (absolute fit and penalty at 300) ranges from 0.73 to 1.50
+   (0.83 to 1.94 against the gap). Its cycle has 0.86 to 1.22 of the true standard deviation
+   where HP's has 0.48 to 0.82: at 300 it is a smoother trend, and that is what moves its
+   score. At the cycle size of HP it is at 0.89 to 1.05: it gains where the median gains and
+   loses 1 to 5 percent in the other five designs.
+3. A robust symmetric fit helps and costs almost nothing. Median trend (quantile 0.5): 0.85
+   to 0.98 in the ten designs with a negatively skewed target and 0.999 to 1.007 in the other
+   five. Huber: 0.88 to 0.99 and 0.988 to 1.001.
+   The cost is in the skewness: the median cycle is more skewed than the true one (dns_pi2
+   -2.01 against -1.16, HP -1.54; gs_high -2.54 against -1.56, HP -1.83; gs_elb -1.27 against
+   -0.83, HP -0.90). In the symmetric designs it adds none (gi_lin -0.06, gs_free 0.00).
+4. An asymmetric fit helps most and is the least safe. Best fixed quantile: 0.95 in dns_pi2
+   (0.60), sgu_g99 (0.59) and sgu_g98 (0.63); 0.90 in dns_pi3 (0.76); 0.80 in dns_pi4,
+   sgu_g96 and gs_high (0.85, 0.77, 0.85); 0.65 in af_av and gs_elb (0.74, 0.93); 0.50 in
+   af_base, both lower-bound designs, both collateral designs and gs_free. A fixed 0.80
+   ranges from 0.67 to 1.68, and in the symmetric designs it produces skewness that is not
+   there (gi_lin -0.75, gs_free -0.44, hns_free -0.09 where the truth is +0.38). Expectiles
+   are milder versions of the same (0.80: 0.76 to 1.37).
+5. Most of the gain of a high quantile is the centre. Moving the HP cycle by a constant
+   reaches 0.66 in dns_pi2 where the quantile trend reaches 0.60, 0.68 against 0.59 in
+   sgu_g99, 0.84 against 0.76 in dns_pi3. Against the
+   plucking model's gap, which is never positive, the shift alone beats the quantile trend
+   (0.46 against 0.53 in dns_pi2).
+6. Rules on the upper grid. Likelihood rule: 0.70, 0.83, 0.88 (plucking), 0.77, 0.66, 0.79
+   (wage floor), 0.90 and 0.80 (hysteresis); 1.01 in af_av, where it leaves the median in
+   every series and goes too high (mean quantile 0.87, best 0.64); 1.10 in hns_elb; 1.09 and
+   1.10 in the two collateral designs, where it leaves the median in 52 and 50 percent of
+   series (the 200-series check had 44). Mode rule: 0.90, 0.93, 0.95; 0.91, 0.82, 0.80; 0.93
+   and 0.89; 0.77 in af_av; 0.99 in hns_elb; 1.00 to 1.02 in the other five designs, where
+   it leaves the median in 6 to 21 percent of series. In 15,000 series the mode rule chose 0.50 in 10,197,
+   0.65 in 4,800 and 0.80 in 3: in practice it is a choice between two quantiles, which is why
+   it cannot lose much and cannot reach the gains of a high quantile. On the full grid the
+   likelihood rule loses 17 percent in the collateral designs (leaves the median in 80
+   percent) and 5 percent in hns_free; the mode rule stays within 2 percent.
+7. Level and shape. The mean error of HP equals the mean of the target with the sign changed
+   in every design (largest difference 0.002). Share of HP's mean squared error that is a
+   constant within the series: 63, 40, 29 percent (plucking), 57, 49, 38 (wage floor), 36
+   (af_av), 11 to 14 (lower bound, collateral), 36, 33, 55 (hysteresis). In gs_free the share
+   is 33 percent with a target of mean zero: the deviation from trend has a unit root there,
+   every sample has its own level, and no filter sees it. Against the gap the same design
+   has 12 percent.
+8. Oracle on the upper grid: 0.59 to 0.99. In the ten designs with a negatively skewed
+   target the better of the two rules is 3 to 18 points above it, and which rule is the
+   better one differs by design (the likelihood rule in the plucking, wage-floor and
+   hysteresis designs, the mode rule in af_av and hns_elb).
+
+- Tests: 44 pass (four added: Huber and elastic net against cvxpy, cycle-size matching, the
+  repairs on one series against the four-filter run, the cross-model table). The 26 filter
+  tests were rerun against the changed `filters.py`; the model tests were not rerun (nothing
+  they use changed).

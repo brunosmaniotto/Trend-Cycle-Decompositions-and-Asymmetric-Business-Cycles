@@ -202,6 +202,93 @@ def expectile_hp_filter(y, lam: float, tau: float = 0.5, max_iter: int = 200):
     raise FilterError("expectile HP filter did not converge")
 
 
+def huber_hp_filter(y, lam: float, k: float, max_iter: int = 1000, tol: float = 1e-10):
+    """HP filter with Huber's fit term (Huber 1964):
+
+        min_x  sum_t h_k(y_t - x_t) + lam * sum_t (D x)_t^2,
+        h_k(u) = u^2 if |u| <= k, 2 k |u| - k^2 otherwise.
+
+    Residuals larger than k count linearly, so a deep recession pulls the trend less than under
+    the square. k -> infinity is the HP filter. Solved by iteratively reweighted HP steps with
+    weights min(1, k / |u_t|), which lower the objective at every step. Returns (trend, cycle).
+    """
+    y = np.asarray(y, dtype=float).ravel()
+    if k <= 0:
+        raise ValueError("k must be positive")
+    T = len(y)
+    base = _penta_bands(T, lam)
+    base[2] -= 1.0  # lam * D'D only
+    x = hp_filter(y, lam)[0]
+    for _ in range(max_iter):
+        w = np.minimum(1.0, k / np.maximum(np.abs(y - x), 1e-300))
+        ab = base.copy()
+        ab[2] += w
+        x_new = solveh_banded(ab, w * y)
+        if np.abs(x_new - x).max() < tol * (1.0 + np.abs(x).max()):
+            return x_new, y - x_new
+        x = x_new
+    raise FilterError("Huber HP filter did not converge")
+
+
+def elastic_net_filter(y, lam_abs: float, lam_sq: float):
+    """Square fit with both penalties on the second differences of the trend (the elastic net of
+    Zou and Hastie 2005 applied to trend filtering):
+
+        min_x  sum_t (y_t - x_t)^2 + lam_sq * sum_t (D x)_t^2 + lam_abs * sum_t |(D x)_t|.
+
+    lam_abs = 0 is the HP filter and lam_sq = 0 the l1 trend filter. Returns (trend, cycle).
+    """
+    y = np.asarray(y, dtype=float).ravel()
+    if lam_abs < 0 or lam_sq < 0:
+        raise ValueError("penalty weights must be nonnegative")
+    if lam_abs == 0:
+        return hp_filter(y, lam_sq)
+    T = len(y)
+    D = second_difference_matrix(T)
+    m = T - 2
+    Im = sp.identity(m, format="csc")
+    Z = sp.csc_matrix
+    # z = [x, u, s] with u = D x and |u| <= s: the quadratic term stays diagonal, which the solver needs
+    # for accuracy
+    # A straight line passes through the filter unchanged; taking it out first keeps the numbers small
+    line = ols_line(y)[0]
+    P = sp.block_diag([2.0 * sp.identity(T, format="csc"), 2.0 * lam_sq * Im, Z((m, m))], format="csc")
+    q = np.concatenate([-2.0 * (y - line), np.zeros(m), np.full(m, lam_abs)])
+    A = sp.vstack([sp.hstack([D, -Im, Z((m, m))]),
+                   sp.hstack([Z((m, T)), Im, -Im]),
+                   sp.hstack([Z((m, T)), -Im, -Im])], format="csc")
+    trend = line + _solve(P, q, A, np.zeros(3 * m), [clarabel.ZeroConeT(m), clarabel.NonnegativeConeT(2 * m)], T)
+    return trend, y - trend
+
+
+def match_cycle_sd(y, filt, target: float, tol: float = 1e-3, lo: float = 1e-3, hi: float = 1e7, max_iter: int = 60,
+                   strict: bool = True):
+    """Smoothing parameter at which the cycle of filt(y, lam) -> (trend, cycle) has standard deviation
+    `target`, by bisection in logs (the cycle grows with lam). For filters with an absolute-value penalty,
+    whose trends are piecewise linear, the roughness of match_roughness is not a usable common measure; an
+    equal cycle size is. With an absolute-value fit as well the problem is a linear programme, its solution
+    moves in jumps as lam changes, and the target may not be attainable: strict=False then returns the
+    closest cycle found instead of raising. Returns (lam, trend, cycle)."""
+    y = np.asarray(y, dtype=float).ravel()
+    a, b = np.log(lo), np.log(hi)
+    best = None
+    for _ in range(max_iter):
+        mid = 0.5 * (a + b)
+        tr, cy = filt(y, np.exp(mid))
+        r = cy.std() / target
+        if best is None or abs(r - 1.0) < best[0]:
+            best = (abs(r - 1.0), float(np.exp(mid)), tr, cy)
+        if abs(r - 1.0) < tol or b - a < 1e-9:
+            break
+        if r < 1.0:
+            a = mid
+        else:
+            b = mid
+    if strict and best[0] > 10 * tol:
+        raise FilterError("cycle-size matching did not converge")
+    return best[1:]
+
+
 def roughness(trend) -> float:
     """Sum of squared second differences of a trend."""
     d = np.diff(np.asarray(trend, dtype=float), 2)
