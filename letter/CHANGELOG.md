@@ -211,3 +211,8 @@ agrees to 1e-8. Results are in `results/hamilton_*.csv` and `results/us_hamilton
   2 percent inflation is the paper's). Natural output is the flexible-wage economy with the
   same bargaining power and the same shocks.
 - Tests: 33 pass (one added).
+- Runs on the published model (2026-12-13): `results/models/raw_dns_pi{2,3,4}.csv`, 1,000 series
+  each. Deviation from trend: mean -2.80, -1.49, -0.99 at 2, 3, 4 percent inflation; HP RMSE
+  3.60, 2.66, 2.41 (see summary.csv for the other filters). Exploratory, 200 series:
+  `scratch/models_tuning_check_dns.csv` (likelihood rule takes 30, 16, 12 percent off HP's
+  RMSE; mode rule 11, 7, 6) and `scratch/models_repair_check_dns.csv`.
