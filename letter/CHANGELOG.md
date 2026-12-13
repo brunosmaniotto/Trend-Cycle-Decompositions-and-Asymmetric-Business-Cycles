@@ -765,3 +765,56 @@ gs_high); the other five are af_base, hns_free (skewness +0.38), gi_occ, gi_lin 
 - Tests: 48 (two added: the two propositions; every key of the paper resolves and
   `numbers.tex` is in step with the result files). Run: the two new ones. Not rerun: the
   others (nothing they use changed).
+
+## Replication run, and the estimates at the end of the sample
+
+- `qhp/replication.py` (new): one tracked run of each structural model against numbers printed
+  in its paper, `results/replication/checks.csv` (model, check, paper, here, unit, note; 86
+  rows). `python -m qhp.replication [models]`, resumable by model. The paper's Table 4 and the
+  numbers of Appendix B are now built from this file; Table 3 keeps only the list of models.
+  Seeds and sizes are fixed in the file, so the numbers differ in the second decimal from the
+  earlier sections of this log, which used other seeds:
+  Dupraz, Nakamura and Steinsson, 200 samples of 866 months: unemployment 5.82, 1.52, exit rate
+  1.99, slope 0.61 (paper 5.7, 1.6, 2.0, 0.64); from the paper's equations 6.09, 1.82, 2.04,
+  slope 0.64; flexible-wage version 5.64, 1.64, 2.00, slope 0.29 (paper 0.35).
+  Abbritti and Fahr, 100,000 quarters: sd of filtered output 1.21 (1.26), unemployment 4.40
+  (4.59), investment 3.43 (3.81), skewness of annual output growth -0.33 (-0.36).
+  Schmitt-Grohe and Uribe, 400,000 quarters, wage on their grid: 16.4, 11.3, 8.5, 5.4, 4.4
+  (19.5, 11.7, 8.9, 5.6, 4.6); wage as a number 18.2, 13.1, 8.2, 5.6, 4.1.
+  Hills, Nakata and Schmidt: 1.56, 0.17, 2.87 (1.59, 0.15, 2.93); 21 percent of quarters at
+  the bound (20). Guerrieri and Iacoviello and Garga and Singh as before.
+- `qhp/usrealtime.py` (new): quasi-real-time revisions on US GDP with the estimates of the
+  repairs run and the four filters (Baxter-King has no value at the end). Expanding samples
+  from 1978Q4 to 2019Q4, final-vintage data, smoothing parameters and the rules' quantiles
+  chosen again in each sample; statistics over the 153 end dates to 2016Q4. Output
+  `results/us/us_realtime.csv`, `us_realtime_rules.csv`, `us_realtime_gaps.csv`. It replaces
+  the earlier `results/us_quasi_real_time.csv`, which had fewer estimates.
+  RMS revision over sd of the final estimate: HP 1.09 (correlation 0.45), median 1.14, Huber
+  1.10, l1 penalty 1.21, elastic net 1.15, quantile 0.65 0.94, 0.80 0.85, 0.90 0.83, HP
+  shifted 1.09, UC 0.82, Hamilton 0.19, absolute fit and penalty at 300 1.78 (mean revision
+  2.86). So the quantile trends are revised less than HP, and not because of the level.
+  Recession quarters: HP -2.42 in real time, -0.62 after revision; quantile 0.80 -3.33 and
+  -2.39. Rules across the 153 samples: likelihood rule 0.8 in 70 percent, 0.9 in 21, 0.65 in
+  9, never the median; mode rule the median in 67 percent, 0.65 in 33.
+- `qhp/modelrealtime.py` (new): the same estimates on the 17 published designs, scored at the
+  last quarter of the sample, 300 series each (the series of the tracked runs),
+  `results/realtime/raw_<design>.csv.gz`, `summary.csv`. One observation per series, so the
+  ratios to HP have standard errors up to 0.07 (0.11 for Hamilton).
+  HP at the last quarter: RMSE 1.24 to 1.61 times its interior RMSE; mean error still close to
+  minus the mean of the cycle (2.97 against -2.85 in dns_pi2); at the constraint as shallow as
+  in the interior (2.73 against 2.84 in dns_pi2, 9.65 against 8.72 in sgu_g99).
+  Relative to HP at the last quarter: Hamilton 1.01 to 2.01, above 1.10 in 14 of 17 designs,
+  so not being revised does not make it more accurate there; UC 0.84 to 1.03; median 0.89 to
+  1.06 (its interior gain is gone in most designs); quantile 0.8 0.71 to 0.89 in the eight
+  designs whose best fixed quantile is 0.8 or more and 1.01 to 1.33 in the six without negative
+  skewness; likelihood rule 0.72 to 0.96 and 0.98 to 1.05; mode rule 0.83 to 1.02 and 0.99 to
+  1.04.
+- Paper: new Section 7, "The end of the sample" (models at the last quarter; US GDP in quasi
+  real time), Tables 10 and 11; Table 4 generated; Appendix B reads its numbers from the
+  replication run. 25 pages, 204 generated numbers.
+- A mistake to avoid: running two jobs with multithreaded linear algebra on the four cores made
+  the plucking model about twelve times slower. Set `OMP_NUM_THREADS=1` before the long runs.
+- Tests: 50 (two added: the replication file against a rerun of one model and against the
+  statements of the text; one US window, one model series and the summaries of the two
+  end-of-sample runs). Run: the four that touch the paper. Not rerun: the others (nothing they
+  use changed).

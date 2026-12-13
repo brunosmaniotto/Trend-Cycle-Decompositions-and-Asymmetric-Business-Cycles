@@ -791,3 +791,61 @@ def test_every_number_in_the_paper_comes_from_a_result_file():
     assert best["dns_pi2"] == best["sgu_g99"] == "95" and best["af_av"] == best["gs_elb"] == "65"
     assert all(best[d] == "50" for d in mp.OTHER + ("hns_elb",))
     assert sum(v == "50" for v in best.values()) == 7
+    assert set(mp.HIGH) == {d for d, v in best.items() if v in ("80", "90", "95")}
+
+
+def test_replication_run_is_what_the_table_of_the_paper_reads():
+    """results/replication/checks.csv has every number the paper uses, and the rows of one model are
+    reproduced by running it again."""
+    import importlib.util
+    from qhp import replication
+    spec = importlib.util.spec_from_file_location("make_paper", ROOT / "paper" / "make_paper.py")
+    mp = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mp)
+    chk = pd.read_csv(ROOT / "results" / "replication" / "checks.csv").set_index(["model", "check"])
+    assert all(v in chk.index for v in mp.CHK.values())
+    again = pd.DataFrame(replication.gs()).set_index(["model", "check"])
+    assert np.allclose(again["here"], chk.loc[again.index, "here"], atol=1e-4)
+    assert np.allclose(again["paper"], chk.loc[again.index, "paper"], atol=1e-4)
+    # the comparisons the text relies on
+    here, paper = chk["here"], chk["paper"]
+    k = lambda name: mp.CHK[name]                                                   # noqa: E731
+    assert abs(here[k("dns_u")] - paper[k("dns_u")]) < 0.2 and here[k("dns_u_eq")] > here[k("dns_u")] + 0.15
+    assert abs(here[k("gs_liq_y")] - paper[k("gs_liq_y")]) < 0.012 and abs(here[k("gs_liq_y_text")] - paper[k("gs_liq_y")]) > 0.2
+    assert abs(here[k("sgu_99_grid")] - paper[k("sgu_99_grid")]) < 0.8 < abs(here[k("sgu_99_exact")] - paper[k("sgu_99_grid")])
+    assert abs(here[k("hns_pi")] - paper[k("hns_pi")]) < 0.05 and abs(here[k("gi_c")] - paper[k("gi_c")]) < 0.05
+
+
+def test_estimates_at_the_end_of_the_sample():
+    """The quasi-real-time run on US GDP and the last-quarter run on the models: one window and one series
+    of each are reproduced, and the summaries are what the raw files give."""
+    from qhp import modelrealtime, usrealtime
+    from qhp.us import load
+    g = pd.read_csv(ROOT / "results" / "us" / "us_realtime_gaps.csv", index_col=0, parse_dates=True)
+    d = load().loc[:usrealtime.END]
+    y = d["y"].to_numpy()
+    end = 200
+    est, info = usrealtime._all(y[:end])
+    row = g.loc[d.index[end - 1]]
+    for name in ("HP", "Hamilton", "qHP50", "qHP80", "likelihood rule, upper", "mode rule, upper"):
+        assert abs(est[name][-1] - row[f"rt: {name}"]) < 1e-3, name
+    assert info["tau_fit_upper"] == row["tau_fit_upper"] and info["tau_mode_upper"] == row["tau_mode_upper"]
+    assert abs(usrealtime._all(y)[0]["HP"][end - 1] - row["final: HP"]) < 1e-3
+    t = pd.read_csv(ROOT / "results" / "us" / "us_realtime.csv").set_index("estimate")
+    use = g.index <= d.index[len(d) - 1 - usrealtime.K]
+    r = (g["final: HP"] - g["rt: HP"])[use]
+    assert abs(np.sqrt((r ** 2).mean()) - t.loc["HP", "rms_revision"]) < 1e-3 and t.loc["HP", "n"] == use.sum()
+    # Hamilton's filter is one-sided: its revisions are small next to those of the two-sided filters
+    assert t.loc["Hamilton", "noise_to_signal"] < 0.3 < t.loc["qHP80", "noise_to_signal"] < t.loc["HP", "noise_to_signal"]
+
+    design = next(x for x in modelrealtime.designs() if x["id"] == "kn_clark")
+    rows = pd.DataFrame(modelrealtime.one((design, 3)))
+    raw = pd.read_csv(ROOT / "results" / "realtime" / "raw_kn_clark.csv.gz")
+    raw = raw[raw["rep"] == 3].set_index(["target", "filter"])
+    rows = rows.set_index(["target", "filter"])
+    assert np.allclose(rows["est"], raw.loc[rows.index, "est"], atol=1e-3) and np.allclose(rows["true"], raw.loc[rows.index, "true"], atol=1e-4)
+    s = pd.read_csv(ROOT / "results" / "realtime" / "summary.csv").set_index(["design", "target", "filter"])
+    assert len(s.index.get_level_values("design").unique()) == 17 and (s["n"] == 300).all()
+    full = pd.read_csv(ROOT / "results" / "realtime" / "raw_kn_clark.csv.gz")
+    x = full[(full["target"] == "trend") & (full["filter"] == "HP")]
+    assert abs(np.sqrt(((x["est"] - x["true"]) ** 2).mean()) - s.loc[("kn_clark", "trend", "HP"), "rmse"]) < 1e-3

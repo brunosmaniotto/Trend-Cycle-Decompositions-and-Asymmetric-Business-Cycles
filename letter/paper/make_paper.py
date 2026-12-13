@@ -12,6 +12,10 @@ paper.tex, looks the value up in the result files, and writes numbers.tex. An un
     loc:<name>[:format]                                results/local_centring.csv (built here)
     joint:<design>:<name>[:format]                     joint choices of the two rules, results/repairs/rules_<design>.csv
     kn:<model>:<name>[:format]                         moments implied by the Kim-Nelson parameters
+    chk:<id>[:paper][:format]                          results/replication/checks.csv (ids in CHK; paper = the paper's number)
+    rt:<estimate>:<column>[:format]                    results/us/us_realtime.csv
+    rtrule:<rule>:<column>[:format]                    results/us/us_realtime_rules.csv
+    end:<design>:<target>:<estimate>:<column>[:format] results/realtime/summary.csv (estimates at the last quarter)
 
 Formats: 0, 1, 2 (default), 3 decimals; pct (x 100, no decimals); gain (100 (1 - v)); loss (100 (v - 1));
 abs (absolute value, 2 decimals); abs1.
@@ -53,9 +57,38 @@ LABEL = {"dns_pi2": "Plucking, inflation 2", "dns_pi3": "Plucking, inflation 3",
          "sgu_g96": "Wage floor, $\\gamma=0.96$", "gi_occ": "Collateral constraint",
          "gi_lin": "Collateral, linear", "gs_elb": "Hysteresis", "gs_free": "Hysteresis, no bound",
          "gs_high": "Hysteresis, strong", "kn_pluck": "Statistical plucking", "kn_clark": "Statistical, linear"}
+A, E = "as in the authors' code", "from the paper's equations"
+CHK = {"dns_ss": ("dns", "steady-state unemployment, flexible wages at the wage-floor parameters"),
+       "dns_u": ("dns", f"unemployment, mean ({A})"), "dns_sd": ("dns", f"unemployment, s.d. ({A})"),
+       "dns_exit": ("dns", f"exit rate from employment ({A})"), "dns_slope": ("dns", f"expansion on contraction, slope ({A})"),
+       "dns_dur_exp": ("dns", f"duration of expansions ({A})"), "dns_dur_con": ("dns", f"duration of contractions ({A})"),
+       "dns_u_eq": ("dns", f"unemployment, mean ({E})"), "dns_sd_eq": ("dns", f"unemployment, s.d. ({E})"),
+       "dns_slope_eq": ("dns", f"expansion on contraction, slope ({E})"),
+       "dns_flex_u": ("dns", "flexible-wage version: unemployment, mean"),
+       "dns_flex_slope": ("dns", "flexible-wage version: expansion on contraction, slope"),
+       "af_y": ("af", "s.d. of filtered output (asymmetric costs)"), "af_u": ("af", "s.d. of filtered unemployment (asymmetric costs)"),
+       "af_i": ("af", "s.d. of filtered investment (asymmetric costs)"),
+       "af_sk": ("af", "skewness of annual output growth (asymmetric costs)"),
+       "af_y_sym": ("af", "s.d. of filtered output (symmetric costs)"),
+       "af_sk_sym": ("af", "skewness of annual output growth (symmetric costs)"),
+       **{f"sgu_{t}_{k}": ("sgu", f"mean unemployment, gamma {g}, wage {w}")
+          for t, g in (("995", "0.995"), ("99", "0.99"), ("98", "0.98"), ("97", "0.97"), ("96", "0.96"))
+          for k, w in (("grid", "on their grid"), ("exact", "as a number"))},
+       "hns_pi": ("hns", "risky steady state with the bound: inflation"), "hns_y": ("hns", "risky steady state with the bound: output"),
+       "hns_r": ("hns", "risky steady state with the bound: policy rate"), "hns_share": ("hns", "share of quarters at the bound"),
+       "hns_pi_free": ("hns", "risky steady state without the bound: inflation"),
+       "hns_r_free": ("hns", "risky steady state without the bound: policy rate"),
+       "gi_c": ("gi", "s.d. of consumption, linear model"), "gi_q": ("gi", "s.d. of house prices, linear model"),
+       "gi_trough": ("gi", "Figure 3, fall: consumption trough"), "gi_hours": ("gi", "Figure 3, fall: hours trough"),
+       "gi_peak": ("gi", "Figure 3, rise: consumption peak"),
+       **{f"gs_{a}_{b}{c}": ("gs", f"Figure 2, {x}: {y} ({z})")
+          for a, x in (("liq", "liquidity demand"), ("mon", "monetary"))
+          for b, y in (("y", "output"), ("w", "wage inflation"), ("r", "real rate"), ("g", "growth rate"))
+          for c, z in (("", "coefficient 0.25"), ("_text", "coefficient 0.5 as in the text"))}}
 SKEWED = ("dns_pi2", "dns_pi3", "dns_pi4", "af_av", "hns_elb", "sgu_g99", "sgu_g98", "sgu_g96", "gs_elb", "gs_high",
           "kn_pluck")
 OTHER = ("af_base", "hns_free", "gi_occ", "gi_lin", "gs_free", "kn_clark")
+HIGH = ("dns_pi2", "dns_pi3", "dns_pi4", "sgu_g99", "sgu_g98", "sgu_g96", "gs_high", "kn_pluck")   # best fixed quantile 0.8 or more
 
 
 def local_centring(n=200):
@@ -89,6 +122,11 @@ class Data:
         feas["kappa"] = feas["kappa"].round(2)
         self.feas = feas.set_index(["kappa", "filter"]).sort_index()
         self.loc = local_centring().mean()
+        self.chk = pd.read_csv(RES / "replication" / "checks.csv").set_index(["model", "check"])
+        self.rt = pd.read_csv(RES / "us" / "us_realtime.csv").set_index("estimate")
+        self.rtrule = pd.read_csv(RES / "us" / "us_realtime_rules.csv").set_index("rule")
+        f = RES / "realtime" / "summary.csv"
+        self.end = pd.read_csv(f).set_index(["design", "target", "filter"]).sort_index() if f.exists() else None
         self.kn = {"m1": moments(KNParams()), "m4": moments(KNParams.model4())}
 
     def joint(self, design, name):
@@ -102,7 +140,7 @@ class Data:
         p = key.split(":")
         kind = p[0]
         fmt = "2"
-        known = ("0", "1", "2", "3", "pct", "gain", "loss", "abs", "abs1", "raw")
+        known = ("0", "1", "2", "3", "4", "pct", "gain", "loss", "abs", "abs1", "raw")
         if p[-1] in known:
             fmt, p = p[-1], p[:-1]
         if kind == "sim":
@@ -142,6 +180,28 @@ class Data:
             shown = [EST[k] for k in ("q50", "q65", "q80", "q90", "q95", "hub", "l1", "enet", "absabs", "absabs300", "sh65", "sh80",
                                       "sh90", "sh95", "lik", "mode", "orc")]
             v = x[x.index.get_level_values("filter").isin(shown)]["vs_hp_se"].max()
+        elif kind == "chk":
+            v = self.chk.loc[CHK[p[1]], "paper" if p[-1] == "paper" else "here"]
+        elif kind == "rt":
+            v = self.rt.loc[{"Ham": "Hamilton", "UC": "UC"}.get(p[1], EST.get(p[1], p[1])), p[2]]
+        elif kind == "rtrule":
+            v = self.rtrule.loc[RULES[p[1]], p[2]]
+        elif kind == "end":
+            v = self.end.loc[(p[1], p[2], {"Ham": "Hamilton", "UC": "UC"}.get(p[3], EST.get(p[3], p[3]))), p[4]]
+        elif kind == "endrange":   # endrange:<estimate>:<skewed|other|high|all>:<min|max>[:column], last quarter, deviation from trend
+            group = {"skewed": SKEWED, "other": OTHER, "high": HIGH, "all": SKEWED + OTHER}[p[2]]
+            name = {"Ham": "Hamilton", "UC": "UC"}.get(p[1], EST.get(p[1], p[1]))
+            x = [self.end.loc[(d, "trend", name), p[4] if len(p) > 4 else "vs_hp"] for d in group]
+            v = min(x) if p[3] == "min" else max(x)
+        elif kind == "endstat":
+            e = self.end.xs("trend", level="target")
+            hp = e.xs("HP", level="filter")["rmse"]
+            inner = pd.Series({d: self.rep.loc[(d, "trend", "HP"), "rmse"] for d in SKEWED + OTHER})
+            ham = e.xs("Hamilton", level="filter")["vs_hp"]
+            shown = e[e.index.get_level_values("filter").isin(["Hamilton", "UC", "qHP50", "qHP80", "likelihood rule, upper", "mode rule, upper"])]
+            v = {"hp_ratio_min": (hp / inner).min(), "hp_ratio_max": (hp / inner).max(), "ham_above110": (ham > 1.10).sum(),
+                 "ham_min": ham.min(), "ham_max": ham.max(), "se_max": shown["vs_hp_se"].max(), "n": e["n"].max(),
+                 "se_max_two_sided": shown[shown.index.get_level_values("filter") != "Hamilton"]["vs_hp_se"].max()}[p[1]]
         elif kind == "stat":
             four = list(FOUR.values())
             pub = self.mod.xs("trend", level="target").loc[list(SKEWED + OTHER)]
@@ -284,6 +344,63 @@ def tables(D):
     write_table("us", "Estimate & Mean & S.d. & Skew. & Positive & Minimum & In recessions & Corr. with CBO & RMSE to CBO", rows, "lrrrrrrrr")
 
 
+def more_tables(D):
+    # replication: each model against numbers printed in its paper
+    def row(lab, key, dec=2, paper_dec=None):         # paper_dec: the decimals the paper prints
+        m, c = CHK[key]
+        x = D.chk.loc[(m, c)]
+        return [lab, f2(x["paper"], dec if paper_dec is None else paper_dec), f2(x["here"], dec)]
+    groups = (
+        ("Dupraz, Nakamura and Steinsson (2025)",
+         [("Unemployment, mean", "dns_u", 2, 1), ("Unemployment, s.d.", "dns_sd", 2, 1), ("Exit rate from employment, percent a month", "dns_exit", 2, 1),
+          ("Slope of expansions on contractions", "dns_slope"), ("Duration of expansions, months", "dns_dur_exp", 1),
+          ("Duration of contractions, months", "dns_dur_con", 1), ("Slope with flexible wages", "dns_flex_slope")]),
+        ("Abbritti and Fahr (2013)",
+         [("S.d. of filtered output", "af_y"), ("S.d. of filtered unemployment", "af_u"), ("S.d. of filtered investment", "af_i"),
+          ("Skewness of annual output growth", "af_sk"), ("S.d. of filtered output, symmetric costs", "af_y_sym")]),
+        ("Schmitt-Groh\\'e and Uribe (2016)",
+         [(f"Mean unemployment, $\\gamma={g}$", f"sgu_{t}_grid", 1) for t, g in (("995", "0.995"), ("99", "0.99"), ("98", "0.98"),
+                                                                              ("97", "0.97"), ("96", "0.96"))]),
+        ("Hills, Nakata and Schmidt (2019)",
+         [("Risky steady state: inflation", "hns_pi"), ("Risky steady state: output", "hns_y"), ("Risky steady state: policy rate", "hns_r"),
+          ("Quarters at the bound, percent", "hns_share", 0), ("Inflation without the bound", "hns_pi_free")]),
+        ("Guerrieri and Iacoviello (2017)",
+         [("S.d. of consumption", "gi_c", 2, 1), ("S.d. of house prices", "gi_q", 2, 1), ("Consumption trough after house prices fall", "gi_trough", 2, 1),
+          ("Hours trough after house prices fall", "gi_hours", 2, 1), ("Consumption peak after house prices rise", "gi_peak", 2, 1)]),
+        ("Garga and Singh (2021)",
+         [("Liquidity shock: output", "gs_liq_y"), ("Liquidity shock: wage inflation", "gs_liq_w"), ("Liquidity shock: real rate", "gs_liq_r"),
+          ("Monetary shock: output", "gs_mon_y"), ("Monetary shock: wage inflation", "gs_mon_w"), ("Monetary shock: real rate", "gs_mon_r")]))
+    rows = []
+    for g, items in groups:
+        for i, it in enumerate(items):
+            rows.append([g if i == 0 else ""] + row(*it))
+        rows.append("\\addlinespace\n")
+    write_table("replication", "Model & Number & Paper & Here", rows[:-1], "llrr")
+    # US GDP at the end of the sample
+    rows = []
+    for lab, g in (("HP", "HP"), ("Hamilton", "Hamilton"), ("Unobserved components", "UC"), ("Median trend", "qHP50"), ("Huber", "Huber"),
+                   ("$\\ell_1$ penalty", "sq-abs"), ("Elastic net", "elastic net"), ("Quantile 0.65", "qHP65"), ("Quantile 0.80", "qHP80"),
+                   ("Quantile 0.90", "qHP90"), ("HP shifted, 0.80", "HP+shift80"), ("Likelihood rule", "likelihood rule, upper"),
+                   ("Mode rule", "mode rule, upper")):
+        x = D.rt.loc[g]
+        rows.append([lab, f2(x["mean_realtime"]), f2(x["mean_final"]), f2(x["rms_revision"]), f2(x["sd_final"]), f2(x["noise_to_signal"]),
+                     f2(x["corr"]), f"{100 * x['same_sign']:.0f}", f2(x["mean_realtime_in_recessions"]), f2(x["mean_final_in_recessions"])])
+    write_table("us_realtime", " & \\multicolumn{2}{c}{Mean} & \\multicolumn{5}{c}{Revision} & \\multicolumn{2}{c}{In recessions} \\\\\n"
+                "\\cmidrule(lr){2-3}\\cmidrule(lr){4-8}\\cmidrule(lr){9-10}\n"
+                "Estimate & Real time & Final & RMS & S.d. of final & Ratio & Corr. & Same sign & Real time & Final", rows, "lrrrrrrrrr")
+    if D.end is None:
+        return
+    # published models at the last quarter of the sample
+    rows = []
+    for d in [x["id"] for x in R.designs()]:
+        e = D.end.loc[(d, "trend")]
+        rows.append([LABEL[d], f2(D.rep.loc[(d, "trend", "HP"), "rmse"]), f2(e.loc["HP", "rmse"]), f2(e.loc["HP", "mean_err"])]
+                    + [f2(e.loc[n, "vs_hp"]) for n in ("Hamilton", "UC", "qHP50", "qHP80", "likelihood rule, upper", "mode rule, upper")])
+    write_table("realtime_trend", " & \\multicolumn{3}{c}{HP} & \\multicolumn{6}{c}{RMSE at the last quarter relative to HP} \\\\\n"
+                "\\cmidrule(lr){2-4}\\cmidrule(lr){5-10}\n"
+                "Design & Interior & Last quarter & Mean error & Hamilton & UC & Median & Quantile 0.8 & Likelihood & Mode", rows, "lrrrrrrrrr")
+
+
 def numbers(D):
     text = (HERE / "paper.tex").read_text()
     keys = sorted(set(re.findall(r"\\N\{([^}]*)\}", text)))
@@ -348,6 +465,7 @@ def main():
     FIG.mkdir(exist_ok=True)
     D = Data()
     tables(D)
+    more_tables(D)
     figures(D)
     n = numbers(D)
     print(f"{n} numbers, tables and figures written")

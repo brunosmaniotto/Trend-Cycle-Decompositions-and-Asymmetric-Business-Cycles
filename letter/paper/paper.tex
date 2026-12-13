@@ -49,7 +49,7 @@ The Hodrick-Prescott filter was proposed as a way to measure the cycle with as l
 
 All four also fix the centre of the cycle they return. A squared fit term forces the cycle to sum to zero over the sample. A regression with a constant has residuals that sum to zero. A band-pass filter has weights that sum to zero. The linear unobserved-components model specifies a cycle with mean zero. None of this is a problem if output spends as much time above its trend as below it. A large class of models says that it does not. With a floor on wages, a lower bound on the interest rate, or a ceiling on output as in the plucking view of \citet{friedman1993}, slumps are deeper than booms and the cycle has a negative mean. \citet{aiyar_voigts2019} make this point for the Hodrick-Prescott filter and a model with downward wage rigidity.
 
-This paper asks how much of the cycle the standard filters recover when the cycle is asymmetric, what part of the error can be repaired by changing the filter, and what cannot be repaired without a model. It has four parts.
+This paper asks how much of the cycle the standard filters recover when the cycle is asymmetric, what part of the error can be repaired by changing the filter, and what cannot be repaired without a model. It has four parts, and a further section looks at the end of the sample, where the estimates are used in practice.
 
 The first part is a statement about what a penalised filter assumes. For any convex fit function and any penalty on the second differences of the trend, the derivative of the fit function sums to zero over the estimated cycle. A squared fit centres the cycle on its mean, an absolute fit on its median, and a check function on a quantile. The penalty plays no role in this. For the Hodrick-Prescott filter the property also holds over windows. The sum of the cycle over any stretch of the sample equals the smoothing parameter times the change in the third difference of the trend between the two ends of the stretch. A slump that lasts a decade is therefore centred near zero by itself, and not only as part of the whole sample.
 
@@ -159,32 +159,40 @@ Table \ref{tab:simother} shows that the level error does not depend on the lengt
 
 \subsection{Seven models and their replication}
 
-The process of Section \ref{sec:sim} is ours. To see whether the results depend on it, we run the filters on models from the literature in which the asymmetry has a stated source. Each model is rebuilt from its paper in one code base and is checked against a number that the paper reports before any filter is applied to it. Table \ref{tab:replication} lists the models and the checks.
+The process of Section \ref{sec:sim} is ours. To see whether the results depend on it, we run the filters on models from the literature in which the asymmetry has a stated source. Each model is rebuilt from its paper in one code base and is checked against a number that the paper reports before any filter is applied to it. Table \ref{tab:modelslist} lists the models and Table \ref{tab:replication} the checks.
 
 \begin{table}[H]
 \centering
-\caption{Published models and what each is checked against}
-\label{tab:replication}
+\caption{Published models}
+\label{tab:modelslist}
 \footnotesize
-\begin{tabular}{p{3.0cm}p{3.6cm}p{4.2cm}p{3.4cm}}
+\begin{tabular}{p{4.3cm}p{5.6cm}p{4.6cm}}
 \toprule
-Model & Source of asymmetry & Checked against (paper; here) & Solution \\
+Model & Source of asymmetry & Solution \\
 \midrule
-Dupraz, Nakamura and Steinsson (2025) & Wage floor in a search model: unemployment is plucked up & Unemployment mean, s.d. and exit rate (5.7, 1.6, 2.0; 5.81, 1.50, 1.99); slope of expansions on contractions (0.64; 0.61) & Global, value function iteration, monthly \\
-Abbritti and Fahr (2013) & Asymmetric wage adjustment costs & S.d. of filtered output (1.26; 1.22); skewness of annual output growth ($-0.36$; $-0.36$) & Second-order perturbation, pruned \\
-Schmitt-Groh\'e and Uribe (2016) & Wage floor under a currency peg & Mean unemployment for $\gamma$ from 0.995 to 0.96 (19.5, 11.7, 8.9, 5.6, 4.6; 16.3, 11.3, 8.5, 5.4, 4.4) & Global, value function iteration \\
-Hills, Nakata and Schmidt (2019) & Lower bound on the interest rate & Risky steady state: inflation, output, rate (1.59, 0.15, 2.93; 1.56, 0.17, 2.87) & Global, time iteration \\
-Guerrieri and Iacoviello (2017) & Housing collateral constraint & S.d. of consumption and house prices (2.2, 11.3; 2.22, 11.28); their Figure 3 & Piecewise linear \\
-Garga and Singh (2021) & Endogenous growth and a lower bound: hysteresis & Eight impact responses of their Figure 2, each within 0.01 & Piecewise linear \\
-Kim and Nelson (1999) & Markov-switching pluck in a statistical model & Parameter table; no simulated moments reported & Simulation \\
+Dupraz, Nakamura and Steinsson (2025) & Wage floor in a search model, unemployment is plucked up & Global, value function iteration, monthly \\
+Abbritti and Fahr (2013) & Asymmetric wage adjustment costs & Second-order perturbation, pruned \\
+Schmitt-Groh\'e and Uribe (2016) & Wage floor under a currency peg & Global, value function iteration \\
+Hills, Nakata and Schmidt (2019) & Lower bound on the interest rate & Global, time iteration \\
+Guerrieri and Iacoviello (2017) & Housing collateral constraint & Piecewise linear \\
+Garga and Singh (2021) & Endogenous growth and a lower bound, hysteresis & Piecewise linear \\
+Kim and Nelson (1999) & Markov-switching pluck in a statistical model & Simulation at the estimates \\
 \bottomrule
 \end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Each model against numbers in its own paper}
+\label{tab:replication}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}\input{tables/replication}\end{adjustbox}
 \begin{tabnotes}
-In the third column the first set of numbers is the paper's and the second is ours. Appendix \ref{app:replication} gives the details and the points on which a paper's printed parameters do not reproduce its own numbers.
+One tracked run (\texttt{qhp/replication.py}). Dupraz, Nakamura and Steinsson: medians over 200 samples of 866 months, with the statistics of their Table 3 and the valuation of a stuck wage used in their code. Abbritti and Fahr: 100,000 quarters, Hodrick-Prescott filtered logs and annual log changes. Schmitt-Groh\'e and Uribe: 400,000 quarters with the wage on the authors' grid. Hills, Nakata and Schmidt: their Table 2, with a coefficient on inflation of 2. Guerrieri and Iacoviello: population moments of the linear model and their Figure 3, read by eye. Garga and Singh: impact responses of their Figure 2, read by eye, with a coefficient on employment of 0.25. Kim and Nelson report no simulated moments, and their model is used at the estimates of their Table 1.
 \end{tabnotes}
 \end{table}
 
-\gap{Table \ref{tab:replication} is typed from the change log, where each number is the result of a test in \texttt{letter/tests}. It should be generated from a tracked replication run like the other tables. The Schmitt-Groh\'e and Uribe numbers are from the authors' book slides and the Garga and Singh model is from the working paper; the journal texts of both and of Abbritti and Fahr have not been seen.}
+\gap{The Schmitt-Groh\'e and Uribe numbers are from the authors' book slides and the Garga and Singh model is from the working paper; the journal texts of both and of Abbritti and Fahr have not been seen. Numbers read off figures are our readings.}
 
 Three findings of the replication matter for what follows. The first is that three of the papers do not reproduce their reported numbers at their printed parameters. The lower-bound model needs a coefficient on inflation of 2 in the policy rule where the paper prints 1.5, four entries of the parameter table of the collateral-constraint model are the fifth percentiles of the posterior and not the modes, and the hysteresis model needs a coefficient on employment of 0.25 where the text says 0.5. The second is that the collateral-constraint model, which is known for asymmetry, has an output that is close to symmetric. Its asymmetry is conditional on house prices, and housing shocks account for under 2 percent of the variance of output. It serves here as a control. The third is that in the hysteresis model the deviation of output from its trend has a unit root, since a slump lowers the level of productivity for good.
 
@@ -307,7 +315,59 @@ On the sample to 2019Q4 the gap of the Congressional Budget Office has a mean of
 
 The two rules disagree on US GDP as they do across the models. The likelihood rule chooses a quantile of \N{us:2019Q4:lik:chosen_quantile} on the sample to 2019Q4 and \N{us:2024Q4:lik:chosen_quantile} on the sample to 2024Q4. The mode rule chooses the median on both. The two designs from \citet{kim_nelson1999} give a way to weigh this, because both are models of US GDP estimated by the same authors on the same data and they have the length of our sample. In series from their plucking model, the likelihood rule is at 0.8 or above while the mode rule is at the median in \N{joint:kn_pluck:lik80mode50:pct} percent of series. In series from the linear model that happens in \N{joint:kn_clark:lik80mode50:pct} percent. What the rules do on US GDP is about three times as likely under the plucking model as under the linear one. That is weak evidence, and it is evidence between these two models only.
 
-\gap{Not yet in this section: other countries, other series (unemployment, industrial production), and real-time estimates. The earlier tracked run has quasi-real-time revisions and sensitivity to the first observation for the quantile trend (\texttt{results/us\_quasi\_real\_time.csv}, \texttt{us\_sample\_start.csv}); they need to be redone with the estimates of this draft.}
+\gap{Not yet in this section: other countries and other series (unemployment, industrial production).}
+
+\section{The end of the sample}
+\label{sec:realtime}
+
+The results so far score each estimate over the interior of the sample. Policy uses the estimate for the latest quarter, where a two-sided filter has no later data, and \citet{orphanides_vannorden2002} show that output gaps are revised there by as much as their own size. This section asks what the asymmetry of the cycle and the repairs of Section \ref{sec:repairs} change at the end of the sample.
+
+\subsection{Published models at the last quarter}
+
+In the models the truth at the end of the sample is known. For \N{endstat:n:raw} series of each of the 17 designs, every estimate is computed on the whole series and is scored at its last quarter only, against the deviation of output from trend in that quarter.
+
+\begin{table}[H]
+\centering
+\caption{Published models: the estimates at the last quarter of the sample}
+\label{tab:modelsend}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}\input{tables/realtime_trend}\end{adjustbox}
+\begin{tabnotes}
+\N{endstat:n:raw} series for each design, one observation per series. Interior is the RMSE of the Hodrick-Prescott filter over the interior of the sample from Table \ref{tab:models}, last quarter its RMSE at the last quarter, and mean error its mean error there. The other columns are the RMSE of each estimate at the last quarter relative to that of the Hodrick-Prescott filter. Standard errors of these ratios are at most \N{endstat:se_max_two_sided} for the two-sided estimates and \N{endstat:se_max} for Hamilton's filter.
+\end{tabnotes}
+\end{table}
+
+Table \ref{tab:modelsend} has three results. The first is that the level error is still there at the end of the sample. The RMSE of the Hodrick-Prescott filter at the last quarter is \N{endstat:hp_ratio_min} to \N{endstat:hp_ratio_max} times its interior RMSE, and its mean error there is again close to the mean of the cycle with the sign changed. It is \N{end:dns_pi2:trend:HP:mean_err} in the plucking model at 2 percent inflation, where the cycle averages \N{end:dns_pi2:trend:HP:mean_true} at the last quarter, and \N{end:sgu_g99:trend:HP:mean_err} in the baseline wage-floor model, where it averages \N{end:sgu_g99:trend:HP:mean_true}. When the constraint binds in the last quarter the filter is too shallow by \N{end:dns_pi2:trend:HP:mean_err_at_bound} in the first of these models and by \N{end:sgu_g99:trend:HP:mean_err_at_bound} in the second, against \N{mod:dns_pi2:trend:HP:bound_err} and \N{mod:sgu_g99:trend:HP:bound_err} in the interior.
+
+The second result is that Hamilton's filter, which is not revised, is not more accurate at the end of the sample. Its RMSE at the last quarter is between \N{endstat:ham_min} and \N{endstat:ham_max} times that of the Hodrick-Prescott filter and is more than 10 percent above it in \N{endstat:ham_above110:raw} of the 17 designs. An estimate that is never revised is not for that reason closer to the truth.
+
+The third result is on the repairs. The median fit, which helps in the interior, is between \N{endrange:q50:all:min} and \N{endrange:q50:all:max} of the Hodrick-Prescott RMSE at the last quarter. A quantile of 0.8 has between \N{endrange:q80:high:min} and \N{endrange:q80:high:max} in the eight designs in which a quantile of 0.8 or more is the best one in the interior, and between \N{endrange:q80:other:min} and \N{endrange:q80:other:max} in the six designs without negative skewness. The likelihood rule has between \N{endrange:lik:high:min} and \N{endrange:lik:high:max} in the first group and between \N{endrange:lik:other:min} and \N{endrange:lik:other:max} in the second, and the mode rule between \N{endrange:mode:high:min} and \N{endrange:mode:high:max} and between \N{endrange:mode:other:min} and \N{endrange:mode:other:max}. The gain of the asymmetric fit where the cycle is displaced survives at the end of the sample, and so does its cost where the cycle is not displaced.
+
+
+\subsection{US GDP in quasi real time}
+
+For each quarter from 1978Q4 to 2019Q4 every estimate is computed on the sample that ends in that quarter, with its smoothing parameter matched again and with the quantile chosen again by each rule, and its last value is compared with the estimate for the same quarter on the sample to 2019Q4. The data are of the final vintage, so the revisions are those of the filter and leave out the revisions of the data. The statistics cover the \N{rt:HP:n:raw} end dates to 2016Q4, for which the final estimate is at least 12 quarters from the end of its own sample.
+
+\begin{table}[H]
+\centering
+\caption{Estimates of the US cycle at the end of the sample and after revision}
+\label{tab:usrealtime}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}\input{tables/us_realtime}\end{adjustbox}
+\begin{tabnotes}
+Real time is the value at the last quarter of a sample that ends in that quarter; final is the value for the same quarter on the sample to 2019Q4. RMS is the root mean square of the difference, and Ratio divides it by the standard deviation of the final estimate. Same sign is the share of quarters in which the two have the same sign, in percent. In recessions is the mean over quarters dated as recessions by the NBER.
+\end{tabnotes}
+\end{table}
+
+Table \ref{tab:usrealtime} has four results. The first is the known one. The Hodrick-Prescott cycle is revised by \N{rt:HP:rms_revision}, more than the standard deviation of its final value of \N{rt:HP:sd_final}, and the correlation between the two is \N{rt:HP:corr}. The median fit, Huber's fit, the $\ell_1$ penalty and the elastic net do not change this, with ratios of \N{rt:q50:noise_to_signal}, \N{rt:hub:noise_to_signal}, \N{rt:l1:noise_to_signal} and \N{rt:enet:noise_to_signal}. Hamilton's filter is one-sided, is revised only through its regression coefficients, and has a ratio of \N{rt:Ham:noise_to_signal}.
+
+The second result is that the quantile trends are revised less than the Hodrick-Prescott trend. The ratio is \N{rt:q80:noise_to_signal} at a quantile of 0.8 and \N{rt:q90:noise_to_signal} at 0.9, with correlations of \N{rt:q80:corr} and \N{rt:q90:corr}. The level is not the reason, since the Hodrick-Prescott cycle moved down by a constant has the ratio of the Hodrick-Prescott cycle, \N{rt:sh80:noise_to_signal}. Our reading, which we have not tested, is that a trend which passes through the upper part of the data leans on the expansions, so that a slump at the end of the sample moves it less.
+
+The third result is on recessions. In real time the Hodrick-Prescott cycle averages \N{rt:HP:mean_realtime_in_recessions} in recession quarters. After revision the same quarters average \N{rt:HP:mean_final_in_recessions}. Most of the depth that the filter reports during a recession is taken back once the recovery is in the sample and the trend bends toward the slump, as the local centring of Proposition \ref{prop:local} implies. For the quantile trend at 0.8 the two numbers are \N{rt:q80:mean_realtime_in_recessions} and \N{rt:q80:mean_final_in_recessions}.
+
+The fourth result is that the two rules are stable. Across the \N{rtrule:lik:n:raw} samples the likelihood rule chose a quantile of 0.8 in \N{rtrule:lik:0.8:pct} percent, 0.9 in \N{rtrule:lik:0.9:pct} percent and 0.65 in \N{rtrule:lik:0.65:pct} percent, and it did not choose the median in any. The mode rule chose the median in \N{rtrule:mode:0.5:pct} percent and 0.65 in the others. The disagreement between the two rules in Section \ref{sec:us} is not a feature of one sample.
+
+\gap{Quasi real time uses the final vintage of the data. Real-time vintages (ALFRED) would add the revisions of the data and are not used here.}
 
 \section{Beyond a fixed filter}
 \label{sec:general}
@@ -321,7 +381,7 @@ A filter can use that path if it is trained on it. In exploratory work we traine
 \section{Conclusion}
 \label{sec:conclusion}
 
-A filter that separates trend from cycle chooses the centre of the cycle. The four filters in common use choose zero, and the Hodrick-Prescott filter enforces that choice window by window. In models with wage floors, lower bounds, plucking and hysteresis the cycle is not centred on zero, and the filters miss its level by exactly its mean. The norm of the penalty has no part in this. A median fit is a cheap partial repair. An asymmetric fit repairs the level when the level is displaced and creates an error and a spurious skewness when it is not, and the data in one series decide poorly between the two cases. A user of these filters is taking a position on the symmetry of the business cycle, and the position can be stated and varied.
+A filter that separates trend from cycle chooses the centre of the cycle. The four filters in common use choose zero, and the Hodrick-Prescott filter enforces that choice window by window. In models with wage floors, lower bounds, plucking and hysteresis the cycle is not centred on zero, and the filters miss its level by exactly its mean. The norm of the penalty has no part in this. A median fit is a cheap partial repair. An asymmetric fit repairs the level when the level is displaced and creates an error and a spurious skewness when it is not, and the data in one series decide poorly between the two cases. At the end of the sample the level error is unchanged, Hamilton's filter is not revised but is no more accurate than the others, and on US GDP the quantile trends are revised less than the Hodrick-Prescott trend. A user of these filters is taking a position on the symmetry of the business cycle, and the position can be stated and varied.
 
 \appendix
 
@@ -343,21 +403,21 @@ with $w_t = 0$ for $t < 1$ and $t > T-2$, since $x_t$ enters $d_t$ with coeffici
 
 This appendix lists, for each model, the source used, the points on which the paper's printed parameters do not reproduce its reported numbers, and what is ours.
 
-\paragraph{Dupraz, Nakamura and Steinsson.} Built from the paper and its online appendix at the printed parameters. Three things were learned from the authors' replication files, which we read and did not run. Productivity is simulated as a continuous process and the solution is interpolated between grid points. The calibration targets are moments over whole samples. The simulation values a match at the current wage on a grid defined over the wage of the month before, which differs from the equations of the paper; with that convention the model reproduces the reported moments, and from the equations alone it gives a mean unemployment rate of 6.08 percent in place of 5.7. This reading of the code has not been confirmed with the authors. The natural economy is the one with flexible wages and the same shocks.
+\paragraph{Dupraz, Nakamura and Steinsson.} Built from the paper and its online appendix at the printed parameters. Three things were learned from the authors' replication files, which we read and did not run. Productivity is simulated as a continuous process and the solution is interpolated between grid points. The calibration targets are moments over whole samples. The simulation values a match at the current wage on a grid defined over the wage of the month before, which differs from the equations of the paper; with that convention mean unemployment is \N{chk:dns_u} percent, and from the equations alone it is \N{chk:dns_u_eq} percent, where the paper reports \N{chk:dns_u:paper:1}. This reading of the code has not been confirmed with the authors. The natural economy is the one with flexible wages and the same shocks.
 
-\paragraph{Abbritti and Fahr.} Built from the working paper. The elasticity of output to hours is 0.7, as in the text, where the parameter table prints 0.3. Standard deviations are 2 to 6 percent below the reported ones and that of investment is 10 percent below; the skewness of annual output growth is matched. A second design uses a risk-premium shock in the manner of \citet{aiyar_voigts2019}; their mean gap of $-1.02$ is not reproduced ($-0.6$ here), so that design is ours.
+\paragraph{Abbritti and Fahr.} Built from the working paper. The elasticity of output to hours is 0.7, as in the text, where the parameter table prints 0.3. The standard deviation of filtered output is \N{chk:af_y} where the paper has \N{chk:af_y:paper}, that of investment is \N{chk:af_i} against \N{chk:af_i:paper}, and the skewness of annual output growth is \N{chk:af_sk} against \N{chk:af_sk:paper}. A second design uses a risk-premium shock in the manner of \citet{aiyar_voigts2019}; their mean gap of $-1.02$ is not reproduced ($-0.6$ here), so that design is ours.
 
-\paragraph{Schmitt-Groh\'e and Uribe.} Built from the authors' book slides and online appendix. Their wage grid has a step of 0.64 percent where a wage floor with $\gamma = 0.99$ allows a fall of 1 percent a quarter, so the reported unemployment rates carry a rounding of 1 to 2 points. Our designs use the exact wage. The transition matrix of the exogenous states is our discretisation of their estimated process.
+\paragraph{Schmitt-Groh\'e and Uribe.} Built from the authors' book slides and online appendix. Their wage grid has a step of 0.64 percent where a wage floor with $\gamma = 0.99$ allows a fall of 1 percent a quarter, so the reported unemployment rates depend on the rounding. At $\gamma = 0.99$ mean unemployment is \N{chk:sgu_99_grid:1} percent with the wage on their grid and \N{chk:sgu_99_exact:1} percent with the exact wage, where their table has \N{chk:sgu_99_grid:paper:1}. At $\gamma = 0.995$, where the permitted fall is less than one step of the grid, we have \N{chk:sgu_995_grid:1} against their \N{chk:sgu_995_grid:paper:1}. Our designs use the exact wage. The transition matrix of the exogenous states is our discretisation of their estimated process.
 
-\paragraph{Hills, Nakata and Schmidt.} The reported risky steady state needs a coefficient on inflation of 2 in the rule where the parameter table prints 1.5. The solution depends on the truncation of the grid for the shock, and no equilibrium is found on a grid much wider than theirs.
+\paragraph{Hills, Nakata and Schmidt.} The reported risky steady state needs a coefficient on inflation of 2 in the rule where the parameter table prints 1.5; with 2, inflation at the risky steady state is \N{chk:hns_pi} against \N{chk:hns_pi:paper}. The solution depends on the truncation of the grid for the shock, and no equilibrium is found on a grid much wider than theirs.
 
 \paragraph{Guerrieri and Iacoviello.} Four posterior modes in the printed parameter table are fifth percentiles; the values in the authors' files are used. The piecewise-linear solution is our own implementation of the method of \citet{guerrieri_iacoviello2015}. The paper defines no natural output, and the cycle is the deviation of output from its steady state.
 
-\paragraph{Garga and Singh.} Built from the working paper, which has no appendix. The impact responses of their Figure 2 need a coefficient on employment of 0.25 in the rule where the text says 0.5. Their lower-bound experiment as stated is not reproduced. The paper gives no shock variance, and ours puts the economy at the bound in about 10 percent of quarters.
+\paragraph{Garga and Singh.} Built from the working paper, which has no appendix. The impact responses of their Figure 2 need a coefficient on employment of 0.25 in the rule where the text says 0.5. The impact response of output to the liquidity shock is \N{chk:gs_liq_y} with 0.25 and \N{chk:gs_liq_y_text} with 0.5, and the figure shows \N{chk:gs_liq_y:paper}. Their lower-bound experiment as stated is not reproduced. The paper gives no shock variance, and ours puts the economy at the bound in \N{mod:gs_elb:trend:HP:bound_share:pct} percent of quarters.
 
 \paragraph{Kim and Nelson.} A statistical model at the estimates of their Table 1 for US GDP, Model 1 for the plucking design and Model 4, the linear model of \citet{clark1987}, for its counterpart. Trend growth at the start of the sample is ours.
 
-\gap{The numbers in this appendix are typed from the change log and are asserted in the test suite, but are not generated by \texttt{make\_paper.py}.}
+\gap{The mean gap of Aiyar and Voigts and ours ($-1.02$ and $-0.6$) are typed from the change log. The statements on the Hills, Nakata and Schmidt grid and on the Garga and Singh lower-bound experiment are asserted in the test suite and carry no number here.}
 
 \section{Tables against the model gap}
 \label{app:gap}

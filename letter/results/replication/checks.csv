@@ -1,0 +1,81 @@
+model,check,paper,here,unit,note
+dns,"steady-state unemployment, flexible wages at the wage-floor parameters",3.1000,3.0998,percent,
+dns,"unemployment, mean (as in the authors' code)",5.7000,5.8179,percent,calibration target
+dns,"unemployment, s.d. (as in the authors' code)",1.6000,1.5226,percent,calibration target
+dns,exit rate from employment (as in the authors' code),2.0000,1.9872,percent a month,calibration target
+dns,"expansion on contraction, slope (as in the authors' code)",0.6400,0.6076,,their Table 3
+dns,"expansion on contraction, R2 (as in the authors' code)",0.4200,0.3845,,their Table 3
+dns,"contraction on expansion, slope (as in the authors' code)",-0.0500,-0.0584,,their Table 3
+dns,duration of expansions (as in the authors' code),27.4000,24.5248,months,their Table 3
+dns,duration of contractions (as in the authors' code),18.3000,16.8118,months,their Table 3
+dns,"unemployment, mean (from the paper's equations)",5.7000,6.0890,percent,calibration target
+dns,"unemployment, s.d. (from the paper's equations)",1.6000,1.8158,percent,calibration target
+dns,exit rate from employment (from the paper's equations),2.0000,2.0417,percent a month,calibration target
+dns,"expansion on contraction, slope (from the paper's equations)",0.6400,0.6438,,their Table 3
+dns,"expansion on contraction, R2 (from the paper's equations)",0.4200,0.4473,,their Table 3
+dns,"contraction on expansion, slope (from the paper's equations)",-0.0500,-0.0192,,their Table 3
+dns,duration of expansions (from the paper's equations),27.4000,18.4772,months,their Table 3
+dns,duration of contractions (from the paper's equations),18.3000,11.0926,months,their Table 3
+dns,"flexible-wage version: unemployment, mean",5.7000,5.6383,percent,calibration target
+dns,"flexible-wage version: unemployment, s.d.",1.6000,1.6374,percent,calibration target
+dns,flexible-wage version: exit rate from employment,2.0000,1.9973,percent a month,calibration target
+dns,"flexible-wage version: expansion on contraction, slope",0.3500,0.2871,,their Table 3
+af,s.d. of filtered output (asymmetric costs),1.2600,1.2054,percent,their Table 5
+af,s.d. of filtered unemployment (asymmetric costs),4.5900,4.4010,percent,their Table 5
+af,s.d. of filtered investment (asymmetric costs),3.8100,3.4310,percent,their Table 5
+af,skewness of annual output growth (asymmetric costs),-0.3600,-0.3331,,their Table 6
+af,skewness of annual employment growth (asymmetric costs),-0.5600,-0.4982,,their Table 6
+af,s.d. of filtered output (symmetric costs),1.1700,1.1195,percent,their Table 5
+af,s.d. of filtered unemployment (symmetric costs),3.9400,3.7894,percent,their Table 5
+af,s.d. of filtered investment (symmetric costs),3.6000,3.2577,percent,their Table 5
+af,skewness of annual output growth (symmetric costs),0.0000,-0.0099,,their Table 6: about zero
+af,skewness of annual employment growth (symmetric costs),0.0000,0.0407,,their Table 6: about zero
+sgu,s.d. of traded output,12.0000,11.8084,percent,their summary of the driving process
+sgu,s.d. of the interest rate,6.0000,6.5371,percent a year,their summary of the driving process
+sgu,correlation of the two,-0.8600,-0.8482,,their summary of the driving process
+sgu,"mean unemployment, gamma 0.995, wage on their grid",19.5000,16.4303,percent,their Table 9.4
+sgu,"mean unemployment, gamma 0.995, wage as a number",19.5000,18.1734,percent,their Table 9.4
+sgu,"mean unemployment, gamma 0.99, wage on their grid",11.7000,11.3444,percent,their Table 9.4
+sgu,"mean unemployment, gamma 0.99, wage as a number",11.7000,13.0678,percent,their Table 9.4
+sgu,"mean unemployment, gamma 0.98, wage on their grid",8.9000,8.5305,percent,their Table 9.4
+sgu,"mean unemployment, gamma 0.98, wage as a number",8.9000,8.1502,percent,their Table 9.4
+sgu,"mean unemployment, gamma 0.97, wage on their grid",5.6000,5.4108,percent,their Table 9.4
+sgu,"mean unemployment, gamma 0.97, wage as a number",5.6000,5.6407,percent,their Table 9.4
+sgu,"mean unemployment, gamma 0.96, wage on their grid",4.6000,4.4498,percent,their Table 9.4
+sgu,"mean unemployment, gamma 0.96, wage as a number",4.6000,4.1020,percent,their Table 9.4
+hns,deterministic steady state: policy rate,3.7500,3.7547,percent a year,their Table 2
+hns,risky steady state with the bound: inflation,1.5900,1.5597,percent a year,their Table 2
+hns,risky steady state with the bound: output,0.1500,0.1653,percent,their Table 2
+hns,risky steady state with the bound: policy rate,2.9300,2.8708,percent a year,their Table 2
+hns,share of quarters at the bound,20.0000,21.0760,percent,their text
+hns,mean inflation with the bound,1.4500,1.4162,percent a year,their text
+hns,risky steady state without the bound: inflation,1.9800,1.9805,percent a year,their Table 2
+hns,risky steady state without the bound: output,-0.0400,-0.0439,percent,their Table 2
+hns,risky steady state without the bound: policy rate,3.7100,3.7155,percent a year,their Table 2
+gi,capital to annual output,2.1000,2.0816,,their text
+gi,investment to output,0.2100,0.2082,,their text
+gi,housing wealth to annual output,1.5000,1.5478,,their text
+gi,"s.d. of consumption, linear model",2.2000,2.2243,percent,their text
+gi,"s.d. of house prices, linear model",11.3000,11.2798,percent,their text
+gi,"Figure 3, house prices after the rise",20.0000,20.0422,percent,by construction of the two innovation sizes
+gi,"Figure 3, house prices after the fall",-20.0000,-20.0068,percent,by construction of the two innovation sizes
+gi,"Figure 3, fall: consumption trough",-2.6000,-2.5543,percent,read off the figure
+gi,"Figure 3, fall: hours trough",-1.7000,-1.7104,percent,read off the figure
+gi,"Figure 3, rise: consumption peak",0.8000,0.7593,percent,read off the figure
+gi,"Figure 3, rise: last quarter with a slack limit",29.0000,29.0000,quarter,read off the figure
+gs,"Figure 2, liquidity demand: output (coefficient 0.25)",-0.6500,-0.6572,percent,read off the figure
+gs,"Figure 2, liquidity demand: wage inflation (coefficient 0.25)",-0.2500,-0.2467,percent,read off the figure
+gs,"Figure 2, liquidity demand: real rate (coefficient 0.25)",-0.8300,-0.8209,percent,read off the figure
+gs,"Figure 2, liquidity demand: growth rate (coefficient 0.25)",-0.0155,-0.0157,percent,read off the figure
+gs,"Figure 2, monetary: output (coefficient 0.25)",-0.4500,-0.4505,percent,read off the figure
+gs,"Figure 2, monetary: wage inflation (coefficient 0.25)",-0.2100,-0.2078,percent,read off the figure
+gs,"Figure 2, monetary: real rate (coefficient 0.25)",0.1000,0.0985,percent,read off the figure
+gs,"Figure 2, monetary: growth rate (coefficient 0.25)",-0.0105,-0.0105,percent,read off the figure
+gs,"Figure 2, liquidity demand: output (coefficient 0.5 as in the text)",-0.6500,-0.3966,percent,read off the figure
+gs,"Figure 2, liquidity demand: wage inflation (coefficient 0.5 as in the text)",-0.2500,-0.1489,percent,read off the figure
+gs,"Figure 2, liquidity demand: real rate (coefficient 0.5 as in the text)",-0.8300,-0.8919,percent,read off the figure
+gs,"Figure 2, liquidity demand: growth rate (coefficient 0.5 as in the text)",-0.0155,-0.0095,percent,read off the figure
+gs,"Figure 2, monetary: output (coefficient 0.5 as in the text)",-0.4500,-0.2710,percent,read off the figure
+gs,"Figure 2, monetary: wage inflation (coefficient 0.5 as in the text)",-0.2100,-0.1250,percent,read off the figure
+gs,"Figure 2, monetary: real rate (coefficient 0.5 as in the text)",0.1000,0.0592,percent,read off the figure
+gs,"Figure 2, monetary: growth rate (coefficient 0.5 as in the text)",-0.0105,-0.0063,percent,read off the figure
