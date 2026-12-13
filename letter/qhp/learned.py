@@ -19,6 +19,7 @@ Test series are the tracked ones (the first n_test series of each design, as in 
 the learned filter is compared with HP, the median trend, the two quantile rules and the best quantile
 per series on the same series. All scores are over the quarters for which the net has a full window
 (40 dropped at each end), which is fewer than in the other runs (12).
+The estimate for the end of a sample comes from a second net, in qhp/learnedrealtime.py.
 
 The same nets are applied to U.S. real GDP (sample to 2019Q4).
 
@@ -72,10 +73,9 @@ def features(y):
     return np.hstack([W, np.tile(g, (W.shape[0], 1))]).astype(np.float32), s
 
 
-def train_series(args):
-    """One training series of a family: design drawn at random, trend roughness drawn at random.
-    Every second window is kept."""
-    fam, i = args
+def train_draw(fam, i):
+    """Training series i of a family: design drawn at random, trend roughness drawn at random.
+    Returns the design, the series, its deviation from trend, and the generator (for what follows)."""
     rng = np.random.default_rng([SEED, FAMILIES.index(fam), i])
     ids = [k for k, d in _D.items() if d["model"] == fam]
     did = ids[rng.integers(len(ids))]
@@ -84,6 +84,12 @@ def train_series(args):
     cal = Calibration()
     sig = float(np.exp(rng.uniform(np.log(0.02), np.log(0.09))))
     y = np.cumsum(cal.g0 + np.cumsum(sig * rng.standard_normal(dev.size))) + dev
+    return did, y, dev, rng
+
+
+def train_series(args):
+    """One training series of a family. Every second window is kept."""
+    did, y, dev, rng = train_draw(*args)
     X, s = features(y)
     keep = slice(int(rng.integers(2)), None, 2)
     return did, X[keep], (dev[K:dev.size - K] / s).astype(np.float32)[keep]

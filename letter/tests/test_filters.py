@@ -886,3 +886,56 @@ def test_learned_filter_run():
     assert spread.max() < 0.15
     u = pd.read_csv(ROOT / "results" / "learned" / "us_seeds.csv").pivot(index="estimate", columns="seed", values="mean")
     assert u.loc["learned, skewed"].max() < u.loc["learned, all"].min() and u.loc["learned, all"].max() < u.loc["learned, symmetric"].min()
+
+
+def test_learned_filter_at_the_end_of_the_sample():
+    """results/learned/end_*: the one-sided net uses nothing after the last quarter, the files are the ones
+    the paper reads, one test series is reproduced, and the statements of the text hold in every training run."""
+    from qhp import learned, learnedrealtime as E
+    raw = pd.read_csv(ROOT / "results" / "learned" / "end_raw.csv.gz")
+    s = pd.read_csv(ROOT / "results" / "learned" / "end_summary.csv")
+    assert raw["design"].nunique() == 17 and len(raw) == 17 * 300 * 4 * (1 + 2 * 3)
+    assert sorted(raw["end"].unique()) == list(E.ENDS)
+    learned._init()
+    # nothing after quarter n enters the inputs for quarter n
+    rng = np.random.default_rng(3)
+    y = np.cumsum(0.5 + rng.standard_normal(304))
+    y2 = y.copy()
+    y2[200:] += 5.0 * rng.standard_normal(104)
+    a, b = E.features_end(y, 200), E.features_end(y2, 200)
+    assert np.array_equal(a[0], b[0]) and a[1] == b[1] and a[2] == b[2]
+    assert a[0].shape == (2 * learned.K + 3,)
+    # the window has its straight line removed
+    xl, _, _ = E.features_end(np.arange(304.0) * 0.7 + 3.0 + 1e-3 * np.sin(np.arange(304.0)), 250)
+    assert abs(xl[:-2].sum()) < 1e-3
+    # one tracked test series: HP at each cut is the last value of HP on the cut sample, as in the file
+    from qhp import modelsection as M
+    from qhp.filters import hp_filter
+    out = E.test_series(("kn_clark", 7))
+    sim = M.draw(learned._D["kn_clark"], 7)
+    row = raw[(raw["design"] == "kn_clark") & (raw["rep"] == 7) & (raw["estimate"] == "HP")].set_index("end")
+    for did, rep, n, x, scale, hp, c, bound in out:
+        assert abs(hp - hp_filter(sim["y"][:n], 1600.0)[1][-1]) < 1e-9
+        assert abs(hp - row.loc[n, "est"]) < 1e-4 and abs(c - row.loc[n, "true"]) < 1e-4
+    # a training series is cut at about 46 dates, none before quarter 120
+    did, Xt, yt = E.train_series(("kn", 0))
+    assert Xt.shape[0] == yt.shape[0] and 46 <= Xt.shape[0] <= 47
+    # the summary is what the raw file gives (this also checks HP against results/realtime at the full length)
+    again = E.summarise(raw)
+    key = ["design", "scope", "estimate", "seed"]
+    m = again.merge(s, on=key, suffixes=("", "_file"))
+    assert len(m) == len(s) == len(again) and np.allclose(m["vs_hp"], m["vs_hp_file"], atol=2e-4)
+    # statements of the text, in every training run
+    four = s[s["scope"] == "four dates"]
+    for seed in range(3):
+        v = four[four["seed"] == seed].pivot(index="design", columns="estimate", values="vs_hp")
+        assert (v["learned, all"] < 1).sum() >= 14 and (v["learned, family left out"] < 1).sum() >= 11
+        assert v.loc["hns_elb", "learned, all"] > 1
+    f0 = four[four["seed"] == 0].set_index(["design", "estimate"])
+    assert f0.loc[("dns_pi2", "learned, all"), "corr"] > f0.loc[("dns_pi2", "HP"), "corr"] + 0.2
+    assert 0 < f0.loc[("sgu_g99", "learned, all"), "mean_err"] < f0.loc[("sgu_g99", "HP"), "mean_err"]
+    u = pd.read_csv(ROOT / "results" / "learned" / "end_us.csv")
+    hp = u[u["estimate"] == "HP"].iloc[0]
+    net = u[u["estimate"] == "learned, all"]
+    assert len(net) == 3 and net["noise_to_signal"].max() < 0.75 < hp["noise_to_signal"]
+    assert net["rms_revision"].max() < hp["rms_revision"] and net["corr_cbo"].min() > hp["corr_cbo"] + 0.2

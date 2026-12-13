@@ -862,3 +862,17 @@ gs_high); the other five are af_base, hns_free (skewness +0.38), gi_occ, gi_lin 
   to -0.67, symmetric mix -0.10 to 0.22, skewed mix -1.14 to -0.98: the mix moves the level by
   more than the run does. The paper reports the first run and these ranges; the statement that
   each network is trained once is gone. 265 generated numbers.
+
+## The learned filter at the end of the sample (Section 8.2 of the paper)
+
+New module `qhp/learnedrealtime.py`, results in `results/learned/end_raw.csv.gz`, `end_summary.csv`, `end_us.csv` and `end_us_gaps.csv`. Run: `OMP_NUM_THREADS=1 python -m qhp.learnedrealtime 800 300 4 3` from `letter/`, about 20 minutes on 4 cores.
+
+- The network of `qhp/learned.py` needs 40 quarters on each side of a quarter. The new one is trained for the last quarter of a sample: last 81 quarters (line removed, scaled by the standard deviation of the HP cycle of the sample to that date), skewness and first autocorrelation of that cycle. Same size, same training series (`learned.train_draw`, split out of `learned.train_series` without changing its random draws), each cut at about 46 end dates from quarter 120. Mixes: all seven families and each family left out. Three training runs.
+- Test: the 300 tracked series per design of `qhp/modelrealtime.py`, cut at 184, 224, 264 and 304 quarters; HP recomputed on each cut. At 304 quarters the HP value is checked against `results/realtime/` and the other estimates are read from there.
+- Four end dates, RMSE relative to HP, first run: trained on all, below one in 15 of 17 designs (0.62 to 1.05); family left out, 13 of 17 (0.70 to 1.11). Across runs 15 to 16 and 12 to 13. No gain in af_base (0.99), gs_free (1.00), hns_elb (1.05, mean error -0.78 against -0.15). Standard errors up to 0.04 (series as the unit).
+- Level reduced, not removed: mean error 0.85 against 2.92 in dns_pi2, 4.66 against 7.96 in sgu_g99. Correlation with the true cycle at the last quarter 0.62 against 0.24 (dns_pi2), 0.43 against 0.16 (gi_lin).
+- Last quarter of the full sample (one point per series, standard errors up to 0.07): below the likelihood rule in 13 designs and below the quantile trend at 0.8 in 17; with the family left out, 8 and 11. Several of these differences are inside their standard errors.
+- US GDP, end dates 1978Q4 to 2019Q4, network trained on all: mean -0.85 (CBO -0.86, HP in real time -0.06), correlation with the CBO gap 0.80 (HP 0.38), root mean square distance 1.16 (HP 2.09). Against the two-sided network, end dates to 2009Q4: root mean square revision 1.34, 0.61 of the standard deviation of the final estimate (HP 1.60 and 1.08 on the same dates); 0.56 to 0.69 with one family left out, 0.61 to 0.63 across runs. The one-sided and two-sided networks differ in level (-0.88 against -0.39 on the common dates).
+- Limits: final-vintage data; the "final" estimate comes from a different network; agreement with the CBO gap is not accuracy.
+- Bibliography: pages of Yamada (2023) added (1631-1645, as listed on RePEc). The article number of Dupraz, Nakamura and Steinsson (2025) is still missing.
+- Test `test_learned_filter_at_the_end_of_the_sample` (52 tests in all).

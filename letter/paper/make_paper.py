@@ -19,6 +19,15 @@ paper.tex, looks the value up in the result files, and writes numbers.tex. An un
     lrn:<design>:<estimate>:<column>[:format]          results/learned/summary.csv (estimates: HP, med, lik, mode, best, all, out, sym, skw)
     lrnrange:<estimate>:<group>:<min|max>[:column]     the same over a group of designs (skewed, other, high, all)
     lus:<estimate>:<column>[:format]                   results/learned/us.csv (CBO, HP, all, sym, skw, or a family left out)
+    lend:<design>:<four|last>:<estimate>:<column>      results/learned/end_summary.csv, first training run (estimates: HP, all, out,
+                                                       and at the last quarter UC, med, q80, lik, mode)
+    lendrange:<scope>:<estimate>:<group>:<min|max>[:column]   the same over a group of designs
+    lendcount:<scope>:<estimate>:below:<estimate or number>   designs where the ratio to HP is below another
+    lendseed:<below|spread>:<scope>:<estimate>[:min|max]      across training runs
+    lendse:<scope>                                     largest standard error of a ratio of the learned filter
+    lendus:<estimate>:<column>[:format]                results/learned/end_us.csv, first training run (HP, all, or a family left out)
+    lendusrange:<column>:<min|max>                     the same over the nets with one family left out
+    lendusseed:<column>:<min|max>                      the net trained on all models, across training runs
 
 Formats: 0, 1, 2 (default), 3 decimals; pct (x 100, no decimals); gain (100 (1 - v)); loss (100 (v - 1));
 abs (absolute value, 2 decimals); abs1.
@@ -90,6 +99,9 @@ CHK = {"dns_ss": ("dns", "steady-state unemployment, flexible wages at the wage-
           for c, z in (("", "coefficient 0.25"), ("_text", "coefficient 0.5 as in the text"))}}
 LRN = {"HP": "HP", "med": "median trend", "lik": "likelihood rule", "mode": "mode rule", "best": "best quantile", "all": "learned, all",
        "out": "learned, family left out", "sym": "learned, symmetric designs", "skw": "learned, skewed designs"}
+SCOPE = {"four": "four dates", "last": "last"}
+LEND = {"HP": "HP", "all": "learned, all", "out": "learned, family left out", "UC": "UC", "med": "qHP50", "q80": "qHP80",
+        "lik": "likelihood rule, upper", "mode": "mode rule, upper"}
 LUS = {"CBO": "CBO", "HP": "HP", "all": "learned, all", "sym": "learned, symmetric", "skw": "learned, skewed",
        **{f: f"learned, without {f}" for f in ("dns", "af", "sgu", "hns", "gi", "gs", "kn")}}
 SKEWED = ("dns_pi2", "dns_pi3", "dns_pi4", "af_av", "hns_elb", "sgu_g99", "sgu_g98", "sgu_g96", "gs_elb", "gs_high",
@@ -135,6 +147,11 @@ class Data:
         f = RES / "learned" / "summary.csv"
         self.lrn = pd.read_csv(f).set_index(["design", "estimate"]).sort_index() if f.exists() else None
         self.lus = pd.read_csv(RES / "learned" / "us.csv").set_index("estimate") if f.exists() else None
+        f = RES / "learned" / "end_summary.csv"
+        self.lend_all = pd.read_csv(f) if f.exists() else None
+        self.lend = self.lend_all[self.lend_all["seed"] == 0].set_index(["scope", "design", "estimate"]).sort_index() if f.exists() else None
+        self.lendus_all = pd.read_csv(RES / "learned" / "end_us.csv") if f.exists() else None
+        self.lendus = self.lendus_all[self.lendus_all["seed"] == 0].set_index("estimate") if f.exists() else None
         f = RES / "realtime" / "summary.csv"
         self.end = pd.read_csv(f).set_index(["design", "target", "filter"]).sort_index() if f.exists() else None
         self.kn = {"m1": moments(KNParams()), "m4": moments(KNParams.model4())}
@@ -245,6 +262,36 @@ class Data:
                 raise KeyError(key)
         elif kind == "lus":
             v = self.lus.loc[LUS[p[1]], p[2]]
+        elif kind == "lend":
+            v = self.lend.loc[(SCOPE[p[2]], p[1], LEND[p[3]]), p[4]]
+        elif kind == "lendrange":
+            group = {"skewed": SKEWED, "other": OTHER, "high": HIGH, "all": SKEWED + OTHER}[p[3]]
+            x = [self.lend.loc[(SCOPE[p[1]], d, LEND[p[2]]), p[5] if len(p) > 5 else "vs_hp"] for d in group]
+            v = min(x) if p[4] == "min" else max(x)
+        elif kind == "lendcount":
+            x = self.lend.loc[SCOPE[p[1]]].xs(LEND[p[2]], level="estimate")["vs_hp"].loc[list(SKEWED + OTHER)]
+            y = float(p[4]) if p[4][0].isdigit() else self.lend.loc[SCOPE[p[1]]].xs(LEND[p[4]], level="estimate")["vs_hp"].loc[list(SKEWED + OTHER)]
+            v = (x < y).sum() if p[3] == "below" else (x > y).sum()
+        elif kind == "lendseed":
+            a = self.lend_all
+            a = a[(a["scope"] == SCOPE[p[2]]) & (a["estimate"] == LEND[p[3]])]
+            if p[1] == "spread":
+                x = a.groupby("design")["vs_hp"]
+                v = (x.max() - x.min()).max()
+            else:
+                x = a.groupby("seed")["vs_hp"].apply(lambda r: (r < 1).sum())
+                v = x.min() if p[4] == "min" else x.max()
+        elif kind == "lendse":
+            x = self.lend.loc[SCOPE[p[1]]]
+            v = x[x.index.get_level_values("estimate").str.startswith("learned")]["vs_hp_se"].max()
+        elif kind == "lendus":
+            v = self.lendus.loc[LUS[p[1]], p[2]]
+        elif kind == "lendusrange":
+            x = [self.lendus.loc[f"learned, without {f}", p[1]] for f in ("dns", "af", "sgu", "hns", "gi", "gs", "kn")]
+            v = min(x) if p[2] == "min" else max(x)
+        elif kind == "lendusseed":
+            x = self.lendus_all[self.lendus_all["estimate"] == "learned, all"][p[1]]
+            v = x.min() if p[2] == "min" else x.max()
         elif kind == "stat":
             four = list(FOUR.values())
             pub = self.mod.xs("trend", level="target").loc[list(SKEWED + OTHER)]
@@ -464,6 +511,27 @@ def learned_tables(D):
         rows.append([lab, f2(x["mean"]), f2(x["sd"]), f2(x["skew"]), f"{100 * x['positive']:.0f}", f2(x["min"]), f2(x["mean_in_recessions"]),
                      "" if k == "CBO" else f2(x["corr_cbo"])])
     write_table("learned_us", "Estimate & Mean & S.d. & Skew. & Positive & Minimum & In recessions & Corr. with CBO", rows, "lrrrrrrr")
+    if D.lend is None:
+        return
+    rows = []
+    for d in [x["id"] for x in R.designs()]:
+        a, b = D.lend.loc[("four dates", d)], D.lend.loc[("last", d)]
+        rows.append([LABEL[d]] + [f2(a.loc[LEND[k], "vs_hp"]) for k in ("all", "out")] + [f2(a.loc[LEND[k], "mean_err"]) for k in ("HP", "all", "out")]
+                    + [f2(b.loc[LEND[k], "vs_hp"]) for k in ("all", "out", "lik", "q80", "UC")])
+    write_table("learned_end", " & \\multicolumn{5}{c}{Four end dates} & \\multicolumn{5}{c}{Last quarter of the full sample, RMSE relative to HP} \\\\\n"
+                "\\cmidrule(lr){2-6}\\cmidrule(lr){7-11}\n"
+                " & \\multicolumn{2}{c}{RMSE relative to HP} & \\multicolumn{3}{c}{Mean error} & \\multicolumn{2}{c}{Learned} & & & \\\\\n"
+                "Design & All & Others & HP & All & Others & All & Others & Likelihood & Quantile 0.8 & UC", rows, "lrrrrrrrrrr")
+    rows = []
+    for lab, k in (("HP", "HP"), ("Learned, all models", "all"), ("Learned, without plucking", "dns"), ("Learned, without wage rigidity", "af"),
+                   ("Learned, without wage floor", "sgu"), ("Learned, without lower bound", "hns"), ("Learned, without collateral", "gi"),
+                   ("Learned, without hysteresis", "gs"), ("Learned, without statistical", "kn")):
+        x = D.lendus.loc[LUS[k]]
+        rows.append([lab, f2(x["mean"]), f2(x["sd"]), f2(x["mean_in_recessions"]), f2(x["rmse_cbo"]), f2(x["noise_to_signal"]), f2(x["corr_final"]),
+                     f2(x["mean_final_in_recessions"])])
+    write_table("learned_end_us", " & \\multicolumn{4}{c}{End dates 1978Q4 to 2019Q4} & \\multicolumn{3}{c}{End dates to 2009Q4, against the final estimate} \\\\\n"
+                "\\cmidrule(lr){2-5}\\cmidrule(lr){6-8}\n"
+                "Estimate & Mean & S.d. & In recessions & RMSE to CBO & Revision / s.d. & Corr. & Final, in recessions", rows, "lrrrrrrr")
 
 
 def numbers(D):
