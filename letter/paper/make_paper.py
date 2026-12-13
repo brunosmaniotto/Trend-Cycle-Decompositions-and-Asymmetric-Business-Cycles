@@ -29,6 +29,28 @@ paper.tex, looks the value up in the result files, and writes numbers.tex. An un
     lendusrange:<column>:<min|max>                     the same over the nets with one family left out
     lendusseed:<column>:<min|max>                      the net trained on all models, across training runs
 
+    asy:<design>:<statistic>:<column>                  results/asymtest/summary.csv at full length (statistics of
+                                                       qhp/asymtest.py; columns reject, reject_wild, mean_stat, ...)
+    asyT:<T>:<design>:<statistic>:<column>             the same at 120 or 200 quarters
+    asygrp:<group>:<statistic>:<column>:<mean|min|max> over a group of the 49 designs at full length: sym (true skewness
+                                                       below 0.1 in absolute value, af_base aside), skw (0.25 or more),
+                                                       pubskw (the eleven skewed published designs), ms (Markov switching
+                                                       with a recession intercept of -2); asygrpT:<T>:... at 120 or 200
+    asyn:<group>                                       number of designs in the group
+    asycorr:<skew|mean>                                correlation across the 49 designs of the mean skewness of the HP
+                                                       cycle with the true skewness or the true mean of the cycle
+    rob:<design>:<statistic>:<column>                  results/asymtest/robust_summary.csv
+    asyus:<sample>:<null>:<statistic>:<column>         results/asymtest/us.csv (null: resampled, wild)
+    asychk:<sim|pub>:<design>:<statistic>:<full|warp>  results/asymtest/check_full_bootstrap_<sim|pub>.csv
+    asylrn:<all|out>:<group>:<column>:<mean|min|max>   results/asymtest/learn_calibrated.csv over the test designs of a
+                                                       group (sym, here with af_base aside; skw; k100 = simulated designs
+                                                       with kappa = 1); asylrnd:<design>:<all|out>:<column> for one design
+    asygroups:<inputs>                                 results/asymtest/learn_groups.csv, mean rejection rate over the skewed
+                                                       test designs (inputs: skewness only, ten statistics, all, boot skew)
+    asyfeat:n                                          number of inputs of the classifier
+    asyrule:<group>:<statistic>:<mean|min|max|n>         rejection rate of the statistics of the second run (ald, band,
+                                                       skew_hp_6400, ...) and of skew_hp over the designs of that run
+
 Formats: 0, 1, 2 (default), 3 decimals; pct (x 100, no decimals); gain (100 (1 - v)); loss (100 (v - 1));
 abs (absolute value, 2 decimals); abs1.
 
@@ -155,6 +177,19 @@ class Data:
         f = RES / "realtime" / "summary.csv"
         self.end = pd.read_csv(f).set_index(["design", "target", "filter"]).sort_index() if f.exists() else None
         self.kn = {"m1": moments(KNParams()), "m4": moments(KNParams.model4())}
+        a = pd.read_csv(RES / "asymtest" / "summary.csv")
+        self.asy_all = a.set_index(["T", "design", "stat"]).sort_index()
+        self.asy = a[a["T"] == a.groupby("design")["T"].transform("max")].set_index(["design", "stat"]).sort_index()
+        sk = self.asy.xs("skew_hp", level="stat")
+        self.asy_groups = {"sym": [d for d in sk.index if abs(sk.loc[d, "true_skew"]) < 0.1 and d != "af_base"],
+                           "skw": [d for d in sk.index if abs(sk.loc[d, "true_skew"]) >= 0.25],
+                           "pubskw": list(SKEWED), "ms": [d for d in sk.index if d.startswith("ms_") and d.endswith("t20")],
+                           "k100": [d for d in sk.index if d.endswith("_k100")]}
+        self.rob = pd.read_csv(RES / "asymtest" / "robust_summary.csv").set_index(["design", "stat"])
+        self.asyus = pd.read_csv(RES / "asymtest" / "us.csv").set_index(["sample_end", "null", "stat"])
+        self.asychk = {k: pd.read_csv(RES / "asymtest" / f"check_full_bootstrap_{k}.csv").set_index(["design", "stat"]) for k in ("sim", "pub")}
+        self.asylrn = pd.read_csv(RES / "asymtest" / "learn_calibrated.csv").set_index(["mix", "design"])
+        self.asygroups = pd.read_csv(RES / "asymtest" / "learn_groups.csv", index_col=0)
 
     def joint(self, design, name):
         r = pd.read_csv(RES / "repairs" / f"rules_{design}.csv")
@@ -191,6 +226,43 @@ class Data:
             v = self.joint(p[1], p[2])
         elif kind == "kn":
             v = self.kn[p[1]][p[2]]
+        elif kind == "asy":
+            v = self.asy.loc[(p[1], p[2]), p[3]]
+        elif kind == "asyT":
+            v = self.asy_all.loc[(int(p[1]), p[2], p[3]), p[4]]
+        elif kind in ("asygrp", "asygrpT"):
+            if kind == "asygrpT":
+                T, p = int(p[1]), [p[0]] + p[2:]
+                x = [self.asy_all.loc[(T, d, p[2]), p[3]] for d in self.asy_groups[p[1]] if (T, d, p[2]) in self.asy_all.index]
+            else:
+                x = [self.asy.loc[(d, p[2]), p[3]] for d in self.asy_groups[p[1]]]
+            v = {"mean": np.mean, "min": np.min, "max": np.max}[p[4]](x)
+        elif kind == "asyn":
+            v = len(self.asy_groups[p[1]])
+        elif kind == "asycorr":
+            sk = self.asy.xs("skew_hp", level="stat")
+            v = np.corrcoef(sk["mean_stat"], sk["true_skew" if p[1] == "skew" else "true_mean"])[0, 1]
+        elif kind == "rob":
+            v = self.rob.loc[(p[1], p[2]), p[3]]
+        elif kind == "asyus":
+            v = self.asyus.loc[(p[1], p[2], p[3]), p[4]]
+        elif kind == "asychk":
+            v = self.asychk[p[1]].loc[(p[2], p[3]), p[4]]
+        elif kind == "asylrnd":
+            v = self.asylrn.loc[({"all": "all", "out": "family left out"}[p[2]], p[1]), p[3]]
+        elif kind == "asylrn":
+            x = self.asylrn.loc[{"all": "all", "out": "family left out"}[p[1]]]
+            x = x.loc[[d for d in self.asy_groups[p[2]] if d in x.index], p[3]]
+            v = {"mean": x.mean(), "min": x.min(), "max": x.max(), "n": len(x)}[p[4]]
+        elif kind == "asygroups":
+            g = self.asygroups
+            v = g.loc[g["true skew"].abs() >= 0.25, p[1]].mean()
+        elif kind == "asyfeat":      # number of inputs of the classifier
+            v = sum(1 for c in pd.read_csv(RES / "asymtest" / "learn_features.csv.gz", nrows=1).columns if re.fullmatch(r"f\d+", c))
+        elif kind == "asyrule":
+            ds = [d for d in self.asy_groups[p[1]] if (d, "ald") in self.asy.index]
+            x = [self.asy.loc[(d, p[2]), "reject"] for d in ds]
+            v = {"mean": np.mean, "min": np.min, "max": np.max, "n": len}[p[3]](x)
         elif kind == "range":      # range:<target>:<estimate>:<skewed|other|all>:<min|max>
             group = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER}[p[3]]
             x = [self.rep.loc[(d, p[1], EST[p[2]]), p[5] if len(p) > 5 else "vs_hp"] for d in group]
@@ -314,6 +386,8 @@ class Data:
         else:
             raise KeyError(key)
         v = float(v)
+        if np.isnan(v):
+            raise KeyError(f"{key}: no value in the result files")
         if fmt == "pct":
             return f"{100 * v:.0f}"
         if fmt == "gain":
@@ -534,6 +608,84 @@ def learned_tables(D):
                 "Estimate & Mean & S.d. & In recessions & RMSE to CBO & Revision / s.d. & Corr. & Final, in recessions", rows, "lrrrrrrr")
 
 
+SIMLAB = {"kappa_k000": "$\\kappa=0$", "kappa_k025": "$\\kappa=0.25$", "kappa_k050": "$\\kappa=0.5$",
+          "kappa_k075": "$\\kappa=0.75$", "kappa_k100": "$\\kappa=1$", "length_r97_k000": "$\\kappa=0$, persistence 0.97",
+          "length_r97_k100": "$\\kappa=1$, persistence 0.97", "trend_rw_k000": "$\\kappa=0$, random-walk trend",
+          "trend_rw_k100": "$\\kappa=1$, random-walk trend", "ms_T200_p9_t00": "Markov switching, symmetric",
+          "ms_T200_p9_t20": "Markov switching, recessions at $-2$"}
+ROBLAB = {"plain": "Normal", "vol_break": "Variance halves at mid-sample", "vol_garch": "GARCH(1,1)", "fat_tails": "Student $t$, 4 d.f."}
+THREE = ("l1l2", "triples_hp", "skew_hp")
+
+
+def diag_tables(D):
+    """Tables of the diagnostic section, from results/asymtest/."""
+    def cells(d, col, T=None):
+        out = []
+        for st in THREE:
+            key = (d, st) if T is None else (T, d, st)
+            src = D.asy if T is None else D.asy_all
+            out.append(f2(src.loc[key, col]) if key in src.index and col in src.columns else "")
+        return out
+
+    head = (" & & \\multicolumn{3}{c}{Residuals resampled} & \\multicolumn{3}{c}{Residuals at their dates} & "
+            "\\multicolumn{3}{c}{At their dates, 120 quarters} \\\\\n\\cmidrule(lr){3-5}\\cmidrule(lr){6-8}\\cmidrule(lr){9-11}\n"
+            "Design & Skewness & Gap & Triples & Skew. & Gap & Triples & Skew. & Gap & Triples & Skew.")
+    rows = []
+    for d, lab in list(SIMLAB.items()) + [(d, LABEL[d]) for d in SKEWED + OTHER]:
+        rows.append([lab, f2(D.asy.loc[(d, "skew_hp"), "true_skew"])] + cells(d, "reject") + cells(d, "reject_wild")
+                    + cells(d, "reject_wild", 120))
+        if d in ("ms_T200_p9_t20", SKEWED[-1]):
+            rows.append("\\addlinespace\n")
+    write_table("diag", head, rows, "lrrrrrrrrrr")
+
+    head = (" & & \\multicolumn{3}{c}{Residuals resampled} & \\multicolumn{3}{c}{Residuals at their dates} \\\\\n"
+            "\\cmidrule(lr){3-5}\\cmidrule(lr){6-8}\nInnovations of the cycle & $\\kappa$ & Gap & Triples & Skew. & Gap & Triples & Skew.")
+    rows = []
+    for k in ("k000", "k100"):
+        for kind, lab in ROBLAB.items():
+            d = f"{kind}_{k}"
+            rows.append([lab, "0" if k == "k000" else "1"] + [f2(D.rob.loc[(d, st), "reject_boot"]) for st in THREE]
+                        + [f2(D.rob.loc[(d, st), "reject_wild"]) for st in THREE])
+        if k == "k000":
+            rows.append("\\addlinespace\n")
+    write_table("diag_robust", head, rows, "lrrrrrrr")
+
+    head = (" & & \\multicolumn{2}{c}{Residuals resampled} & \\multicolumn{2}{c}{Residuals at their dates} \\\\\n"
+            "\\cmidrule(lr){3-4}\\cmidrule(lr){5-6}\nStatistic & Value & Two-sided & Deep slumps & Two-sided & Deep slumps")
+    rows = []
+    for smp in ("2019Q4", "2024Q4"):
+        rows.append(f"\\multicolumn{{6}}{{l}}{{\\textit{{Sample to {smp}}}}} \\\\\n")
+        for st, lab in (("l1l2", "Gap between absolute and squared fit"), ("triples_hp", "Triples statistic of the HP cycle"),
+                        ("skew_hp", "Skewness of the HP cycle")):
+            a, b = D.asyus.loc[(smp, "resampled", st)], D.asyus.loc[(smp, "wild", st)]
+            rows.append([lab, f2(a["value"], 3), f2(a["p_two_sided"], 3), f2(a["p_deep_slumps"], 3), f2(b["p_two_sided"], 3),
+                         f2(b["p_deep_slumps"], 3)])
+        if smp == "2019Q4":
+            rows.append("\\addlinespace\n")
+    write_table("diag_us", head, rows, "lrrrrr")
+
+    head = (" & & \\multicolumn{2}{c}{Fixed threshold} & \\multicolumn{2}{c}{Bootstrap critical value} & "
+            "\\multicolumn{2}{c}{Symmetry imposed} \\\\\n\\cmidrule(lr){3-4}\\cmidrule(lr){5-6}\\cmidrule(lr){7-8}\n"
+            "Test designs & Skewness & All & Left out & All & Left out & All & Left out")
+    rows = []
+    L = D.asylrn
+    sets = [("Symmetric, mean of %d", [d for d in D.asy_groups["sym"] if d in L.loc["all"].index]),
+            ("Skewed, mean of %d", [d for d in D.asy_groups["skw"] if d in L.loc["all"].index]), None,
+            ("$\\kappa=0$", ["kappa_k000"]), ("$\\kappa=0$, persistence 0.5", ["length_r50_k000"]),
+            (LABEL["af_base"], ["af_base"]), ("$\\kappa=1$", ["kappa_k100"]), (LABEL["dns_pi2"], ["dns_pi2"]),
+            (LABEL["sgu_g99"], ["sgu_g99"]), (LABEL["hns_elb"], ["hns_elb"])]
+    for item in sets:
+        if item is None:
+            rows.append("\\addlinespace\n")
+            continue
+        lab, ds = item
+        r = [lab % len(ds) if "%d" in lab else lab, f2(np.mean([D.asy.loc[(d, "skew_hp"), "reject"] for d in ds]))]
+        for col in ("reject_fixed", "reject_bootstrap", "false_alarm_of_fixed_on_bootstrap"):
+            r += [f2(L.loc["all"].loc[ds, col].mean()), f2(L.loc["family left out"].loc[ds, col].mean())]
+        rows.append(r)
+    write_table("diag_classifier", head, rows, "lrrrrrrr")
+
+
 def numbers(D):
     text = (HERE / "paper.tex").read_text()
     keys = sorted(set(re.findall(r"\\N\{([^}]*)\}", text)))
@@ -600,6 +752,7 @@ def main():
     tables(D)
     more_tables(D)
     learned_tables(D)
+    diag_tables(D)
     figures(D)
     n = numbers(D)
     print(f"{n} numbers, tables and figures written")
