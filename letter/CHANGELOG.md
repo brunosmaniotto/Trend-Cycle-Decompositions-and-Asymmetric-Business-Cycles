@@ -993,3 +993,64 @@ Tests: five new ones (`three_more_filters`, `published_designs_on_other_trends`,
 `errors_with_the_level_removed`, `diagnostic_on_the_g7`, `us_vintages`); the
 whole suite, 58 tests, passes in under a minute. `results/cache/` (model
 draws reused by `modeltrend`) is not tracked and is rebuilt by the run.
+
+## Wave 1 on draft 6: hostile pass and first fixes (2026-12-13)
+
+A cold referee read of the PDF, a check of the JEDC guide and of prior art, and
+numerical attacks on the diagnostic. Everything found, with its status, is in
+`notes/referee-pass-draft-6.md`. The referee's recommendation was "reject in
+current form". What changed in this wave:
+
+1. **New run, `qhp/permanent.py`** (`results/asymtest/permanent_*.csv`, 500
+   series, about 90 seconds on 6 cores, `python -m qhp.permanent 500 6`). Five
+   designs. A symmetric cycle on a trend whose growth is asymmetric (switching
+   growth at Hamilton's 1989 estimates, rounded; a random walk with rare
+   permanent losses) gives no false alarms, 0.04 to 0.07 for the three
+   statistics. A fully asymmetric cycle behind the switching trend is not
+   found (0.04 for the gap); behind rare losses it is found in 0.20. One
+   quarter 8 percent lower with a symmetric cycle makes the skewness test with
+   resampled residuals reject in 0.61, against 0.02 for the gap with residuals
+   at their dates. New table `diag_permanent` and two paragraphs in Section 8.2.
+2. **The gap and the mean-minus-median statistic.** The tracked raw files
+   already held the Cabilio-Masaro statistic of the HP cycle (`medgap_hp`).
+   Its correlation with the gap across series is 0.78 in the median design
+   (0.45 to 0.82), and it rejects in 0.43 of series from the skewed designs
+   where the gap rejects in 0.48. Section 8.1 says so, cites Cabilio and Masaro
+   (1996) and states the gap as a contrast in the manner of Hausman (1978).
+3. **Sampling error of the rejection rates.** Resampling the series and the
+   bootstrap series behind the critical values gives standard errors of up to
+   0.02 in the symmetric designs, 0.04 in the median skewed design and up to
+   0.10 (`asyse` keys in `paper/make_paper.py`). Section 8.2 reports them and no
+   longer ranks the three statistics; the recommendation says to read the
+   triples statistic first if power is what matters. The different numbers for
+   kappa = 1 in the two tables of Section 8.2 are other draws, said in a note.
+4. **Wording that the tables contradicted.** The null of the bootstrap is
+   stated as a joint one. The rejections in the wage-rigidity design with the
+   paper's shocks are called false alarms against the true cycle. "A rejection
+   tells the user that the zero mean of the HP cycle is not the centre of the
+   true cycle" is replaced (in the lower-bound model the cycle has deep slumps
+   and a positive mean). The level share is defined as the per-series quantity
+   and its 10 percent baseline in a symmetric design is stated. "Not revised"
+   for Hamilton's filter is now "hardly revised". Appendix E says that its
+   tables use the first 500 series.
+5. **Submission format.** Abstract 248 words (JEDC allows 250). Keywords and
+   JEL codes. Psaradakis and Vávra cited as published (2019). The absolute-fit
+   trend is credited to Yamada (2023) at one half where it is introduced. The
+   superscripts of the two cycles no longer read as powers. One of the three
+   reference details in the open-point box (Randles et al.) is confirmed.
+
+Tests: one new (`diagnostic_when_the_trend_is_asymmetric`), 59 pass. The paper
+is 48 pages; nothing was cut in this wave.
+
+Checked and not in the paper: the estimated unobserved-components model
+against the smoother at the true parameters (1.98 against 1.56, HP 1.80, on 60
+series; the excess is samples where the likelihood piles up, not a bug), and
+the diagnostic on US unemployment, industrial production and payrolls from
+1960 (numbers in the notes file).
+
+Environment note: the pinned requirements need Python 3.12 or later. On the
+Windows machine a Python 3.13 environment sits in `.venv313/` at the root of
+the clone (not tracked). `make_paper.py` and the tests rewrite
+`results/us/us_repairs*.csv` and two figures with differences in the fourth
+decimal on Windows; these are restored with `git checkout` and not committed.
+

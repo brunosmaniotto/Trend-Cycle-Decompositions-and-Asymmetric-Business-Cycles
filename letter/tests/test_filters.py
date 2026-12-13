@@ -1157,12 +1157,16 @@ def test_diagnostic_when_the_trend_is_asymmetric():
     g = np.concatenate([np.diff(P.series("skew_k000", r)[2]) for r in range(40)])
     assert skew(g) < -0.4 and abs(g.std() - P.Calibration().sigma_eta) < 0.03
     s = pd.read_csv(ROOT / "results" / "asymtest" / "permanent_summary.csv").set_index(["design", "stat"])
-    assert len(s) == 4 * 4 and (s["n"] == 500).all()
+    assert len(s) == 5 * 4 and (s["n"] == 500).all()
     sym = s.loc[["ms_k000", "skew_k000"]]
     assert (sym["true_skew"].abs() < 0.1).all() and (sym["skew_trend_growth"] < -0.5).all()
     # statements of the text: no false alarms from an asymmetric trend, and no power behind the switching trend
     assert sym.loc[(slice(None), ["l1l2", "triples_hp", "skew_hp"]), "reject_wild"].max() < 0.09
     assert s.loc[("ms_k100", "l1l2"), "reject_wild"] < 0.10 and s.loc[("skew_k100", "l1l2"), "reject_wild"] > 0.12
+    # one outlying quarter: skewness with resampled residuals rejects, the gap with residuals at their dates does not
+    y, c, tr = P.series("outlier_k000", 0)
+    assert np.sum(np.abs(np.diff(c)) > 5.0) == 2
+    assert s.loc[("outlier_k000", "skew_hp"), "reject_boot"] > 0.4 and s.loc[("outlier_k000", "l1l2"), "reject_wild"] < 0.08
     # the gap and the mean-minus-median statistic of the HP cycle are related and not the same
     from paper.make_paper import Data
     r = Data().pair("medgap_hp")

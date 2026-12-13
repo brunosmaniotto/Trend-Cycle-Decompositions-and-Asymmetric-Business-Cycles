@@ -14,9 +14,12 @@ Designs (304 quarters; the cycle is that of qhp/dgp.py with its calibration):
                 three standard deviations below zero (a rare permanent loss), rescaled to the mean and the
                 standard deviation of the random-walk trend of the calibrated process; kappa = 0
     ms_k100, skew_k100   the same trends with the fully asymmetric cycle (kappa = 1)
+    outlier_k000         the trend of the calibrated process (second differences are normal draws) and the
+                symmetric cycle, with output 8 percent lower in one quarter, drawn uniformly among the quarters
+                at least 40 from either end (a fall of the size of 2020Q2 that is gone a quarter later)
 
-With kappa = 0 the true cycle is symmetric and a rejection is a false alarm. With kappa = 1 the rejection
-rate is power. Both versions of the bootstrap of asymtest.py, one bootstrap series for each simulated series.
+With kappa = 0 the process behind the cycle is symmetric and a rejection is a false alarm. With kappa = 1 the
+rejection rate is power. Both versions of the bootstrap of asymtest.py, one bootstrap series for each simulated series.
 
     python -m qhp.permanent [n] [workers]       (from letter/; OMP_NUM_THREADS=1)
 
@@ -36,16 +39,18 @@ from scipy.stats import skew
 from .asymtest import OUT, SEED, _single_thread, sieve_fit, sieve_null, sieve_null_wild, statistics
 from .dgp import Calibration
 
-DESIGNS = ("ms_k000", "skew_k000", "ms_k100", "skew_k100")
+DESIGNS = ("ms_k000", "skew_k000", "ms_k100", "skew_k100", "outlier_k000")
+STREAM = dict(ms=0, skew=1, outlier=2)
 KEEP = ("l1l2", "triples_hp", "skew_hp", "medgap_hp")
 MS = dict(expansion=1.16, recession=-0.36, stay_expansion=0.90, stay_recession=0.75)
 RARE = dict(prob=0.05, shift=-3.0)
+OUTLIER = dict(size=-8.0, margin=40)
 
 
 def series(design, rep, T=304, cal=Calibration()):
     """Returns (y, cycle, trend)."""
     kind, kappa = design.rsplit("_k", 1)[0], int(design[-3:]) / 100
-    rng = np.random.default_rng([SEED, 8, DESIGNS.index(design) % 2, rep])      # one set of draws for both kappa
+    rng = np.random.default_rng([SEED, 8, STREAM[kind], rep])      # one set of draws for both kappa
     z = lfilter([1.0], [1.0, -cal.rho], rng.normal(0.0, cal.sigma_eps, T + 200))[200:]
     c = np.where(z > 0.0, (1.0 - kappa) * z, z)
     if kind == "ms":
@@ -61,6 +66,10 @@ def series(design, rep, T=304, cal=Calibration()):
         m = RARE["prob"] * RARE["shift"]
         v = 1.0 + RARE["prob"] * (1.0 - RARE["prob"]) * RARE["shift"] ** 2
         tr = np.cumsum(cal.g0 + cal.sigma_eta * (e - m) / np.sqrt(v))
+    elif kind == "outlier":
+        tr = np.cumsum(cal.g0 + np.cumsum(cal.sigma_zeta * rng.normal(size=T)))
+        c = c.copy()
+        c[rng.integers(OUTLIER["margin"], T - OUTLIER["margin"])] += OUTLIER["size"]
     else:
         raise ValueError(design)
     return tr + c, c, tr

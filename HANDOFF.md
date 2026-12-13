@@ -104,6 +104,27 @@ Not in the PDF:
 - 46 pages is long. Candidates to cut: Appendix C, Appendix D, parts of Section 9.3.
 - The referee report on draft 4 is in `letter/notes/referee-report-draft-4.md`. Its fatal points were addressed in drafts 5 and 6; nobody has refereed draft 5 or 6.
 
+## Wave 1 on draft 6 (done 13 December, after the text above was written)
+
+The hostile pass was run: a cold referee on the PDF, a check of the JEDC guide and prior art, and
+numerical attacks. Findings and their status are in `letter/notes/referee-pass-draft-6.md`, the changes
+in the last section of `letter/CHANGELOG.md`. JEDC is the target journal. The paper is at 48 pages and
+59 tests pass.
+
+Fixed in the wave: a new run on asymmetry in the trend and on one outlying quarter (`qhp/permanent.py`),
+the relation of the gap to the mean-minus-median statistic, standard errors of the rejection rates,
+several sentences that the tables contradicted, the abstract within 250 words, keywords.
+
+Waiting for Bruno:
+- Whether the gap stays the lead statistic. It is never the most powerful of the three, in the
+  simulations or on data, and the differences are within sampling error.
+- The cut to about 25 pages that the referee asks for (Appendix C, Sections 10.1 and 10.2, most of 8.4
+  and 9.3, Sections 4 to 7 compressed) and whether the diagnostic moves to the front.
+- A rerun of the diagnostic with 2,000 series and a full bootstrap at 120, 200, 240 and 304 quarters.
+- Unemployment and industrial production from 1948 and 1919 (needs a download from FRED).
+- The abstract's range of power at baseline calibrations only (18 to 71 percent, not 18 to 95).
+- The wording on the replications, and the declaration on the use of AI that JEDC requires.
+
 ## Next step
 
 A hostile referee pass on draft 6 by a reader who has not seen the work, with

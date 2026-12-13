@@ -41,6 +41,8 @@ paper.tex, looks the value up in the result files, and writes numbers.tex. An un
                                                        cycle with the true skewness or the true mean of the cycle
     rob:<design>:<statistic>:<column>                  results/asymtest/robust_summary.csv
     perm:<design>:<statistic>:<column>                 results/asymtest/permanent_summary.csv (asymmetry in the trend)
+    asyse:<group>:<statistic>:<median|max>             standard error of the rejection rate of one design (second bootstrap,
+                                                       full length), from resampling the series and the bootstrap series
     asypair:<statistic>:<median|min|max>               correlation across series of the gap with another statistic,
                                                        by design at full length (results/asymtest/raw_*.csv.gz)
     asyus:<sample>:<null>:<statistic>:<column>         results/asymtest/us.csv (null: resampled, wild)
@@ -211,7 +213,7 @@ class Data:
                            "k100": [d for d in sk.index if d.endswith("_k100")]}
         self.rob = pd.read_csv(RES / "asymtest" / "robust_summary.csv").set_index(["design", "stat"])
         self.perm = pd.read_csv(RES / "asymtest" / "permanent_summary.csv").set_index(["design", "stat"])
-        self._pair = {}
+        self._pair, self._se = {}, {}
         self.asyus = pd.read_csv(RES / "asymtest" / "us.csv").set_index(["sample_end", "null", "stat"])
         self.asychk = {k: pd.read_csv(RES / "asymtest" / f"check_full_bootstrap_{k}.csv").set_index(["design", "stat"]) for k in ("sim", "pub")}
         self.asylrn = pd.read_csv(RES / "asymtest" / "learn_calibrated.csv").set_index(["mix", "design"])
@@ -234,6 +236,23 @@ class Data:
                 out.append(np.corrcoef(r["l1l2"], r[stat])[0, 1])
             self._pair[stat] = out
         return self._pair[stat]
+
+    def se(self, design, stat, B=400, level=0.05):
+        """Standard error of the two-sided rejection rate of one design with the second bootstrap at full length. The
+        series and the bootstrap series behind the critical values are both resampled."""
+        if (design, stat) not in self._se:
+            a = pd.read_csv(RES / "asymtest" / f"raw_{design}.csv.gz")
+            a = a[(a["T"] == a["T"].max()) & (a["stat"] == stat)]["actual"].dropna().to_numpy()
+            w = pd.read_csv(RES / "asymtest" / f"wild_{design}.csv.gz")
+            w = w[(w["T"] == w["T"].max()) & (w["stat"] == stat)]["wild"].dropna().to_numpy()
+            rng = np.random.default_rng([20261213, sorted(set(self.asy.index.get_level_values("design"))).index(design), THREE.index(stat)])
+            out = []
+            for _ in range(B):
+                lo, hi = np.quantile(w[rng.integers(w.size, size=w.size)], [level / 2, 1 - level / 2])
+                x = a[rng.integers(a.size, size=a.size)]
+                out.append(((x < lo) | (x > hi)).mean())
+            self._se[(design, stat)] = float(np.std(out))
+        return self._se[(design, stat)]
 
     def mfgroup(self, name):
         sim = sorted({d for d, s in zip(self.mf.index.get_level_values("design"), self.mf["source"]) if s == "sim"})
@@ -293,6 +312,9 @@ class Data:
             v = np.corrcoef(sk["mean_stat"], sk["true_skew" if p[1] == "skew" else "true_mean"])[0, 1]
         elif kind == "rob":
             v = self.rob.loc[(p[1], p[2]), p[3]]
+        elif kind == "asyse":
+            x = [self.se(d, p[2]) for d in self.asy_groups[p[1]]]
+            v = {"median": np.median, "max": np.max}[p[3]](x)
         elif kind == "perm":
             v = self.perm.loc[(p[1], p[2]), p[3]]
         elif kind == "asypair":
@@ -753,7 +775,8 @@ SIMLAB = {"kappa_k000": "$\\kappa=0$", "kappa_k025": "$\\kappa=0.25$", "kappa_k0
           "trend_rw_k100": "$\\kappa=1$, random-walk trend", "ms_T200_p9_t00": "Markov switching, symmetric",
           "ms_T200_p9_t20": "Markov switching, recessions at $-2$"}
 ROBLAB = {"plain": "Normal", "vol_break": "Variance halves at mid-sample", "vol_garch": "GARCH(1,1)", "fat_tails": "Student $t$, 4 d.f."}
-PERMLAB = {"ms": "Growth switches between two states", "skew": "Random walk with rare permanent losses"}
+PERMLAB = {"ms": "Growth switches between two states", "skew": "Random walk with rare permanent losses",
+           "outlier": "Trend of the text, one quarter 8 percent lower"}
 THREE = ("l1l2", "triples_hp", "skew_hp")
 
 
@@ -796,6 +819,8 @@ def diag_tables(D):
     for k in ("k000", "k100"):
         for kind, lab in PERMLAB.items():
             d = f"{kind}_{k}"
+            if (d, "l1l2") not in D.perm.index:
+                continue
             rows.append([lab, "0" if k == "k000" else "1", f2(D.perm.loc[(d, "l1l2"), "skew_trend_growth"])]
                         + [f2(D.perm.loc[(d, st), "reject_boot"]) for st in THREE] + [f2(D.perm.loc[(d, st), "reject_wild"]) for st in THREE])
         if k == "k000":
