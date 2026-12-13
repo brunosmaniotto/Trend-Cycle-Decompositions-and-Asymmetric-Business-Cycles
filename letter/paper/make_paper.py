@@ -1,0 +1,357 @@
+"""Tables, figures and in-text numbers of the paper, all from tracked result files.
+
+No number in paper.tex is typed by hand. The text writes \\N{key}; this script reads every key used in
+paper.tex, looks the value up in the result files, and writes numbers.tex. An unknown key stops the run.
+
+    sim:<design>:<filter>:<column>[:format]            results/sim/summary.csv
+    mod:<design>:<target>:<filter>:<column>[:format]   results/models/summary.csv
+    rep:<design>:<target>:<estimate>:<column>[:format] results/repairs/summary.csv
+    rule:<design>:<rule>:<column>[:format]             results/repairs/rules.csv   (column: mean, off, or a quantile)
+    us:<sample>:<gap>:<column>[:format]                results/us/us_repairs.csv
+    feas:<kappa>:<filter>:<column>[:format]            results/feasible_i2_T304.csv
+    loc:<name>[:format]                                results/local_centring.csv (built here)
+    joint:<design>:<name>[:format]                     joint choices of the two rules, results/repairs/rules_<design>.csv
+    kn:<model>:<name>[:format]                         moments implied by the Kim-Nelson parameters
+
+Formats: 0, 1, 2 (default), 3 decimals; pct (x 100, no decimals); gain (100 (1 - v)); loss (100 (v - 1));
+abs (absolute value, 2 decimals); abs1.
+
+Run from letter/:  PYTHONPATH=. python paper/make_paper.py
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from qhp import modelrepairs as R
+from qhp import modelsection as M
+from qhp.dgp import simulate
+from qhp.filters import hp_filter
+from qhp.kn import KNParams, moments
+
+HERE = Path(__file__).resolve().parent
+RES = HERE.parent / "results"
+TAB = HERE / "tables"
+FIG = HERE / "figures"
+
+FOUR = {"HP": "HP", "BK": "Baxter-King", "Ham": "Hamilton", "UC": "UC"}
+EST = {"HP": "HP", "q35": "qHP35", "q50": "qHP50", "q65": "qHP65", "q80": "qHP80", "q90": "qHP90", "q95": "qHP95",
+       "e65": "eHP65", "e80": "eHP80", "e90": "eHP90", "hub": "Huber", "l1": "sq-abs", "absabs": "abs-abs",
+       "absabs300": "abs-abs 300", "enet": "elastic net", "sh65": "HP+shift65", "sh80": "HP+shift80",
+       "sh90": "HP+shift90", "sh95": "HP+shift95", "lik": "likelihood rule, upper", "mode": "mode rule, upper",
+       "likfull": "likelihood rule, full", "modefull": "mode rule, full", "orc": "oracle, upper",
+       "orcfull": "oracle, full"}
+RULES = {"lik": "tau_fit_upper", "mode": "tau_mode_upper", "likfull": "tau_fit_full", "modefull": "tau_mode_full",
+         "best": "tau_best_upper_trend", "bestgap": "tau_best_upper_gap"}
+LABEL = {"dns_pi2": "Plucking, inflation 2", "dns_pi3": "Plucking, inflation 3", "dns_pi4": "Plucking, inflation 4",
+         "af_base": "Wage rigidity, paper's shocks", "af_av": "Wage rigidity, demand shocks",
+         "hns_elb": "Lower bound", "hns_free": "Lower bound, no bound",
+         "sgu_g99": "Wage floor, $\\gamma=0.99$", "sgu_g98": "Wage floor, $\\gamma=0.98$",
+         "sgu_g96": "Wage floor, $\\gamma=0.96$", "gi_occ": "Collateral constraint",
+         "gi_lin": "Collateral, linear", "gs_elb": "Hysteresis", "gs_free": "Hysteresis, no bound",
+         "gs_high": "Hysteresis, strong", "kn_pluck": "Statistical plucking", "kn_clark": "Statistical, linear"}
+SKEWED = ("dns_pi2", "dns_pi3", "dns_pi4", "af_av", "hns_elb", "sgu_g99", "sgu_g98", "sgu_g96", "gs_elb", "gs_high",
+          "kn_pluck")
+OTHER = ("af_base", "hns_free", "gi_occ", "gi_lin", "gs_free", "kn_clark")
+
+
+def local_centring(n=200):
+    """Mean of the HP cycle and of the true cycle over every window of 40 quarters, plucking design
+    (kappa = 1) of the simulated section, same seeds: largest absolute window mean per series."""
+    f = RES / "local_centring.csv"
+    if f.exists() and len(pd.read_csv(f)) == n:
+        return pd.read_csv(f)
+    rows = []
+    for rep in range(n):
+        y, tr, c = simulate(304, 1.0, "i2", np.random.default_rng([20261212, rep]))
+        e = hp_filter(y, 1600.0)[1]
+        k = np.ones(40) / 40.0
+        s = slice(12, 304 - 12)
+        me, mc = np.convolve(e[s], k, "valid"), np.convolve(c[s], k, "valid")
+        rows.append(dict(rep=rep, hp_max_abs=np.abs(me).max(), hp_sd=me.std(), true_min=mc.min(), true_max=mc.max(),
+                         true_sd=mc.std(), true_mean=c[s].mean()))
+    d = pd.DataFrame(rows)
+    d.to_csv(f, index=False, float_format="%.5f")
+    return d
+
+
+class Data:
+    def __init__(self):
+        self.sim = pd.read_csv(RES / "sim" / "summary.csv").set_index(["design", "filter"]).sort_index()
+        self.mod = pd.read_csv(RES / "models" / "summary.csv").set_index(["design", "target", "filter"]).sort_index()
+        self.rep = pd.read_csv(RES / "repairs" / "summary.csv").set_index(["design", "target", "filter"]).sort_index()
+        self.rules = pd.read_csv(RES / "repairs" / "rules.csv").set_index(["design", "rule"]).sort_index()
+        self.us = pd.read_csv(RES / "us" / "us_repairs.csv").set_index(["sample", "gap"]).sort_index()
+        feas = pd.read_csv(RES / "feasible_i2_T304.csv")
+        feas["kappa"] = feas["kappa"].round(2)
+        self.feas = feas.set_index(["kappa", "filter"]).sort_index()
+        self.loc = local_centring().mean()
+        self.kn = {"m1": moments(KNParams()), "m4": moments(KNParams.model4())}
+
+    def joint(self, design, name):
+        r = pd.read_csv(RES / "repairs" / f"rules_{design}.csv")
+        lo = 0.9 if name == "lik90mode50" else 0.8
+        if name in ("lik80mode50", "lik90mode50"):
+            return ((r["tau_fit_upper"] >= lo) & (r["tau_mode_upper"] == 0.5)).mean()
+        raise KeyError(name)
+
+    def value(self, key):
+        p = key.split(":")
+        kind = p[0]
+        fmt = "2"
+        known = ("0", "1", "2", "3", "pct", "gain", "loss", "abs", "abs1", "raw")
+        if p[-1] in known:
+            fmt, p = p[-1], p[:-1]
+        if kind == "sim":
+            v = self.sim.loc[(p[1], FOUR[p[2]]), p[3]]
+        elif kind == "mod":
+            v = self.mod.loc[(p[1], p[2], FOUR[p[3]]), p[4]]
+        elif kind == "rep":
+            v = self.rep.loc[(p[1], p[2], EST[p[3]]), p[4]]
+        elif kind == "rule":
+            row = self.rules.loc[(p[1], RULES[p[2]])]
+            v = 1.0 - row["0.5"] if p[3] == "off" else row[p[3]]
+        elif kind == "us":
+            gap = {"CBO": "CBO", "BK": "Baxter-King", "Ham": "Hamilton", "UC": "UC"}.get(p[2], EST.get(p[2], p[2]))
+            gap = {"likelihood rule, upper": "likelihood rule, upper", "mode rule, upper": "mode rule, upper"}.get(gap, gap)
+            v = self.us.loc[(p[1], gap), p[3]]
+        elif kind == "feas":
+            v = self.feas.loc[(float(p[1]), p[2]), p[3]]
+        elif kind == "loc":
+            v = self.loc[p[1]]
+        elif kind == "joint":
+            v = self.joint(p[1], p[2])
+        elif kind == "kn":
+            v = self.kn[p[1]][p[2]]
+        elif kind == "range":      # range:<target>:<estimate>:<skewed|other|all>:<min|max>
+            group = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER}[p[3]]
+            x = [self.rep.loc[(d, p[1], EST[p[2]]), p[5] if len(p) > 5 else "vs_hp"] for d in group]
+            v = min(x) if p[4] == "min" else max(x)
+        elif kind == "simstat":    # counts over the 32 simulated designs
+            r = self.sim["rmse"].unstack()
+            v = {"n": len(r), "hp_best": (r.idxmin(axis=1) == "HP").sum(), "ham_worst": (r.idxmax(axis=1) == "Hamilton").sum(),
+                 "hp_within3": (r["HP"] <= 1.03 * r.min(axis=1)).sum()}[p[1]]
+        elif kind == "modstat":    # counts over the published designs, deviation from trend
+            r = self.mod["rmse"].unstack().xs("trend", level="target").loc[list(SKEWED + OTHER)]
+            v = {"ham_worst": (r.idxmax(axis=1) == "Hamilton").sum(), "n": len(r)}[p[1]]
+        elif kind == "repse":      # largest standard error of a ratio to HP among the estimates reported
+            x = self.rep.xs("trend", level="target")
+            shown = [EST[k] for k in ("q50", "q65", "q80", "q90", "q95", "hub", "l1", "enet", "absabs", "absabs300", "sh65", "sh80",
+                                      "sh90", "sh95", "lik", "mode", "orc")]
+            v = x[x.index.get_level_values("filter").isin(shown)]["vs_hp_se"].max()
+        elif kind == "stat":
+            four = list(FOUR.values())
+            pub = self.mod.xs("trend", level="target").loc[list(SKEWED + OTHER)]
+            both = pd.concat([pub.reset_index(), self.sim.reset_index()])
+            both = both[both["filter"].isin(four)]
+            if p[1] == "meanerr_disc":            # largest distance of a mean error from minus the mean of the cycle
+                v = (both["mean_err"] + both["mean_true"]).abs().max()
+            elif p[1] == "meanerr_spread_sim":    # largest spread of the mean error across the four filters, simulated designs
+                x = self.sim.reset_index()
+                x = x[x["filter"].isin(four)].groupby("design")["mean_err"]
+                v = (x.max() - x.min()).max()
+            elif p[1] == "median_skew_other":     # median trend against HP: largest difference in skewness, six other designs
+                v = max(abs(self.rep.loc[(d, "trend", "qHP50"), "skew_est"] - self.rep.loc[(d, "trend", "HP"), "skew_est"])
+                        for d in OTHER)
+            else:
+                raise KeyError(key)
+        elif kind == "choice":     # choice:<rule>:<quantile or n>: number of series over all published designs
+            r = pd.concat([pd.read_csv(RES / "repairs" / f"rules_{d}.csv") for d in SKEWED + OTHER])
+            v = len(r) if p[2] == "n" else (r[RULES[p[1]]].round(2) == float(p[2])).sum() if p[2] != "above65" else (r[RULES[p[1]]] > 0.66).sum()
+        else:
+            raise KeyError(key)
+        v = float(v)
+        if fmt == "pct":
+            return f"{100 * v:.0f}"
+        if fmt == "gain":
+            return f"{100 * (1 - v):.0f}"
+        if fmt == "loss":
+            return f"{100 * (v - 1):.0f}"
+        if fmt == "abs":
+            return f"{abs(v):.2f}"
+        if fmt == "abs1":
+            return f"{abs(v):.1f}"
+        if fmt == "raw":
+            return f"{v:,.0f}" if v == int(v) and abs(v) >= 1000 else f"{v:g}"
+        return minus(f"{v:.{int(fmt)}f}")
+
+
+def minus(s):
+    """-0.00 is printed as 0.00; the minus sign is set in math mode."""
+    if s.startswith("-") and float(s) == 0:
+        s = s[1:]
+    return "$-$" + s[1:] if s.startswith("-") else s
+
+
+def f2(v, d=2):
+    return "" if pd.isna(v) else minus(f"{v:.{d}f}")
+
+
+def write_table(name, header, rows, align):
+    body = "\\begin{tabular}{" + align + "}\n\\toprule\n" + header + "\\\\\n\\midrule\n"
+    for r in rows:
+        body += r if isinstance(r, str) else " & ".join(r) + " \\\\\n"
+    body += "\\bottomrule\n\\end{tabular}\n"
+    (TAB / f"{name}.tex").write_text(body)
+
+
+def tables(D):
+    # simulated series: the calibrated design by asymmetry
+    rows = []
+    for k, lab in (("kappa_k000", "0"), ("kappa_k050", "0.5"), ("kappa_k100", "1")):
+        for i, (a, name) in enumerate(FOUR.items()):
+            x = D.sim.loc[(k, name)]
+            rows.append([lab if i == 0 else "", name, f2(x["mean_true"]) if i == 0 else "", f2(x["skew_true"]) if i == 0 else "",
+                         f2(x["rmse"]), f2(x["mean_err"]), f2(x["corr"]), f2(x["sd_ratio"]), f2(x["skew_est"]),
+                         f"{100 * x['pos_est']:.0f}", f2(x["end_rmse"])])
+        rows.append("\\addlinespace\n")
+    write_table("sim_kappa", "$\\kappa$ & Filter & Mean & Skew. & RMSE & Mean error & Corr. & S.d. ratio & Skew. & Positive & End RMSE",
+                rows[:-1], "llrrrrrrrrr")
+    # simulated series: other designs at full asymmetry
+    rows = []
+    for d, lab in (("length_r50_k100", "Short cycles ($\\rho=0.5$)"), ("length_r97_k100", "Long cycles ($\\rho=0.97$)"),
+                   ("trend_rw_k100", "Random-walk trend"), ("trend_breaks_k100", "Broken-line trend"),
+                   ("trend_linear_k100", "Straight-line trend"), ("ms_T200_p5_t20", "Markov switching, $\\phi=0.5$"),
+                   ("ms_T200_p9_t20", "Markov switching, $\\phi=0.9$")):
+        x = D.sim.loc[d]
+        rows.append([lab, f2(x.loc["HP", "mean_true"]), f2(x.loc["HP", "skew_true"])] + [f2(x.loc[n, "rmse"]) for n in FOUR.values()]
+                    + [f2(x.loc["HP", "mean_err"])] + [f2(x.loc[n, "skew_est"]) for n in FOUR.values()])
+    write_table("sim_other", "Design & Mean & Skew. & \\multicolumn{4}{c}{RMSE: HP, BK, Hamilton, UC} & HP mean error & \\multicolumn{4}{c}{Skewness: HP, BK, Hamilton, UC}",
+                rows, "lrrrrrrrrrrr")
+    for target in ("trend", "gap"):
+        order = [d["id"] for d in R.designs()]
+        # models: the cycle and the four filters
+        rows = []
+        for d in order:
+            hp = D.rep.loc[(d, target, "HP")]
+            rows.append([LABEL[d], f2(hp["mean_true"]), f2(hp["sd_true"]), f2(hp["skew_true"]), f"{100 * hp['pos_true']:.0f}"]
+                        + [f2(D.mod.loc[(d, target, n), "rmse"]) for n in FOUR.values()]
+                        + [f2(hp["mean_err"]), f"{100 * hp['level_share']:.0f}"])
+        write_table(f"models_{target}", "Design & Mean & S.d. & Skew. & Positive & HP & BK & Hamilton & UC & Mean error & Level share",
+                    rows, "lrrrrrrrrrr")
+        # models: skewness and the quarters at the constraint
+        rows = []
+        for d in order:
+            x = D.mod.loc[(d, target)]
+            rows.append([LABEL[d], f2(x.loc["HP", "skew_true"])] + [f2(x.loc[n, "skew_est"]) for n in FOUR.values()]
+                        + [f"{100 * x.loc['HP', 'pos_true']:.0f}"] + [f"{100 * x.loc[n, 'pos_est']:.0f}" for n in FOUR.values()]
+                        + [f2(x.loc["HP", "bound_true"]), f2(x.loc["HP", "bound_err"])])
+        write_table(f"models_shape_{target}", " & \\multicolumn{5}{c}{Skewness} & \\multicolumn{5}{c}{Positive} & \\multicolumn{2}{c}{At the constraint} \\\\\n\\cmidrule(lr){2-6}\\cmidrule(lr){7-11}\\cmidrule(lr){12-13}\nDesign & True & HP & BK & Ham. & UC & True & HP & BK & Ham. & UC & Cycle & HP error",
+                    rows, "lrrrrrrrrrrrr")
+        # repairs
+        rows = []
+        for d in order:
+            x = D.rep.loc[(d, target)]
+            q = x[x.index.str.startswith("qHP")]["vs_hp"]
+            best = q.idxmin()
+            rows.append([LABEL[d]] + [f2(x.loc[n, "vs_hp"]) for n in ("qHP50", "Huber", "sq-abs", "elastic net", "abs-abs", "abs-abs 300")]
+                        + [f"0.{best[3:]}", f2(q.min()), f2(x.loc["HP+shift" + best[3:], "vs_hp"]) if best != "qHP50" else f2(1.0),
+                           f2(x.loc["qHP80", "vs_hp"])])
+        write_table(f"repairs_{target}", "Design & Median & Huber & $\\ell_1$ pen. & El. net & Abs.-abs. & Abs.-abs. 300 & $\\tau^*$ & Quantile $\\tau^*$ & Shift $\\tau^*$ & Quantile 0.8",
+                    rows, "lrrrrrrrrrr")
+        # rules
+        rows = []
+        for d in order:
+            x = D.rep.loc[(d, target)]
+            rows.append([LABEL[d], f2(x.loc["likelihood rule, upper", "vs_hp"]), f2(x.loc["mode rule, upper", "vs_hp"]),
+                         f2(x.loc["oracle, upper", "vs_hp"]),
+                         f"{100 * x.loc['likelihood rule, upper', 'better_than_hp']:.0f}", f"{100 * x.loc['mode rule, upper', 'better_than_hp']:.0f}",
+                         f"{100 * (1 - D.rules.loc[(d, 'tau_fit_upper'), '0.5']):.0f}", f"{100 * (1 - D.rules.loc[(d, 'tau_mode_upper'), '0.5']):.0f}",
+                         f2(D.rules.loc[(d, "tau_fit_upper"), "mean"]), f2(D.rules.loc[(d, "tau_mode_upper"), "mean"]),
+                         f2(D.rules.loc[(d, f"tau_best_upper_{target}"), "mean"])])
+        write_table(f"rules_{target}", " & \\multicolumn{3}{c}{RMSE relative to HP} & \\multicolumn{2}{c}{Better than HP} & \\multicolumn{2}{c}{Off the median} & \\multicolumn{3}{c}{Mean quantile} \\\\\n\\cmidrule(lr){2-4}\\cmidrule(lr){5-6}\\cmidrule(lr){7-8}\\cmidrule(lr){9-11}\nDesign & Likelihood & Mode & Best & Likelihood & Mode & Likelihood & Mode & Likelihood & Mode & Best",
+                    rows, "lrrrrrrrrrr")
+    # US GDP
+    rows = []
+    for sample in ("2019Q4", "2024Q4"):
+        rows.append(f"\\multicolumn{{9}}{{l}}{{\\textit{{Sample 1949Q1 to {sample}}}}} \\\\\n")
+        for lab, g in (("CBO gap", "CBO"), ("HP", "HP"), ("Baxter-King", "Baxter-King"), ("Hamilton", "Hamilton"),
+                       ("Unobserved components", "UC"), ("Median trend", "qHP50"), ("Huber", "Huber"),
+                       ("$\\ell_1$ penalty", "sq-abs"), ("Elastic net", "elastic net"), ("Quantile 0.65", "qHP65"),
+                       ("Quantile 0.80", "qHP80"), ("Quantile 0.90", "qHP90"), ("HP shifted, 0.80", "HP+shift80")):
+            x = D.us.loc[(sample, g)]
+            rows.append([lab, f2(x["mean"]), f2(x["sd"]), f2(x["skew"]), f"{100 * x['positive']:.0f}", f2(x["min"]),
+                         f2(x["mean_in_recessions"]), "" if g == "CBO" else f2(x["corr_cbo"]), "" if g == "CBO" else f2(x["rmse_cbo"])])
+        for lab, g in (("Likelihood rule", "likelihood rule, upper"), ("Mode rule", "mode rule, upper")):
+            x = D.us.loc[(sample, g)]
+            rows.append([f"{lab} (chooses {x['chosen_quantile']:.2f})", f2(x["mean"]), f2(x["sd"]), f2(x["skew"]),
+                         f"{100 * x['positive']:.0f}", f2(x["min"]), f2(x["mean_in_recessions"]), f2(x["corr_cbo"]), f2(x["rmse_cbo"])])
+        if sample == "2019Q4":
+            rows.append("\\addlinespace\n")
+    write_table("us", "Estimate & Mean & S.d. & Skew. & Positive & Minimum & In recessions & Corr. with CBO & RMSE to CBO", rows, "lrrrrrrrr")
+
+
+def numbers(D):
+    text = (HERE / "paper.tex").read_text()
+    keys = sorted(set(re.findall(r"\\N\{([^}]*)\}", text)))
+    out = "% generated by make_paper.py; do not edit\n"
+    for k in keys:
+        out += f"\\expandafter\\def\\csname num@{k}\\endcsname{{{D.value(k)}}}\n"
+    (HERE / "numbers.tex").write_text(out)
+    return len(keys)
+
+
+def figures(D):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    plt.rcParams.update({"font.family": "serif", "font.size": 9, "axes.spines.top": False, "axes.spines.right": False,
+                         "axes.linewidth": 0.6, "xtick.major.width": 0.6, "ytick.major.width": 0.6})
+    ink, c1, c2, c3 = "#1a1a1a", "#257de0", "#f47230", "#00b894"  # validated with the chart skill's palette check, white surface
+    # Figure 1: US gaps
+    g = pd.read_csv(RES / "us" / "us_repairs_gaps.csv", index_col=0, parse_dates=True)
+    g = g[g["sample"] == "2019Q4"]
+    fig, ax = plt.subplots(figsize=(6.5, 3.0))
+    rec = g["usrec"].to_numpy() == 1
+    start = None
+    for i, r in enumerate(rec):
+        if r and start is None:
+            start = g.index[i]
+        if start is not None and (not r or i == len(rec) - 1):
+            ax.axvspan(start, g.index[i], color="#e6e6e6", lw=0)
+            start = None
+    ax.axhline(0, color=ink, lw=0.5)
+    ax.plot(g.index, g["cbo_gap"], color=ink, lw=1.0, ls=(0, (4, 2)), label="CBO gap")
+    ax.plot(g.index, g["HP"], color=c1, lw=1.3, label="HP")
+    ax.plot(g.index, g["qHP50"], color=c3, lw=1.3, label="Median trend")
+    ax.plot(g.index, g["qHP80"], color=c2, lw=1.3, label="Quantile 0.80")
+    ax.set_ylabel("Percent of trend")
+    ax.legend(frameon=False, ncol=4, loc="lower center", bbox_to_anchor=(0.5, 1.0), handlelength=2.2, columnspacing=1.4)
+    fig.tight_layout()
+    fig.savefig(FIG / "us_gaps.pdf")
+    plt.close(fig)
+    # Figure 2: repairs and rules across the published designs, ordered by the mean of the cycle
+    order = sorted([d["id"] for d in R.designs()], key=lambda d: D.rep.loc[(d, "trend", "HP"), "mean_true"])
+    fig, ax = plt.subplots(figsize=(6.5, 4.2))
+    y = np.arange(len(order))[::-1]
+    ax.axvline(1.0, color=ink, lw=0.6)
+    for name, col, mk, lab in (("oracle, upper", "#9a9a9a", "|", "Best quantile per series"), ("qHP50", c3, "o", "Median trend"),
+                               ("mode rule, upper", c1, "s", "Mode rule"), ("likelihood rule, upper", c2, "D", "Likelihood rule")):
+        ax.scatter([D.rep.loc[(d, "trend", name), "vs_hp"] for d in order], y, s=60 if mk == "|" else 30, color=col, marker=mk,
+                   label=lab, zorder=3, linewidths=1.4 if mk == "|" else 0.6, edgecolors="white" if mk != "|" else None)
+    ax.set_yticks(y)
+    ax.set_yticklabels([f"{LABEL[d].replace('$', '').replace(chr(92) + 'gamma', 'γ')}  ({D.rep.loc[(d, 'trend', 'HP'), 'mean_true']:.2f})".replace('-', chr(8722)) + f"" for d in order])
+    ax.set_xlabel("RMSE relative to HP")
+    ax.grid(axis="y", color="#ececec", lw=0.5)
+    ax.set_axisbelow(True)
+    fig.legend(*ax.get_legend_handles_labels(), frameon=False, ncol=4, loc="upper center", handletextpad=0.3, columnspacing=1.2)
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
+    fig.savefig(FIG / "repairs_by_design.pdf")
+    plt.close(fig)
+
+
+def main():
+    TAB.mkdir(exist_ok=True)
+    FIG.mkdir(exist_ok=True)
+    D = Data()
+    tables(D)
+    figures(D)
+    n = numbers(D)
+    print(f"{n} numbers, tables and figures written")
+
+
+if __name__ == "__main__":
+    main()

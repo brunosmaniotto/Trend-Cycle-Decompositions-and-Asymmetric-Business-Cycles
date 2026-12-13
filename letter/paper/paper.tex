@@ -1,0 +1,398 @@
+\documentclass[11pt]{article}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage[round,authoryear]{natbib}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{mathptmx}
+\usepackage[margin=1.1in]{geometry}
+\usepackage{setspace}
+\setstretch{1.2}
+\newenvironment{tabnotes}{\par\vspace{4pt}\begin{minipage}{\textwidth}\footnotesize\setstretch{1.0}\textit{Notes.} }{\end{minipage}}
+\usepackage{array}
+\usepackage{adjustbox}
+\usepackage{hyperref}
+\captionsetup{labelfont=bf, textfont=it}
+\hypersetup{colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue}
+
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+
+% Every number in the text is looked up in a result file by make_paper.py and arrives through the N macro.
+\makeatletter
+\newcommand{\N}[1]{\ifcsname num@#1\endcsname\csname num@#1\endcsname\else\textbf{??#1??}\fi}
+\makeatother
+\input{numbers}
+
+% Open points of this draft, visible in the PDF.
+\newcommand{\gap}[1]{\par\smallskip\noindent\fcolorbox{gray}{gray!8}{\parbox{0.96\linewidth}{\small\textbf{Open point.} #1}}\par\smallskip}
+
+\title{Business Cycle Filters and Asymmetric Cycles\thanks{First draft, December 13, 2026. Every number, table and figure is generated from the tracked runs in the folder \texttt{letter/} of \url{https://github.com/brunosmaniotto/Trend-Cycle-Decompositions-and-Asymmetric-Business-Cycles}. Boxes mark open points.}}
+\author{Bruno Cittolin Smaniotto}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent Filters that separate trend from cycle are used as if they carried no theory. Each of them fixes the centre of the cycle. The Hodrick-Prescott, Baxter-King and Hamilton filters and the linear unobserved-components model return a cycle that averages zero, while models with wage floors, lower bounds, plucking or hysteresis imply a cycle that does not. This paper shows that the fit function of a penalised filter sets the centre of its cycle for any penalty, and that the Hodrick-Prescott filter enforces it window by window. We rebuild seven published models of asymmetric fluctuations, check each against numbers in its own paper, and run the four filters on them. The mean error of every filter equals the mean of the true cycle with the sign changed, and it is up to \N{rep:dns_pi2:trend:HP:level_share:pct} percent of the mean squared error. Changing the penalty to an absolute value or an elastic net does not help. A median fit helps at almost no cost under symmetry. An asymmetric fit helps most, mainly through the level, and the data alone decide poorly where it applies.
+\end{abstract}
+
+\newpage
+
+\section{Introduction}
+\label{sec:introduction}
+
+The Hodrick-Prescott filter was proposed as a way to measure the cycle with as little structure as possible \citep{hodrick_prescott1997}. The trend should be smooth, and what is left is the cycle. \citet{hamilton2018} argued against it and proposed a regression in its place, and the band-pass filter of \citet{baxter_king1999} and the unobserved-components model of \citet{clark1987} are used for the same purpose. All four are treated as measurement that comes before theory.
+
+All four also fix the centre of the cycle they return. A squared fit term forces the cycle to sum to zero over the sample. A regression with a constant has residuals that sum to zero. A band-pass filter has weights that sum to zero. The linear unobserved-components model specifies a cycle with mean zero. None of this is a problem if output spends as much time above its trend as below it. A large class of models says that it does not. With a floor on wages, a lower bound on the interest rate, or a ceiling on output as in the plucking view of \citet{friedman1993}, slumps are deeper than booms and the cycle has a negative mean. \citet{aiyar_voigts2019} make this point for the Hodrick-Prescott filter and a model with downward wage rigidity.
+
+This paper asks how much of the cycle the standard filters recover when the cycle is asymmetric, what part of the error can be repaired by changing the filter, and what cannot be repaired without a model. It has four parts.
+
+The first part is a statement about what a penalised filter assumes. For any convex fit function and any penalty on the second differences of the trend, the derivative of the fit function sums to zero over the estimated cycle. A squared fit centres the cycle on its mean, an absolute fit on its median, and a check function on a quantile. The penalty plays no role in this. For the Hodrick-Prescott filter the property also holds over windows. The sum of the cycle over any stretch of the sample equals the smoothing parameter times the change in the third difference of the trend between the two ends of the stretch. A slump that lasts a decade is therefore centred near zero by itself, and not only as part of the whole sample.
+
+The second part runs the four filters on series with a known cycle. The series come from a calibrated process with one asymmetry parameter and from seven published models, which we rebuild in one code base and check against numbers reported in each paper. The models are the plucking model of \citet{dupraz_etal2025}, the model with asymmetric wage adjustment costs of \citet{abbritti_fahr2013}, the wage floor under a currency peg of \citet{schmittgrohe_uribe2016}, the lower bound on the interest rate of \citet{hills_etal2019}, the collateral constraint of \citet{guerrieri_iacoviello2017}, the model of output hysteresis of \citet{garga_singh2021}, and the statistical plucking model of \citet{kim_nelson1999}. In every design the mean error of every filter is the mean of the true cycle with the sign changed, to within \N{stat:meanerr_disc} percentage points. That constant is \N{rep:dns_pi2:trend:HP:level_share:pct} percent of the mean squared error of the Hodrick-Prescott filter in the plucking model, \N{rep:sgu_g99:trend:HP:level_share:pct} percent in the wage-floor model, and \N{rep:hns_elb:trend:HP:level_share:pct} percent in the lower-bound model. Hamilton's filter has the largest error in every design and keeps the least of the skewness of the cycle in every published model.
+
+The third part asks whether a different filter repairs the error. The norm of the penalty does not matter. With the cycle held at the size of the Hodrick-Prescott cycle, the $\ell_1$ trend filter of \citet{kim_etal2009} is within about \N{range:trend:l1:all:max:loss} percent of it in all 17 designs, and an elastic-net penalty is closer still. The fit function matters. A median or a Huber fit lowers the error by up to \N{range:trend:q50:skewed:min:gain} percent in the designs with a negatively skewed cycle and costs about 1 percent or less in the others. An asymmetric fit, the quantile version of the filter due to \citet{yamada2023}, lowers the error by up to \N{range:trend:q95:skewed:min:gain} percent. Most of that gain is a change of level, and it is a loss when the cycle is symmetric. Two rules that choose the quantile from the data disagree on which models need it.
+
+The fourth part applies the same estimates to US real GDP. The two rules disagree there as well. A comparison with the statistical plucking model and its linear counterpart, both estimated on US GDP by \citet{kim_nelson1999}, shows that what the rules do on the data is about three times as likely under plucking as under the linear model.
+
+\paragraph{Related work.} \citet{hodrick2020} and \citet{canova2025} compare filters on simulated series and on models. Their cycles are linear and Gaussian. \citet{aiyar_voigts2019} show that the Hodrick-Prescott cycle has mean zero and that the model gap in a model with downward wage rigidity does not. The centre proposition here extends their observation to any fit function and penalty, and the window result is new to our knowledge. \citet{psaradakis_sola2003} show that detrended series are less skewed than the true cycle and that symmetry tests lose power after filtering. Their cycle has mean zero by construction, so the level does not arise. \citet{donayre2023} runs the Hodrick-Prescott and Hamilton filters on a Markov-switching process and reports that neither preserves the features of the cycle, that Hamilton's residual has mean zero by construction, and that Hamilton's filter does worse. Our results for Hamilton's filter agree with his, on his process and on the published models. \citet{sichel1993} distinguishes deepness, the skewness of the level of the cycle about its mean, from steepness, the skewness of its changes. A displaced level is a third kind of asymmetry and falls outside that taxonomy. \citet{yamada2023} proposes the quantile version of the Hodrick-Prescott filter that we use as the asymmetric repair. \citet{kim_nelson1999} and \citet{morley_piger2012} take the model-based route to asymmetric cycles.
+
+\gap{The related-work paragraph rests on full readings of Donayre, Psaradakis and Sola, Sichel, Kim and Nelson and Yamada, and on working-paper versions of Aiyar and Voigts, Hodrick and Canova. The published version of Aiyar and Voigts has not been seen. The novelty of the window result (Proposition \ref{prop:local}) has been checked by search only.}
+
+\section{What a filter assumes about the centre of the cycle}
+\label{sec:centre}
+
+\subsection{Four filters}
+
+Let $y_t$ be 100 times the log of output for $t=1,\dots,T$, and write $y_t = x_t + c_t$ with trend $x_t$ and cycle $c_t$. The Hodrick-Prescott filter solves
+\begin{equation}
+\min_{x}\; \sum_{t=1}^{T} (y_t - x_t)^2 + \lambda \sum_{t=3}^{T} (x_t - 2x_{t-1} + x_{t-2})^2 ,
+\label{eq:hp}
+\end{equation}
+with $\lambda = 1600$ for quarterly data. The Baxter-King filter is a symmetric moving average with 12 leads and lags that passes cycles of 6 to 32 quarters. Hamilton's filter is the residual of a least-squares regression of $y_{t+8}$ on a constant and $y_t,\dots,y_{t-3}$. The unobserved-components model of \citet{clark1987} has a trend with random-walk level and growth and a cycle that follows a stationary second-order autoregression, estimated by maximum likelihood, and its cycle is the smoothed estimate.
+
+\subsection{The fit function sets the centre}
+
+Consider the family of filters
+\begin{equation}
+\hat{x} \in \arg\min_{x}\; \sum_{t=1}^{T} \rho(y_t - x_t) + \lambda \sum_{t=3}^{T} \varphi(x_t - 2x_{t-1} + x_{t-2}) ,
+\label{eq:family}
+\end{equation}
+where the fit function $\rho$ and the penalty $\varphi$ are convex. The Hodrick-Prescott filter has $\rho(u) = \varphi(u) = u^2$. The $\ell_1$ trend filter has $\varphi(u) = |u|$. The quantile filter of \citet{yamada2023} has the check function of \citet{koenker_bassett1978}, $\rho_\tau(u) = u(\tau - \mathbf{1}\{u<0\})$. Write $\hat{c} = y - \hat{x}$.
+
+\begin{proposition}[Centre]
+\label{prop:centre}
+Let $\rho$ be convex and differentiable with derivative $\psi$, and let $\varphi$ be convex. Every solution of \eqref{eq:family} satisfies
+\[
+\sum_{t=1}^{T} \psi(\hat{c}_t) = 0 \qquad \text{and} \qquad \sum_{t=1}^{T} t\,\psi(\hat{c}_t) = 0 .
+\]
+For the check function $\rho_\tau$, at most a share $\tau$ of the estimated cycle is negative and at most a share $1-\tau$ is positive.
+\end{proposition}
+
+The proof is in Appendix \ref{app:proofs}. It uses only the fact that the penalty does not change when a straight line is added to the trend, so the cycle must be the best fit of its own constant and its own time trend. The smoothing parameter and the form of the penalty do not enter. With a squared fit the cycle has mean zero and is orthogonal to time. With an absolute fit it has median zero. With Huber's function \citep{huber1964} the cycle clipped at the threshold has mean zero, and with asymmetric least squares \citep{newey_powell1987} a weighted mean is zero. The statement for the check function with a squared penalty is Theorem 3.1 of \citet{yamada2023}.
+
+\begin{corollary}[Level]
+\label{cor:level}
+If the fit function is the square, the mean error of the estimated cycle over the sample equals the mean of the true cycle with the sign changed, whatever the penalty and the smoothing parameter.
+\end{corollary}
+
+The other three filters share the property for other reasons. Hamilton's residual has sample mean zero because the regression has a constant. The Baxter-King weights sum to zero, so the filter removes the mean of any stationary cycle along with the trend. The unobserved-components model specifies a cycle with mean zero, and a constant in the cycle would not be identified from the level of the trend. The level of the cycle is not identified by one series without an assumption, and each filter makes one.
+
+\subsection{The centre is enforced window by window}
+
+\begin{proposition}[Local centring]
+\label{prop:local}
+Let $\hat{x}$ solve \eqref{eq:family} with $\rho$ and $\varphi$ differentiable, and let $w_t = \varphi'(\hat{x}_{t+2} - 2\hat{x}_{t+1} + \hat{x}_t)$ for $t = 1,\dots,T-2$ and $w_t = 0$ otherwise. For any $1 \le s \le e \le T$,
+\[
+\sum_{t=s}^{e} \psi(\hat{c}_t) = \lambda \left[ (w_{e} - w_{e-1}) - (w_{s-1} - w_{s-2}) \right] .
+\]
+For the Hodrick-Prescott filter, the sum of the cycle over any window with $s\ge 3$ and $e\le T-2$ equals $\lambda$ times the difference between the third differences of the trend at the two ends of the window.
+\end{proposition}
+
+The sum over a window is two boundary terms and does not grow with the length of the window. Since the trend is smooth, its third differences are small, and the average of the cycle over a long window is close to zero. In the calibrated plucking design of Section \ref{sec:sim}, where output is never above trend, the average of the true cycle over a window of 40 quarters ranges from \N{loc:true_min} to \N{loc:true_max} within a sample, on average over samples, and the largest average of the Hodrick-Prescott cycle over such a window is \N{loc:hp_max_abs} in absolute value. A decade spent below trend is returned as a decade centred near zero. Hamilton's filter is centred over the whole sample only.
+
+\subsection{Other fit functions and penalties}
+
+Section \ref{sec:repairs} uses the following members of the family. The median trend has $\rho(u) = |u|/2$ and a squared penalty. The quantile trend has $\rho_\tau$ with $\tau$ above one half, which lets the trend pass above most of the data. The expectile trend has asymmetric least squares. Huber's fit is quadratic near zero and linear beyond a threshold. On the penalty side, the $\ell_1$ trend filter has an absolute-value penalty and a piecewise-linear trend, and the elastic net of \citet{zou_hastie2005} mixes the squared and the absolute penalty. To compare fit functions at the same smoothness, each filter with a squared penalty is given the smoothing parameter at which its trend has the same sum of squared second differences as the Hodrick-Prescott trend at 1600, series by series. Filters with an absolute-value penalty have piecewise-linear trends for which that measure is not usable, and they are given the smoothing parameter at which their cycle has the standard deviation of the Hodrick-Prescott cycle.
+
+\section{Simulated series}
+\label{sec:sim}
+
+The first set of series comes from a process in which asymmetry is one parameter. The trend has second differences that are independent normal draws, the process under which the Hodrick-Prescott filter is the optimal linear smoother. The cycle is driven by a first-order autoregression $z_t$ with the persistence and variance of the output gap of the Congressional Budget Office from 1949 to 2019,
+\[
+c_t = z_t \ \text{ if } z_t \le 0, \qquad c_t = (1-\kappa)\, z_t \ \text{ if } z_t > 0 .
+\]
+With $\kappa = 0$ the cycle is symmetric. With $\kappa = 1$ output never rises above trend. Further designs change the persistence of the cycle at a fixed variance, replace the trend by a random walk, a broken line or a straight line, and use the Markov-switching process of \citet{donayre2023}. There are \N{simstat:n:raw} designs with 1,000 series each. Series have 304 quarters, and statistics leave out 12 quarters at each end, where the Baxter-King filter is not defined.
+
+\begin{table}[H]
+\centering
+\caption{Four filters on simulated series, by asymmetry of the cycle}
+\label{tab:sim}
+\small
+\begin{adjustbox}{max width=\textwidth}\input{tables/sim_kappa}\end{adjustbox}
+\begin{tabnotes}
+1,000 series of 304 quarters for each $\kappa$. Mean and skewness in the third and fourth columns are those of the true cycle. Mean error is the mean of the estimated cycle minus the true one. S.d. ratio is the standard deviation of the estimated cycle over that of the true cycle. Positive is the share of quarters with an estimated cycle above zero, in percent; the true share is 50 for $\kappa < 1$ and 0 for $\kappa = 1$. End RMSE is the root mean squared error in the last quarter of the sample.
+\end{tabnotes}
+\end{table}
+
+Table \ref{tab:sim} gives the calibrated design. Under symmetry the Hodrick-Prescott filter has a root mean squared error (RMSE) of \N{sim:kappa_k000:HP:rmse} and Hamilton's filter has \N{sim:kappa_k000:Ham:rmse}. With $\kappa = 1$ the true cycle has a mean of \N{sim:kappa_k100:HP:mean_true}, and the mean error is \N{sim:kappa_k100:HP:mean_err} for the Hodrick-Prescott filter, \N{sim:kappa_k100:BK:mean_err} for Baxter-King, \N{sim:kappa_k100:Ham:mean_err} for Hamilton and \N{sim:kappa_k100:UC:mean_err} for the unobserved-components model. The filters report a cycle above zero in \N{sim:kappa_k100:Ham:pos_est:pct} to \N{sim:kappa_k100:HP:pos_est:pct} percent of quarters when the truth is none. The skewness of the true cycle is \N{sim:kappa_k100:HP:skew_true}. The Hodrick-Prescott cycle has \N{sim:kappa_k100:HP:skew_est}, the Baxter-King cycle \N{sim:kappa_k100:BK:skew_est}, and Hamilton's cycle \N{sim:kappa_k100:Ham:skew_est}. The loss of skewness after filtering is the finding of \citet{psaradakis_sola2003}, and the near-symmetric Hamilton cycle is that of \citet{donayre2023}.
+
+\begin{table}[H]
+\centering
+\caption{Other simulated designs with a fully asymmetric cycle}
+\label{tab:simother}
+\small
+\begin{adjustbox}{max width=\textwidth}\input{tables/sim_other}\end{adjustbox}
+\begin{tabnotes}
+1,000 series for each design. The first five rows have $\kappa = 1$. The last two rows are the process of \citet{donayre2023} with 200 quarters and a recession intercept of $-2$. Mean and skewness in the second and third columns are those of the true cycle.
+\end{tabnotes}
+\end{table}
+
+Table \ref{tab:simother} shows that the level error does not depend on the length of the cycle or on the trend process. It is \N{sim:length_r50_k100:HP:mean_err} for short cycles, \N{sim:length_r97_k100:HP:mean_err} for long ones, and \N{sim:ms_T200_p9_t20:HP:mean_err} in the most asymmetric Markov-switching design, and the four filters differ in it by at most \N{stat:meanerr_spread_sim}. The shape of the cycle is recovered less well the longer the cycle. The Hodrick-Prescott cycle has a skewness of \N{sim:length_r50_k100:HP:skew_est} for short cycles and \N{sim:length_r97_k100:HP:skew_est} for long ones, against a truth near \N{sim:length_r97_k100:HP:skew_true}. Across the \N{simstat:n:raw} designs the Hodrick-Prescott filter has the lowest RMSE in \N{simstat:hp_best:raw} and is within 3 percent of the lowest in \N{simstat:hp_within3:raw}. Hamilton's filter has the highest in \N{simstat:ham_worst:raw}. The exception to the first statement is a straight-line trend, where the unobserved-components model does better.
+
+\section{Published models}
+\label{sec:models}
+
+\subsection{Seven models and their replication}
+
+The process of Section \ref{sec:sim} is ours. To see whether the results depend on it, we run the filters on models from the literature in which the asymmetry has a stated source. Each model is rebuilt from its paper in one code base and is checked against a number that the paper reports before any filter is applied to it. Table \ref{tab:replication} lists the models and the checks.
+
+\begin{table}[H]
+\centering
+\caption{Published models and what each is checked against}
+\label{tab:replication}
+\footnotesize
+\begin{tabular}{p{3.0cm}p{3.6cm}p{4.2cm}p{3.4cm}}
+\toprule
+Model & Source of asymmetry & Checked against (paper; here) & Solution \\
+\midrule
+Dupraz, Nakamura and Steinsson (2025) & Wage floor in a search model: unemployment is plucked up & Unemployment mean, s.d. and exit rate (5.7, 1.6, 2.0; 5.81, 1.50, 1.99); slope of expansions on contractions (0.64; 0.61) & Global, value function iteration, monthly \\
+Abbritti and Fahr (2013) & Asymmetric wage adjustment costs & S.d. of filtered output (1.26; 1.22); skewness of annual output growth ($-0.36$; $-0.36$) & Second-order perturbation, pruned \\
+Schmitt-Groh\'e and Uribe (2016) & Wage floor under a currency peg & Mean unemployment for $\gamma$ from 0.995 to 0.96 (19.5, 11.7, 8.9, 5.6, 4.6; 16.3, 11.3, 8.5, 5.4, 4.4) & Global, value function iteration \\
+Hills, Nakata and Schmidt (2019) & Lower bound on the interest rate & Risky steady state: inflation, output, rate (1.59, 0.15, 2.93; 1.56, 0.17, 2.87) & Global, time iteration \\
+Guerrieri and Iacoviello (2017) & Housing collateral constraint & S.d. of consumption and house prices (2.2, 11.3; 2.22, 11.28); their Figure 3 & Piecewise linear \\
+Garga and Singh (2021) & Endogenous growth and a lower bound: hysteresis & Eight impact responses of their Figure 2, each within 0.01 & Piecewise linear \\
+Kim and Nelson (1999) & Markov-switching pluck in a statistical model & Parameter table; no simulated moments reported & Simulation \\
+\bottomrule
+\end{tabular}
+\begin{tabnotes}
+In the third column the first set of numbers is the paper's and the second is ours. Appendix \ref{app:replication} gives the details and the points on which a paper's printed parameters do not reproduce its own numbers.
+\end{tabnotes}
+\end{table}
+
+\gap{Table \ref{tab:replication} is typed from the change log, where each number is the result of a test in \texttt{letter/tests}. It should be generated from a tracked replication run like the other tables. The Schmitt-Groh\'e and Uribe numbers are from the authors' book slides and the Garga and Singh model is from the working paper; the journal texts of both and of Abbritti and Fahr have not been seen.}
+
+Three findings of the replication matter for what follows. The first is that three of the papers do not reproduce their reported numbers at their printed parameters. The lower-bound model needs a coefficient on inflation of 2 in the policy rule where the paper prints 1.5, four entries of the parameter table of the collateral-constraint model are the fifth percentiles of the posterior and not the modes, and the hysteresis model needs a coefficient on employment of 0.25 where the text says 0.5. The second is that the collateral-constraint model, which is known for asymmetry, has an output that is close to symmetric. Its asymmetry is conditional on house prices, and housing shocks account for under 2 percent of the variance of output. It serves here as a control. The third is that in the hysteresis model the deviation of output from its trend has a unit root, since a slump lowers the level of productivity for good.
+
+Each model defines two targets. The first is the deviation of output from its trend, where the trend is the path that output would follow without the shocks that drive the cycle. The second is the gap between output and the natural or potential level that the model defines. The two coincide when the model has no natural output that moves over the cycle. The tables in the text use the first target, and Appendix \ref{app:gap} repeats them for the second. Models with a constraint have a twin without it that uses the same parameters and the same shocks. There are 17 designs with 1,000 series of 304 quarters each.
+
+\subsection{What the filters recover}
+
+\begin{table}[H]
+\centering
+\caption{The true cycle and the error of four filters in published models}
+\label{tab:models}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}\input{tables/models_trend}\end{adjustbox}
+\begin{tabnotes}
+1,000 series for each design. The first four columns describe the true cycle, the deviation of output from its trend, in percent. Positive is the share of quarters above zero, in percent. The next four columns are the RMSE of each filter. Mean error is that of the Hodrick-Prescott filter. Level share is the part of its mean squared error that is the squared mean error of each series, in percent.
+\end{tabnotes}
+\end{table}
+
+Table \ref{tab:models} has three results. The first is Corollary \ref{cor:level} at work. The mean error equals the mean of the cycle with the sign changed in every design, from \N{rep:hns_free:trend:HP:mean_err} in the lower-bound model without the bound to \N{rep:sgu_g99:trend:HP:mean_err} in the baseline wage-floor model. The constant is \N{rep:dns_pi2:trend:HP:level_share:pct} percent of the mean squared error of the Hodrick-Prescott filter in the plucking model at 2 percent inflation, \N{rep:sgu_g99:trend:HP:level_share:pct} percent in the wage-floor model, \N{rep:kn_pluck:trend:HP:level_share:pct} percent in the statistical plucking model, and between \N{rep:gi_lin:trend:HP:level_share:pct} and \N{rep:hns_free:trend:HP:level_share:pct} percent in the lower-bound and collateral-constraint designs.
+
+The second result is that the level share is large in a design whose cycle has mean zero. In the hysteresis model without the bound it is \N{rep:gs_free:trend:HP:level_share:pct} percent, because the deviation from trend has a unit root and every sample has its own level. A filter cannot see a permanent loss. Against the model's own gap, which leaves the permanent part out, the same design has a level share of \N{rep:gs_free:gap:HP:level_share:pct} percent.
+
+The third result is the ranking. The Hodrick-Prescott and Baxter-King filters are close in most designs, the unobserved-components model is better in some and worse in others, and Hamilton's filter has the largest RMSE in \N{modstat:ham_worst:raw} of the 17. Its error is \N{mod:kn_pluck:trend:Ham:rmse} in the statistical plucking model, where the standard deviation of the cycle is \N{rep:kn_pluck:trend:HP:sd_true}.
+
+\begin{table}[H]
+\centering
+\caption{Shape of the estimated cycle in published models}
+\label{tab:shape}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}\input{tables/models_shape_trend}\end{adjustbox}
+\begin{tabnotes}
+Columns 2 to 6 give the skewness of the true and of each estimated cycle. Columns 7 to 11 give the share of quarters above zero, in percent. The last two columns give the mean of the true cycle in the quarters in which the constraint binds (the pluck regime in the statistical model, a slack borrowing limit in the collateral model), and the mean error of the Hodrick-Prescott filter in those quarters.
+\end{tabnotes}
+\end{table}
+
+Table \ref{tab:shape} turns to the shape. In the designs with a negatively skewed cycle, Hamilton's cycle has the least skewness of the four, with \N{mod:dns_pi2:trend:Ham:skew_est} where the truth is \N{mod:dns_pi2:trend:HP:skew_true} in the plucking model and \N{mod:gs_high:trend:Ham:skew_est} where it is \N{mod:gs_high:trend:HP:skew_true} with strong hysteresis. The Hodrick-Prescott cycle is less skewed than the true one in some structural models and more skewed in others, and it keeps about a third of the skewness in the statistical plucking model, whose trend is a random walk with shocks that enter the filtered cycle as symmetric noise. Every filter reports a cycle above zero in about half of the quarters, whatever the truth. In the baseline wage-floor model output is above trend in \N{rep:sgu_g99:trend:HP:pos_true:pct} percent of quarters and the Hodrick-Prescott filter reports \N{mod:sgu_g99:trend:HP:pos_est:pct} percent. When the constraint binds, the filter is too shallow by \N{mod:sgu_g99:trend:HP:bound_err} in that model, where the cycle is at \N{mod:sgu_g99:trend:HP:bound_true}, and by \N{mod:hns_elb:trend:HP:bound_err} at the lower bound, where it is at \N{mod:hns_elb:trend:HP:bound_true}.
+
+\section{Can the filter be repaired?}
+\label{sec:repairs}
+
+This section changes the filter and keeps the series. Every estimate is computed on the same 17,000 series as Table \ref{tab:models} and is reported as its RMSE relative to that of the Hodrick-Prescott filter, so a number below one is a gain. Standard errors of these ratios, from the paired differences, are at most \N{repse:max:3}. Eleven designs have a negatively skewed cycle. The other six are the twins without a constraint, the two collateral-constraint designs and the wage-rigidity model with the paper's shocks, in which the deviation from trend is driven by technology and is close to symmetric.
+
+\begin{table}[H]
+\centering
+\caption{RMSE of other filters relative to Hodrick-Prescott}
+\label{tab:repairs}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}\input{tables/repairs_trend}\end{adjustbox}
+\begin{tabnotes}
+1,000 series for each design. Median and Huber have a squared penalty and a trend as rough as the Hodrick-Prescott trend. The $\ell_1$ penalty, the elastic net and the filter with absolute fit and absolute penalty have a cycle of the size of the Hodrick-Prescott cycle; the next column has the last filter at a smoothing parameter of 300. $\tau^*$ is the quantile with the lowest mean RMSE among 0.5, 0.65, 0.8, 0.9 and 0.95. Shift is the Hodrick-Prescott cycle moved by a constant so that a share $\tau^*$ of quarters lies below zero.
+\end{tabnotes}
+\end{table}
+
+\subsection{The penalty}
+
+Changing the norm of the penalty is not a repair. With the cycle held at the size of the Hodrick-Prescott cycle, the $\ell_1$ trend filter has between \N{range:trend:l1:all:min:3} and \N{range:trend:l1:all:max:3} of its RMSE across the 17 designs, and the elastic net between \N{range:trend:enet:all:min:3} and \N{range:trend:enet:all:max:3}. This is what Proposition \ref{prop:centre} leads one to expect, since both keep the squared fit and with it the centre. A filter with an absolute fit and an absolute penalty at a fixed smoothing parameter of 300 ranges from \N{range:trend:absabs300:all:min} to \N{range:trend:absabs300:all:max}. That range comes from the smoothing parameter, which gives a cycle with \N{range:trend:absabs300:all:min:sd_ratio} to \N{range:trend:absabs300:all:max:sd_ratio} of the true standard deviation where the Hodrick-Prescott cycle has \N{range:trend:HP:all:min:sd_ratio} to \N{range:trend:HP:all:max:sd_ratio}. At the size of the Hodrick-Prescott cycle the same filter lies between \N{range:trend:absabs:all:min} and \N{range:trend:absabs:all:max}, and what it gains comes from its fit term.
+
+\subsection{A robust symmetric fit}
+
+A median fit is close to a free repair. In the eleven designs with a negatively skewed cycle the median trend has between \N{range:trend:q50:skewed:min} and \N{range:trend:q50:skewed:max} of the RMSE of the Hodrick-Prescott filter, and in the other six between \N{range:trend:q50:other:min:3} and \N{range:trend:q50:other:max:3}. Huber's fit is behind it, with \N{range:trend:hub:skewed:min} to \N{range:trend:hub:skewed:max} and \N{range:trend:hub:other:min:3} to \N{range:trend:hub:other:max:3}. A deep slump pulls the median trend down by less than it pulls the mean, so the slump is measured as deeper and the quarters around it as closer to trend.
+
+The cost is in the skewness. The median cycle is more skewed than the true one. In the plucking model it has a skewness of \N{rep:dns_pi2:trend:q50:skew_est} against a true \N{rep:dns_pi2:trend:HP:skew_true}, where the Hodrick-Prescott cycle has \N{rep:dns_pi2:trend:HP:skew_est}. With strong hysteresis the numbers are \N{rep:gs_high:trend:q50:skew_est}, \N{rep:gs_high:trend:HP:skew_true} and \N{rep:gs_high:trend:HP:skew_est}. In the other six designs its skewness is within \N{stat:median_skew_other} of that of the Hodrick-Prescott cycle.
+
+\subsection{An asymmetric fit}
+
+A quantile above one half moves the trend up and the whole cycle down. It gains the most and is the least safe. The best fixed quantile is 0.95 in the plucking model at 2 percent inflation, where it has \N{rep:dns_pi2:trend:q95:vs_hp} of the RMSE of the Hodrick-Prescott filter, and in the baseline wage-floor model, where it has \N{rep:sgu_g99:trend:q95:vs_hp}. It is 0.65 in the wage-rigidity model with demand shocks and in the hysteresis model, and 0.5 at the lower bound and in the six designs without negative skewness. A quantile of 0.8 applied everywhere ranges from \N{range:trend:q80:all:min} to \N{range:trend:q80:all:max}. It also produces skewness that is not in the data. In the linear twin of the collateral-constraint model, whose cycle has a skewness of \N{rep:gi_lin:trend:HP:skew_true}, the cycle of the quantile trend at 0.8 has \N{rep:gi_lin:trend:q80:skew_est}. A fixed asymmetric filter cannot be used to measure asymmetry.
+
+Most of the gain is a change of level. Moving the Hodrick-Prescott cycle down by a constant, so that the same share of quarters lies below zero, reaches \N{rep:dns_pi2:trend:sh95:vs_hp} in the plucking model, where the quantile trend reaches \N{rep:dns_pi2:trend:q95:vs_hp}, and \N{rep:sgu_g99:trend:sh95:vs_hp} against \N{rep:sgu_g99:trend:q95:vs_hp} in the wage-floor model. Against the gap of the plucking model, which is never positive, the shift alone does better than the quantile trend (\N{rep:dns_pi2:gap:sh95:vs_hp} against \N{rep:dns_pi2:gap:q95:vs_hp}). On the simulated process of Section \ref{sec:sim} the quantile trend at 0.8 has \N{feas:1.0:qHP80:ratio_to_HP1600} of the RMSE of the Hodrick-Prescott filter at $\kappa = 1$, \N{feas:0.5:qHP80:ratio_to_HP1600} at $\kappa = 0.5$ and \N{feas:0.0:qHP80:ratio_to_HP1600} under symmetry. The asymmetric filter is a bet on the level of the cycle.
+
+\subsection{Choosing the quantile from the data}
+
+Two rules choose the quantile from the series itself. Both compare the cycles of the quantile trends on a grid from 0.5 to 0.95, each as rough as the Hodrick-Prescott trend. The likelihood rule takes the quantile whose cycle fits an asymmetric Laplace distribution best, which is the distribution for which the check function is the log likelihood. The mode rule takes the quantile whose cycle has its mode closest to zero, on the view that output is at trend more often than at any other distance from it.
+
+\begin{table}[H]
+\centering
+\caption{Rules that choose the quantile from the data}
+\label{tab:rules}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}\input{tables/rules_trend}\end{adjustbox}
+\begin{tabnotes}
+1,000 series for each design. Columns 2 to 4 give the RMSE relative to Hodrick-Prescott of the two rules and of the best quantile for each series, which is not feasible. Columns 5 and 6 give the share of series in which the rule has a lower RMSE than Hodrick-Prescott, and columns 7 and 8 the share in which it leaves the median, in percent. The last three columns give the mean quantile chosen.
+\end{tabnotes}
+\end{table}
+
+Table \ref{tab:rules} and Figure \ref{fig:repairs} show the result. The likelihood rule lowers the RMSE by \N{rep:dns_pi2:trend:lik:vs_hp:gain}, \N{rep:dns_pi3:trend:lik:vs_hp:gain} and \N{rep:dns_pi4:trend:lik:vs_hp:gain} percent in the three plucking designs, by \N{rep:sgu_g99:trend:lik:vs_hp:gain}, \N{rep:sgu_g98:trend:lik:vs_hp:gain} and \N{rep:sgu_g96:trend:lik:vs_hp:gain} percent in the wage-floor designs, by \N{rep:gs_elb:trend:lik:vs_hp:gain} and \N{rep:gs_high:trend:lik:vs_hp:gain} percent in the hysteresis designs and by \N{rep:kn_pluck:trend:lik:vs_hp:gain} percent in the statistical plucking model. It gains nothing in the wage-rigidity model with demand shocks, where it reads the skewness of the cycle as a displaced centre and chooses a mean quantile of \N{rule:af_av:lik:mean} when the best is \N{rule:af_av:best:mean}. It raises the RMSE by \N{rep:hns_elb:trend:lik:vs_hp:loss} percent at the lower bound and by \N{rep:gi_lin:trend:lik:vs_hp:loss} percent in the linear collateral model, where it leaves the median in \N{rule:gi_lin:lik:off:pct} percent of series.
+
+The mode rule is cautious. It lowers the RMSE by \N{range:trend:mode:skewed:max:gain} to \N{range:trend:mode:skewed:min:gain} percent in the eleven designs with a negatively skewed cycle and raises it by at most \N{range:trend:mode:other:max:loss} percent in the other six. In \N{choice:mode:n:raw} series it chose the median \N{choice:mode:0.5:raw} times, a quantile of 0.65 \N{choice:mode:0.65:raw} times and a higher one \N{choice:mode:above65:raw} times. It is in effect a choice between two quantiles, which is why it cannot lose much and cannot reach the gains of a high quantile. The best quantile for each series would give between \N{range:trend:orc:all:min} and \N{range:trend:orc:all:max}. Which of the two rules is the better one differs by model, and no rule that we have tried is right in all of them.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/repairs_by_design.pdf}
+\caption{RMSE relative to Hodrick-Prescott in the 17 published designs, ordered by the mean of the true cycle (in parentheses)}
+\label{fig:repairs}
+\end{figure}
+
+\section{US GDP}
+\label{sec:us}
+
+The same estimates, computed by the same code, are applied to the log of US real GDP from 1949Q1 for samples that end in 2019Q4 and in 2024Q4. There is no true cycle to compare with. The output gap of the Congressional Budget Office is shown as a reference and is not a target, since it is itself an estimate from a production function.
+
+\begin{table}[H]
+\centering
+\caption{Estimated cycles of US real GDP}
+\label{tab:us}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}\input{tables/us}\end{adjustbox}
+\begin{tabnotes}
+Statistics over the sample without the first and last 12 quarters. Positive is the share of quarters above zero, in percent. In recessions is the mean in quarters dated as recessions by the NBER.
+\end{tabnotes}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/us_gaps.pdf}
+\caption{Estimated cycles of US real GDP, 1949Q1 to 2019Q4. Shaded quarters are NBER recessions.}
+\label{fig:us}
+\end{figure}
+
+On the sample to 2019Q4 the gap of the Congressional Budget Office has a mean of \N{us:2019Q4:CBO:mean} and is at \N{us:2019Q4:CBO:mean_in_recessions} in recessions. The Hodrick-Prescott cycle has \N{us:2019Q4:HP:mean} and \N{us:2019Q4:HP:mean_in_recessions}, the median trend \N{us:2019Q4:q50:mean} and \N{us:2019Q4:q50:mean_in_recessions}, and the quantile trend at 0.8 has \N{us:2019Q4:q80:mean} and \N{us:2019Q4:q80:mean_in_recessions}. The $\ell_1$ penalty and the elastic net return the Hodrick-Prescott cycle again, as in the models. The sample to 2024Q4 shows how a squared fit treats one extreme quarter. The skewness of the Hodrick-Prescott cycle moves from \N{us:2019Q4:HP:skew} to \N{us:2024Q4:HP:skew} with the addition of 2020.
+
+The two rules disagree on US GDP as they do across the models. The likelihood rule chooses a quantile of \N{us:2019Q4:lik:chosen_quantile} on the sample to 2019Q4 and \N{us:2024Q4:lik:chosen_quantile} on the sample to 2024Q4. The mode rule chooses the median on both. The two designs from \citet{kim_nelson1999} give a way to weigh this, because both are models of US GDP estimated by the same authors on the same data and they have the length of our sample. In series from their plucking model, the likelihood rule is at 0.8 or above while the mode rule is at the median in \N{joint:kn_pluck:lik80mode50:pct} percent of series. In series from the linear model that happens in \N{joint:kn_clark:lik80mode50:pct} percent. What the rules do on US GDP is about three times as likely under the plucking model as under the linear one. That is weak evidence, and it is evidence between these two models only.
+
+\gap{Not yet in this section: other countries, other series (unemployment, industrial production), and real-time estimates. The earlier tracked run has quasi-real-time revisions and sensitivity to the first observation for the quantile trend (\texttt{results/us\_quasi\_real\_time.csv}, \texttt{us\_sample\_start.csv}); they need to be redone with the estimates of this draft.}
+
+\section{Beyond a fixed filter}
+\label{sec:general}
+
+The results so far point to one limit. The level of the cycle is not identified by a single series without an assumption. The Hodrick-Prescott filter assumes that it is zero, a quantile filter assumes its quantile, and a rule that reads the level from the shape of the distribution is right in some models and wrong in others. What separates a slump from a low trend is the path of the series over time, which a fit function applied quarter by quarter does not use.
+
+A filter can use that path if it is trained on it. In exploratory work we trained a small network to map a window of a series into the cycle at its centre, on series simulated from several families of models, and tested it on a family that it had not seen. It did better than the Hodrick-Prescott filter in most of the families left out and worse in the symmetric New Keynesian family, where it brought a negative level learned from the others. The level that a learned filter reports is the level of its training mix. This restates the identification problem and does not solve it, but it makes the assumption explicit and lets it be a distribution over models in place of a single number.
+
+\gap{This section reports exploratory runs on the stylised versions of the models (\texttt{letter/scratch/learned\_cross\_model.py}) and gives no numbers for that reason. To be done on the published designs of Section \ref{sec:models} with a tracked run, a larger network on whole series, and trend processes that vary across training series. Whether pretrained time-series models can serve as the forecaster inside Hamilton's filter is a further open question.}
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+A filter that separates trend from cycle chooses the centre of the cycle. The four filters in common use choose zero, and the Hodrick-Prescott filter enforces that choice window by window. In models with wage floors, lower bounds, plucking and hysteresis the cycle is not centred on zero, and the filters miss its level by exactly its mean. The norm of the penalty has no part in this. A median fit is a cheap partial repair. An asymmetric fit repairs the level when the level is displaced and creates an error and a spurious skewness when it is not, and the data in one series decide poorly between the two cases. A user of these filters is taking a position on the symmetry of the business cycle, and the position can be stated and varied.
+
+\appendix
+
+\section{Proofs}
+\label{app:proofs}
+
+\paragraph{Proposition \ref{prop:centre}.} Let $\hat{x}$ solve \eqref{eq:family} and let $a$ and $b$ be real numbers. The trend $\hat{x}_t + a + bt$ has the same second differences as $\hat{x}$ and therefore the same penalty. Since $\hat{x}$ is a solution, the function $g(a,b) = \sum_t \rho(\hat{c}_t - a - bt)$ is minimised at $(0,0)$. If $\rho$ is differentiable, the two first-order conditions are $\sum_t \psi(\hat{c}_t) = 0$ and $\sum_t t\,\psi(\hat{c}_t) = 0$. For the check function, $g(a,0)$ is convex and piecewise linear in $a$. Its right derivative at zero is $(1-\tau) N_{\le 0} - \tau N_{>0}$ and its left derivative is $(1-\tau) N_{<0} - \tau N_{\ge 0}$, where $N$ counts the quarters with an estimated cycle in the stated range. A minimum at zero requires the first to be nonnegative and the second nonpositive, which gives $N_{<0} \le \tau T$ and $N_{>0} \le (1-\tau) T$.
+
+\paragraph{Corollary \ref{cor:level}.} With $\psi(u) = 2u$ the first condition is $\sum_t \hat{c}_t = 0$, so the mean of $\hat{c}_t - c_t$ is the mean of $-c_t$.
+
+\paragraph{Proposition \ref{prop:local}.} Let $d_t = \hat{x}_{t+2} - 2\hat{x}_{t+1} + \hat{x}_t$ for $t = 1,\dots,T-2$. The first-order condition of \eqref{eq:family} with respect to $x_t$ is
+\[
+-\psi(\hat{c}_t) + \lambda\left( w_{t} - 2 w_{t-1} + w_{t-2} \right) = 0, \qquad w_t = \varphi'(d_t),
+\]
+with $w_t = 0$ for $t < 1$ and $t > T-2$, since $x_t$ enters $d_t$ with coefficient 1, $d_{t-1}$ with coefficient $-2$ and $d_{t-2}$ with coefficient 1. Summing from $s$ to $e$, the second differences of $w$ telescope to $(w_e - w_{e-1}) - (w_{s-1} - w_{s-2})$. For the Hodrick-Prescott filter $\psi(u) = 2u$ and $w_t = 2 d_t$, so $\sum_{t=s}^{e} \hat{c}_t = \lambda[(d_e - d_{e-1}) - (d_{s-1} - d_{s-2})]$, and $d_t - d_{t-1}$ is the third difference of the trend. With $s = 1$ and $e = T$ both boundary terms are zero, which is the first statement of Proposition \ref{prop:centre}.
+
+\section{Replication notes}
+\label{app:replication}
+
+This appendix lists, for each model, the source used, the points on which the paper's printed parameters do not reproduce its reported numbers, and what is ours.
+
+\paragraph{Dupraz, Nakamura and Steinsson.} Built from the paper and its online appendix at the printed parameters. Three things were learned from the authors' replication files, which we read and did not run. Productivity is simulated as a continuous process and the solution is interpolated between grid points. The calibration targets are moments over whole samples. The simulation values a match at the current wage on a grid defined over the wage of the month before, which differs from the equations of the paper; with that convention the model reproduces the reported moments, and from the equations alone it gives a mean unemployment rate of 6.08 percent in place of 5.7. This reading of the code has not been confirmed with the authors. The natural economy is the one with flexible wages and the same shocks.
+
+\paragraph{Abbritti and Fahr.} Built from the working paper. The elasticity of output to hours is 0.7, as in the text, where the parameter table prints 0.3. Standard deviations are 2 to 6 percent below the reported ones and that of investment is 10 percent below; the skewness of annual output growth is matched. A second design uses a risk-premium shock in the manner of \citet{aiyar_voigts2019}; their mean gap of $-1.02$ is not reproduced ($-0.6$ here), so that design is ours.
+
+\paragraph{Schmitt-Groh\'e and Uribe.} Built from the authors' book slides and online appendix. Their wage grid has a step of 0.64 percent where a wage floor with $\gamma = 0.99$ allows a fall of 1 percent a quarter, so the reported unemployment rates carry a rounding of 1 to 2 points. Our designs use the exact wage. The transition matrix of the exogenous states is our discretisation of their estimated process.
+
+\paragraph{Hills, Nakata and Schmidt.} The reported risky steady state needs a coefficient on inflation of 2 in the rule where the parameter table prints 1.5. The solution depends on the truncation of the grid for the shock, and no equilibrium is found on a grid much wider than theirs.
+
+\paragraph{Guerrieri and Iacoviello.} Four posterior modes in the printed parameter table are fifth percentiles; the values in the authors' files are used. The piecewise-linear solution is our own implementation of the method of \citet{guerrieri_iacoviello2015}. The paper defines no natural output, and the cycle is the deviation of output from its steady state.
+
+\paragraph{Garga and Singh.} Built from the working paper, which has no appendix. The impact responses of their Figure 2 need a coefficient on employment of 0.25 in the rule where the text says 0.5. Their lower-bound experiment as stated is not reproduced. The paper gives no shock variance, and ours puts the economy at the bound in about 10 percent of quarters.
+
+\paragraph{Kim and Nelson.} A statistical model at the estimates of their Table 1 for US GDP, Model 1 for the plucking design and Model 4, the linear model of \citet{clark1987}, for its counterpart. Trend growth at the start of the sample is ours.
+
+\gap{The numbers in this appendix are typed from the change log and are asserted in the test suite, but are not generated by \texttt{make\_paper.py}.}
+
+\section{Tables against the model gap}
+\label{app:gap}
+
+\begin{table}[H]
+\centering
+\caption{The true gap and the error of four filters in published models}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}\input{tables/models_gap}\end{adjustbox}
+\begin{tabnotes}
+As Table \ref{tab:models}, with the gap between output and the natural or potential level of the model as the target.
+\end{tabnotes}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{RMSE of other filters relative to Hodrick-Prescott, against the model gap}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}\input{tables/repairs_gap}\end{adjustbox}
+\begin{tabnotes}
+As Table \ref{tab:repairs}.
+\end{tabnotes}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Rules that choose the quantile from the data, against the model gap}
+\footnotesize
+\begin{adjustbox}{max width=\textwidth}\input{tables/rules_gap}\end{adjustbox}
+\begin{tabnotes}
+As Table \ref{tab:rules}.
+\end{tabnotes}
+\end{table}
+
+\bibliographystyle{ecta}
+\bibliography{references}
+
+\end{document}

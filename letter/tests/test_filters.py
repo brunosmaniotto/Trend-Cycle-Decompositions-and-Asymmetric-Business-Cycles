@@ -733,3 +733,61 @@ def test_repairs_on_us_gdp():
         # the two rules disagree on US GDP: the likelihood rule goes to 0.8 or 0.9, the mode rule stays at the median
         assert x.loc["likelihood rule, upper", "chosen_quantile"] >= 0.8 and x.loc["mode rule, upper", "chosen_quantile"] == 0.5
         assert x.loc["CBO", "mean"] < 0 and x.loc["CBO", "rmse_cbo"] == 0
+
+
+def test_propositions_on_the_centre_of_the_cycle(series):
+    """Propositions 1 and 2 of the paper. For a fit with derivative psi and a squared penalty, psi(cycle)
+    sums to zero and is orthogonal to time, and over any window its sum is lam times the difference of
+    two boundary terms. Checked for the square (HP) and for Huber's function."""
+    T, lam = len(series), 1600.0
+    t = np.arange(1.0, T + 1)
+    k = 1.0
+    for filt, psi in ((lambda y: hp_filter(y, lam), lambda u: 2.0 * u),
+                      (lambda y: huber_hp_filter(y, lam, k), lambda u: 2.0 * np.clip(u, -k, k))):
+        x, c = filt(series)
+        p = psi(c)
+        scale = np.abs(p).sum()
+        assert abs(p.sum()) < 1e-6 * scale and abs((t * p).sum()) < 1e-6 * scale * T
+        d = x[2:] - 2 * x[1:-1] + x[:-2]                  # d[i] is the second difference d_{i+1} of the paper
+        w = np.concatenate([[0.0, 0.0], 2.0 * d, [0.0, 0.0]])   # w[j] is w_{j-1}: zero outside 1..T-2
+        cum = np.concatenate([[0.0], np.cumsum(p)])
+        worst = 0.0
+        for s in range(1, T + 1):
+            for e in range(s, T + 1):
+                left = cum[e] - cum[s - 1]
+                right = lam * ((w[e + 1] - w[e]) - (w[s] - w[s - 1]))
+                worst = max(worst, abs(left - right))
+        assert worst < 1e-5 * scale, worst
+    # HP: the mean of the cycle over a decade is small although the sum of squares is not
+    c = hp_filter(series, lam)[1]
+    means = np.convolve(c, np.ones(40) / 40.0, "valid")
+    assert np.abs(means).max() < 0.5 * c.std()
+
+
+def test_every_number_in_the_paper_comes_from_a_result_file():
+    """paper/make_paper.py resolves every key used in paper.tex, and numbers.tex is what it writes."""
+    import importlib.util
+    import re
+    spec = importlib.util.spec_from_file_location("make_paper", ROOT / "paper" / "make_paper.py")
+    mp = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mp)
+    D = mp.Data()
+    text = (ROOT / "paper" / "paper.tex").read_text()
+    keys = sorted(set(re.findall(r"\\N\{([^}]*)\}", text)))
+    assert len(keys) > 100
+    written = (ROOT / "paper" / "numbers.tex").read_text()
+    for key in keys:
+        assert f"num@{key}\\endcsname{{{D.value(key)}}}" in written, key
+    # two keys against the file they come from
+    rep = pd.read_csv(ROOT / "results" / "repairs" / "summary.csv").set_index(["design", "target", "filter"])
+    assert D.value("rep:dns_pi2:trend:q95:vs_hp") == f"{rep.loc[('dns_pi2', 'trend', 'qHP95'), 'vs_hp']:.2f}"
+    assert D.value("rep:dns_pi2:trend:HP:level_share:pct") == f"{100 * rep.loc[('dns_pi2', 'trend', 'HP'), 'level_share']:.0f}"
+    # statements of the text that name a quantile: the best fixed quantile by design
+    best = {}
+    for d in mp.SKEWED + mp.OTHER:
+        q = rep.loc[(d, "trend")]
+        q = q[q.index.str.startswith("qHP") & q.index.str[3:].isin(["50", "65", "80", "90", "95"])]["vs_hp"]
+        best[d] = q.idxmin()[3:]
+    assert best["dns_pi2"] == best["sgu_g99"] == "95" and best["af_av"] == best["gs_elb"] == "65"
+    assert all(best[d] == "50" for d in mp.OTHER + ("hns_elb",))
+    assert sum(v == "50" for v in best.values()) == 7
