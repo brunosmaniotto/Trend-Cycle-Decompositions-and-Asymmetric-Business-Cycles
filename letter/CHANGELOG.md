@@ -942,3 +942,54 @@ policy rule; no Hamilton, band-pass or unobserved-components filter on
 simulated data; no test of asymmetry; mean gap -1.08 before and -0.46 after a
 correction for uncertainty. The positioning paragraph was rewritten to match,
 and the open-point box on the unread article was removed.
+
+## Draft 6: other trends, the level removed, three more filters, vintages and the G7
+
+Four additions asked for by the referee report on draft 4 and agreed on
+13 December. No earlier result changed. `paper/paper.pdf` is draft 6, 46 pages.
+
+1. **Other trends for the structural designs** (`qhp/modeltrend.py`,
+   `results/modeltrend/`, Appendix E.1, Table "The structural designs on four
+   trends"). The model's series are kept and the trend added to them is
+   replaced: the paper's trend on its own seeds (reproduces the stored series
+   to 2e-5), the same process on fresh seeds, a random walk with drift, a
+   straight line. 15 designs, 500 series, four filters. The mean error is the
+   mean of the cycle with the sign changed on every trend (largest distance
+   0.03). HP has the lowest RMSE in 9 / 10 / 5 / 0 of the 15 designs on the
+   four trends and the unobserved-components model in all 15 on a line;
+   Hamilton has the highest in every design on every trend. On a random walk
+   the HP cycle is less skewed (plucking at 2 percent: -1.33 against -1.63).
+2. **Errors with the level removed.** Every table of ratios to HP has a
+   second panel or columns with the mean error taken out (`vs_hp_c` in
+   `paper/make_paper.py`). The median trend's gain in the wage-floor models
+   and the statistical plucking model is level; the best quantile in the
+   plucking model at 2 percent goes from 0.60 to 0.85 of HP.
+3. **Three more filters** (`qhp/morefilters.py`, `results/morefilters/`,
+   Appendix E.2): the Beveridge-Nelson filter of Kamber, Morley and Wong
+   (2018), the boosted HP filter of Phillips and Shi (2021), the modified
+   Hamilton filter of Quast and Wolters (2022), on all 49 designs. All three
+   centre the cycle on zero. RMSE relative to HP: 1.02 to 1.84, 0.92 to 1.21
+   (below one only in four Markov-switching designs), 1.07 to 2.45. Share of
+   the true skewness kept in the skewed designs, on average: HP 65 percent,
+   boosted 54, Beveridge-Nelson 29, modified Hamilton 25. Check: on US GDP to
+   2016Q2 the code chooses the signal-to-noise ratio 0.24 that Kamber et al.
+   report. The boosted filter's stopping rule follows the authors' R function
+   as we read it and was not run against R. The step of the search for the
+   ratio (0.01) is ours.
+4. **US GDP on the data of the time** (`qhp/usvintages.py`,
+   `data/us_gdp_vintages.csv`, Section 10.2). First-release vintages from
+   ALFRED for 1991Q4 to 2019Q4. HP revision 1.15 (filter alone 1.20, data
+   alone 0.44); Hamilton 0.76 (0.60 and 0.85); quantile 0.8 keeps a lower
+   ratio of revision to signal than HP (0.84 against 1.08).
+5. **The diagnostic on the G7** (`qhp/countries.py`, `data/g7_gdp_oecd.csv`,
+   `results/asymtest/countries.csv`, Section 10.3). From 1961Q1. To 2019Q4 the
+   gap rejects symmetry in no country at 10 percent, the US included (the
+   evidence in the sample from 1949 does not appear from 1961); the UK
+   rejects with the triples statistic on the positive side; French skewness
+   (-1.96) is one quarter, 1968Q2. To 2026Q3 the gap rejects for Canada only.
+   The paper says this plainly.
+
+Tests: five new ones (`three_more_filters`, `published_designs_on_other_trends`,
+`errors_with_the_level_removed`, `diagnostic_on_the_g7`, `us_vintages`); the
+whole suite, 58 tests, passes in under a minute. `results/cache/` (model
+draws reused by `modeltrend`) is not tracked and is rebuilt by the run.

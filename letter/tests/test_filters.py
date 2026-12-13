@@ -1002,3 +1002,145 @@ def test_asymmetry_diagnostic():
         assert min(r.loc[(d, st), "reject_wild"] for d in ("vol_break_k100", "vol_garch_k100", "fat_tails_k100", "plain_k100")) > 0.4, st
     symw = sym[sym["reject_wild"].notna()]
     assert symw["design"].nunique() >= 15 and symw["reject_wild"].max() < 0.10 and 0.035 < symw["reject_wild"].mean() < 0.065
+
+
+def test_three_more_filters(us):
+    """qhp/morefilters.py: each filter against its definition, the Kamber-Morley-Wong ratio against the value its
+    authors report for US GDP, and the stored run."""
+    from qhp import morefilters as F
+    from qhp.hamilton import hamilton_filter
+    rng = np.random.default_rng(3)
+    y = np.cumsum(0.8 + np.cumsum(0.04 * rng.standard_normal(240))) + np.convolve(rng.standard_normal(250), np.ones(11) / 3, "valid")
+    # Quast and Wolters: the mean of nine Hamilton residuals, first defined in quarter 15
+    qw = F.quast_wolters(y)
+    assert np.isnan(qw[:15]).all() and np.isfinite(qw[15:]).all()
+    assert np.allclose(qw[15:], np.mean([hamilton_filter(y, h, 4)[1][15:] for h in range(4, 13)], axis=0))
+    # boosted HP: the pass kept is the one before the criterion first rises; one pass is the HP filter
+    IS, tr_B, tr_IS = F._bhp_setup(y.size, 1600.0, 100)
+    assert np.allclose(IS @ y, hp_filter(y, 1600.0)[1], atol=1e-7) and abs(tr_B[0] - (y.size - tr_IS)) < 1e-8
+    c, m = F.boosted_hp(y)
+    ic = lambda r: np.linalg.matrix_power(IS, r).dot(y).var() / (IS @ y).var() + np.log(y.size) / tr_IS * tr_B[r - 1]
+    assert m >= 1 and ic(m + 1) > ic(m) and all(ic(r + 1) <= ic(r) for r in range(1, m))
+    assert np.allclose(c, np.linalg.matrix_power(IS, m) @ y, atol=1e-6) and abs(c.sum()) < 1e-6
+    # Beveridge-Nelson filter: the restricted coefficients sum to 1 - 1/sqrt(delta), the cycle is the long-horizon
+    # forecast of the fall in output, and the ratio chosen on US GDP to 2016Q2 is the 0.24 of the paper
+    x = np.diff(y) - np.diff(y).mean()
+    phi, cyc, v = F._bn_fit(x, 12, 0.3, 1.0)
+    assert abs(phi.sum() - (1 - 1 / np.sqrt(0.3))) < 1e-10
+    xp = np.concatenate([np.zeros(12), x])
+    t = 100
+    path, state = [], list(xp[12 + t - 11: 12 + t + 1][::-1])
+    for _ in range(4000):
+        nxt = float(np.dot(phi, state[:12]))
+        path.append(nxt)
+        state = [nxt] + state[:11]
+    assert abs(cyc[t] + sum(path)) < 1e-6
+    assert np.isnan(F.bn_filter(y)[0][0])
+    d = pd.read_csv(ROOT / "data" / "us_gdp_cbo.csv", index_col=0, parse_dates=True)
+    assert abs(F.bn_filter(100.0 * np.log(d.loc[:"2016-06-30", "gdpc1"].to_numpy()))[1] - 0.24) < 0.011
+    # the stored run: 49 designs; every one of the three centres its cycle on zero and keeps less of the skewness than HP
+    s = pd.read_csv(ROOT / "results" / "morefilters" / "summary.csv")
+    assert s["design"].nunique() == 49 and (s["n"] == 500).all()
+    tr = s[s["target"] == "trend"].set_index(["design", "filter"])
+    new = tr[tr.index.get_level_values("filter").isin(["BN", "bHP", "QW"])]
+    assert (new["mean_err"] + new["mean_true"]).abs().max() < 0.06
+    for d_ in ("kappa_k100", "dns_pi2", "sgu_g99", "kn_pluck"):
+        for f in ("BN", "bHP", "QW"):
+            assert abs(tr.loc[(d_, f), "skew_est"]) < abs(tr.loc[(d_, "HP"), "skew_est"]), (d_, f)
+    # statements of the text: the boosted filter is below HP only in Markov-switching designs, the other two nowhere
+    x = tr["rmse"].unstack("filter")
+    assert not (x["BN"] < x["HP"]).any() and not (x["QW"] < x["HP"]).any()
+    assert all(d_.startswith("ms_") for d_ in x.index[x["bHP"] < x["HP"]])
+    # HP and Hamilton on this sample are the filters of the main run
+    old = pd.read_csv(ROOT / "results" / "sim" / "summary.csv").set_index(["design", "filter"])
+    assert abs(tr.loc[("kappa_k100", "Hamilton"), "skew_est"] - old.loc[("kappa_k100", "Hamilton"), "skew_est"]) < 0.03
+
+
+def test_published_designs_on_other_trends():
+    """qhp/modeltrend.py: with the paper's trend the run reproduces the model section series by series; the level
+    error is minus the mean of the cycle on every trend."""
+    from qhp import modeltrend as T
+    assert len(T.designs()) == 15
+    a = T.new_trend("i2s", 304, 3)
+    assert np.array_equal(a, T.new_trend("i2s", 304, 3)) and not np.allclose(np.diff(a, 2), 0)
+    assert np.allclose(np.diff(T.new_trend("linear", 304, 0), 2), 0) and np.diff(T.new_trend("rw", 304, 3), 2).std() > 0.5
+    for d in ("hns_elb", "sgu_g99"):
+        new = pd.read_csv(ROOT / "results" / "modeltrend" / f"raw_{d}.csv.gz")
+        assert len(new) == 500 * 4 * 2 * 4
+        old = pd.read_csv(ROOT / "results" / "models" / f"raw_{d}.csv")
+        j = new[new["trend_kind"] == "i2"].merge(old, on=["rep", "target", "filter"], suffixes=("", "_old"))
+        assert len(j) == 500 * 4 * 2
+        for c in ("rmse", "mean_err", "skew_est", "end_err"):
+            assert np.nanmax(np.abs(j[c] - j[c + "_old"])) < 2e-5, (d, c)
+    s = pd.read_csv(ROOT / "results" / "modeltrend" / "summary.csv")
+    assert s["design"].nunique() == 15 and set(s["trend_kind"]) == set(T.TRENDS)
+    tr = s[s["target"] == "trend"]
+    assert (tr["mean_err"] + tr["mean_true"]).abs().max() < 0.12
+    hp = tr[tr["filter"] == "HP"]
+    assert (hp["mean_err"] + hp["mean_true"]).abs().max() < 0.02
+    # statements of the text: Hamilton's filter has the highest RMSE in every design on every trend, and is not below
+    # HP in any; the HP error rises on a random walk in every design
+    r = tr.pivot_table(index=["design", "trend_kind"], columns="filter", values="rmse")
+    assert (r.idxmax(axis=1) == "Hamilton").all() and (r["Hamilton"] > r["HP"]).all()
+    h = r["HP"].unstack("trend_kind")
+    assert (h["rw"] > h["i2"]).all()
+
+
+def test_errors_with_the_level_removed():
+    """A cycle moved by a constant has the error of the original once the mean error is removed."""
+    s = pd.read_csv(ROOT / "results" / "repairs" / "summary.csv").set_index(["design", "target", "filter"])
+    for d in ("dns_pi2", "sgu_g99", "gi_lin"):
+        for q in ("65", "80", "90", "95"):
+            assert abs(s.loc[(d, "trend", f"HP+shift{q}"), "sd_err"] - s.loc[(d, "trend", "HP"), "sd_err"]) < 1e-3
+        x = s.loc[(d, "trend", "qHP80")]
+        assert x["sd_err"] <= x["rmse"] + 1e-9
+
+
+def test_diagnostic_on_the_g7():
+    from qhp import countries as C
+    d = pd.read_csv(ROOT / "data" / "g7_gdp_oecd.csv", index_col=0)
+    assert list(d.columns) == list(C.G7) and d.loc["1961Q1":].notna().all().all() and (d.loc["1961Q1":] > 0).all().all()
+    us_ = pd.read_csv(ROOT / "data" / "us_gdp_cbo.csv", index_col=0, parse_dates=True)
+    a = np.diff(np.log(us_.loc["1961-03-31":"2019-12-31", "gdpc1"].to_numpy()))
+    b = np.diff(np.log(d.loc["1961Q1":"2019Q4", "USA"].to_numpy()))
+    assert np.abs(a - b).max() < 1e-6
+    r = pd.read_csv(ROOT / "results" / "asymtest" / "countries.csv")
+    assert len(r) == 7 * 2 * 2 * 3 and set(r["country"]) == set(C.G7) and r["sample_end"].nunique() == 2
+    assert r["p_two_sided"].between(0.001, 1.0).all() and r["p_deep_slumps"].between(0.001, 1.0).all()
+    # the statistic does not depend on the bootstrap
+    v = r.pivot_table(index=["country", "sample_end", "stat"], columns="null", values="value")
+    assert np.allclose(v["wild"], v["resampled"])
+    # the US rows agree in sign with the US section, which uses a longer sample
+    u = r[(r["country"] == "USA") & (r["sample_end"] == "2019Q4") & (r["null"] == "wild")].set_index("stat")["value"]
+    assert u["skew_hp"] < 0 and u["l1l2"] < 0
+    # statements of the text: to 2019Q4 the gap rejects in no country at 10 percent, to the last quarter only for Canada at 5
+    w = r[(r["null"] == "wild") & (r["stat"] == "l1l2")].set_index(["sample_end", "country"])["p_two_sided"]
+    assert (w.loc["2019Q4"] > 0.10).all()
+    last = w.loc[sorted(r["sample_end"].unique())[-1]]
+    assert list(last[last <= 0.05].index) == ["CAN"]
+    # the skewness of the French cycle is one quarter, 1968Q2
+    from scipy.stats import skew
+    y = 100.0 * np.log(d.loc["1961Q1":"2019Q4", "FRA"])
+    c = hp_filter(y.to_numpy(), 1600.0)[1]
+    i = int(np.argmin(c))
+    assert y.index[i] == "1968Q2" and skew(c) < -1.5 and abs(skew(np.delete(c, i))) < 0.2
+
+
+def test_us_vintages():
+    from qhp import usvintages as V
+    v = V.vintages()
+    assert min(v) == "1991Q4" and max(v) == "2019Q4" and len(v) == 113
+    starts = pd.Series([s.index[0] for _, s in v.values()]).value_counts()
+    assert starts.get("1947Q1", 0) == 101 and starts.sum() - starts.get("1947Q1", 0) == 12
+    for end, (vdate, s) in v.items():
+        assert s.index[-1] == end and s.notna().all() and (s > 0).all()
+        q = pd.Period(end, freq="Q")
+        lag = (pd.Timestamp(vdate) - q.end_time.normalize()).days
+        assert 20 <= lag <= 95, (end, vdate)                   # first release: within three months of the quarter's end
+    t = pd.read_csv(ROOT / "results" / "us" / "us_vintages.csv").set_index("estimate")
+    assert t["n"].iloc[0] == 101
+    # the three revisions add up series by series, so their means do
+    assert np.allclose(t["mean_total"], t["mean_filter"] + t["mean_data"], atol=2e-4)
+    # on the same end dates the filter part is what usrealtime.py measures on its own windows (which start in 1949)
+    g = pd.read_csv(ROOT / "results" / "us" / "us_vintages_gaps.csv", index_col=0)
+    assert np.corrcoef(g["quasi: HP"], g["rt: HP"])[0, 1] > 0.5

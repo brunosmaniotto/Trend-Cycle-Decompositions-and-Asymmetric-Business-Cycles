@@ -129,6 +129,9 @@ LUS = {"CBO": "CBO", "HP": "HP", "all": "learned, all", "sym": "learned, symmetr
 SKEWED = ("dns_pi2", "dns_pi3", "dns_pi4", "af_av", "hns_elb", "sgu_g99", "sgu_g98", "sgu_g96", "gs_elb", "gs_high",
           "kn_pluck")
 OTHER = ("af_base", "hns_free", "gi_occ", "gi_lin", "gs_free", "kn_clark")
+MTGROUP = {"skewed": tuple(d for d in SKEWED if not d.startswith("kn")), "other": tuple(d for d in OTHER if not d.startswith("kn"))}
+MTGROUP["all"] = MTGROUP["skewed"] + MTGROUP["other"]
+G7LAB = dict(USA="United States", JPN="Japan", DEU="Germany", FRA="France", GBR="United Kingdom", ITA="Italy", CAN="Canada")
 HIGH = ("dns_pi2", "dns_pi3", "dns_pi4", "sgu_g99", "sgu_g98", "sgu_g96", "gs_high", "kn_pluck")   # best fixed quantile 0.8 or more
 
 
@@ -152,11 +155,20 @@ def local_centring(n=200):
     return d
 
 
+def centred_ratio(df, level):
+    """RMSE with the mean error removed, sqrt(rmse^2 - mean_err^2), relative to the same for HP."""
+    c = np.sqrt((df["rmse"] ** 2 - df["mean_err"] ** 2).clip(lower=0.0))
+    return c / c.xs("HP", level=level).reindex(df.index.droplevel(level)).to_numpy()
+
+
 class Data:
     def __init__(self):
         self.sim = pd.read_csv(RES / "sim" / "summary.csv").set_index(["design", "filter"]).sort_index()
         self.mod = pd.read_csv(RES / "models" / "summary.csv").set_index(["design", "target", "filter"]).sort_index()
         self.rep = pd.read_csv(RES / "repairs" / "summary.csv").set_index(["design", "target", "filter"]).sort_index()
+        # the same ratio with the mean error of each estimate removed: s.d. of the error relative to that of HP
+        hp = self.rep.xs("HP", level="filter")["sd_err"]
+        self.rep["vs_hp_c"] = self.rep["sd_err"] / hp.reindex(self.rep.index.droplevel("filter")).to_numpy()
         self.rules = pd.read_csv(RES / "repairs" / "rules.csv").set_index(["design", "rule"]).sort_index()
         self.us = pd.read_csv(RES / "us" / "us_repairs.csv").set_index(["sample", "gap"]).sort_index()
         feas = pd.read_csv(RES / "feasible_i2_T304.csv")
@@ -168,14 +180,23 @@ class Data:
         self.rtrule = pd.read_csv(RES / "us" / "us_realtime_rules.csv").set_index("rule")
         f = RES / "learned" / "summary.csv"
         self.lrn = pd.read_csv(f).set_index(["design", "estimate"]).sort_index() if f.exists() else None
+        if self.lrn is not None:      # per series, the s.d. of the error is sqrt(rmse^2 - mean error^2)
+            raw = pd.read_csv(RES / "learned" / "raw.csv.gz")
+            raw["sd_err"] = np.sqrt((raw["rmse"] ** 2 - raw["mean_err"] ** 2).clip(lower=0.0))
+            sd = raw.groupby(["design", "estimate"])["sd_err"].mean()
+            self.lrn["vs_hp_c"] = (sd / sd.xs("HP", level="estimate").reindex(sd.index.droplevel("estimate")).to_numpy()).reindex(self.lrn.index)
         self.lus = pd.read_csv(RES / "learned" / "us.csv").set_index("estimate") if f.exists() else None
         f = RES / "learned" / "end_summary.csv"
         self.lend_all = pd.read_csv(f) if f.exists() else None
         self.lend = self.lend_all[self.lend_all["seed"] == 0].set_index(["scope", "design", "estimate"]).sort_index() if f.exists() else None
+        if self.lend is not None:
+            self.lend["vs_hp_c"] = centred_ratio(self.lend, "estimate")
         self.lendus_all = pd.read_csv(RES / "learned" / "end_us.csv") if f.exists() else None
         self.lendus = self.lendus_all[self.lendus_all["seed"] == 0].set_index("estimate") if f.exists() else None
         f = RES / "realtime" / "summary.csv"
         self.end = pd.read_csv(f).set_index(["design", "target", "filter"]).sort_index() if f.exists() else None
+        if self.end is not None:      # at the last quarter the level is the mean error across series
+            self.end["vs_hp_c"] = centred_ratio(self.end, "filter")
         self.kn = {"m1": moments(KNParams()), "m4": moments(KNParams.model4())}
         a = pd.read_csv(RES / "asymtest" / "summary.csv")
         self.asy_all = a.set_index(["T", "design", "stat"]).sort_index()
@@ -190,6 +211,18 @@ class Data:
         self.asychk = {k: pd.read_csv(RES / "asymtest" / f"check_full_bootstrap_{k}.csv").set_index(["design", "stat"]) for k in ("sim", "pub")}
         self.asylrn = pd.read_csv(RES / "asymtest" / "learn_calibrated.csv").set_index(["mix", "design"])
         self.asygroups = pd.read_csv(RES / "asymtest" / "learn_groups.csv", index_col=0)
+        self.mt = pd.read_csv(RES / "modeltrend" / "summary.csv").set_index(["design", "trend_kind", "target", "filter"]).sort_index()
+        self.mf = pd.read_csv(RES / "morefilters" / "summary.csv").set_index(["design", "target", "filter"]).sort_index()
+        self.mfus = pd.read_csv(RES / "morefilters" / "us_check.csv").set_index("sample_end")
+        self.vt = pd.read_csv(RES / "us" / "us_vintages.csv").set_index("estimate")
+        g = pd.read_csv(RES / "asymtest" / "countries.csv")
+        self.g7_last = sorted(g["sample_end"].unique())[-1]
+        self.g7 = g.set_index(["sample_end", "country", "null", "stat"]).sort_index()
+
+    def mfgroup(self, name):
+        sim = sorted({d for d, s in zip(self.mf.index.get_level_values("design"), self.mf["source"]) if s == "sim"})
+        return {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER, "sim": sim,
+                "everything": sim + list(SKEWED + OTHER)}[name]
 
     def joint(self, design, name):
         r = pd.read_csv(RES / "repairs" / f"rules_{design}.csv")
@@ -263,6 +296,63 @@ class Data:
             ds = [d for d in self.asy_groups[p[1]] if (d, "ald") in self.asy.index]
             x = [self.asy.loc[(d, p[2]), "reject"] for d in ds]
             v = {"mean": np.mean, "min": np.min, "max": np.max, "n": len}[p[3]](x)
+        elif kind == "mt":         # mt:<design>:<trend>:<target>:<filter>:<column>
+            v = self.mt.loc[(p[1], p[2], p[3], FOUR[p[4]]), p[5]]
+        elif kind == "mtrange":    # mtrange:<trend>:<filter>:<skewed|other|all>:<min|max>:<column>, deviation from trend
+            x = [self.mt.loc[(d, p[1], "trend", FOUR[p[2]]), p[5]] for d in MTGROUP[p[3]]]
+            v = min(x) if p[4] == "min" else max(x)
+        elif kind == "mtstat":     # counts and checks over the fifteen designs of the trend experiment
+            m = self.mt.xs("trend", level="target")
+            if p[1] == "n":
+                v = m.index.get_level_values("design").nunique()
+            elif p[1] == "reps":
+                v = m["n"].max()
+            elif p[1] == "meanerr_disc":      # largest distance of a mean error from minus the mean of the cycle, all trends and filters
+                v = (m["mean_err"] + m["mean_true"]).abs().max()
+            elif p[1] == "repro":             # largest difference from the main run on the same series (trend i2), HP RMSE
+                raw = pd.concat([pd.read_csv(RES / "modeltrend" / f"raw_{d}.csv.gz").query("trend_kind == 'i2' and target == 'trend'")
+                                 for d in MTGROUP["all"]])
+                old = pd.concat([pd.read_csv(RES / "models" / f"raw_{d}.csv").query("target == 'trend'") for d in MTGROUP["all"]])
+                j = raw.merge(old, on=["design", "rep", "filter"], suffixes=("", "_old"))
+                v = (j["rmse"] - j["rmse_old"]).abs().max()
+            else:                             # mtstat:<hp_best|ham_worst|uc_best>:<trend>: number of designs
+                r = m["rmse"].unstack("filter").xs(p[2], level="trend_kind")
+                v = {"hp_best": (r.idxmin(axis=1) == "HP").sum(), "ham_worst": (r.idxmax(axis=1) == "Hamilton").sum(),
+                     "uc_best": (r.idxmin(axis=1) == "UC").sum()}[p[1]]
+        elif kind == "mf":         # mf:<design>:<target>:<filter>:<column>
+            v = self.mf.loc[(p[1], p[2], p[3]), p[4]]
+        elif kind == "mfrange":    # mfrange:<filter>:<skewed|other|all|sim|simskw>:<min|max>:<column>, deviation from trend
+            x = [self.mf.loc[(d, "trend", p[1]), p[4]] for d in self.mfgroup(p[2])]
+            v = min(x) if p[3] == "min" else max(x)
+        elif kind == "mfstat":
+            m = self.mf.xs("trend", level="target")
+            if p[1] == "meanerr_disc":        # the three new filters, all designs
+                x = m[m.index.get_level_values("filter").isin(["BN", "bHP", "QW"])]
+                v = (x["mean_err"] + x["mean_true"]).abs().max()
+            elif p[1] == "n":
+                v = m.index.get_level_values("design").nunique()
+            elif p[1] == "reps":
+                v = m["n"].max()
+            elif p[1] == "below_hp":          # mfstat:below_hp:<filter>:<column>: designs in which the filter is below HP on that column
+                x = m[p[3]].unstack("filter")
+                v = (x[p[2]] < x["HP"]).sum()
+            elif p[1] == "skew_kept":         # mfstat:skew_kept:<filter>:<min|max>: estimated over true skewness, designs with true skewness below -0.25
+                x = m[m["skew_true"] <= -0.25]
+                x = (x["skew_est"] / x["skew_true"]).xs(p[2], level="filter")
+                v = x.min() if p[3] == "min" else x.max() if p[3] == "max" else x.mean()
+            else:
+                raise KeyError(key)
+        elif kind == "mfus":
+            v = self.mfus.loc[p[1], p[2]]
+        elif kind == "vt":         # vt:<estimate>:<column>, US real GDP on first-release vintages
+            v = self.vt.loc[{"Ham": "Hamilton", "UC": "UC"}.get(p[1], EST.get(p[1], p[1])), p[2]]
+        elif kind == "g7":         # g7:<sample 2019Q4|last>:<country>:<null>:<stat>:<column>
+            v = self.g7.loc[(self.g7_last if p[1] == "last" else p[1], p[2], p[3], p[4]), p[5]]
+        elif kind == "g7count":    # g7count:<sample>:<null>:<stat>:<column>:<threshold>: countries with a p-value at or below it
+            x = self.g7.loc[self.g7_last if p[1] == "last" else p[1]].xs(p[2], level="null").xs(p[3], level="stat")[p[4]]
+            v = (x <= float(p[5])).sum() if p[5] != "neg" else (x < 0).sum()
+        elif kind == "g7n":
+            v = self.g7.loc[(self.g7_last if p[1] == "last" else p[1], "USA", "wild", "l1l2"), "n"]
         elif kind == "range":      # range:<target>:<estimate>:<skewed|other|all>:<min|max>
             group = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER}[p[3]]
             x = [self.rep.loc[(d, p[1], EST[p[2]]), p[5] if len(p) > 5 else "vs_hp"] for d in group]
@@ -474,6 +564,14 @@ def tables(D):
             rows.append([LABEL[d]] + [f2(x.loc[n, "vs_hp"]) for n in ("qHP50", "Huber", "sq-abs", "elastic net", "abs-abs", "abs-abs 300")]
                         + [f"0.{best[3:]}", f2(q.min()), f2(x.loc["HP+shift" + best[3:], "vs_hp"]) if best != "qHP50" else f2(1.0),
                            f2(x.loc["qHP80", "vs_hp"])])
+        rows = ["\\multicolumn{11}{l}{\\textit{A. RMSE relative to Hodrick-Prescott}} \\\\\n"] + rows + ["\\addlinespace\n",
+                "\\multicolumn{11}{l}{\\textit{B. The same with the mean error of each estimate removed}} \\\\\n"]
+        for d in order:
+            x = D.rep.loc[(d, target)]
+            best = x[x.index.str.startswith("qHP")]["vs_hp"].idxmin()
+            rows.append([LABEL[d]] + [f2(x.loc[n, "vs_hp_c"]) for n in ("qHP50", "Huber", "sq-abs", "elastic net", "abs-abs", "abs-abs 300")]
+                        + [f"0.{best[3:]}", f2(x.loc[best, "vs_hp_c"]), f2(x.loc["HP+shift" + best[3:], "vs_hp_c"]) if best != "qHP50" else f2(1.0),
+                           f2(x.loc["qHP80", "vs_hp_c"])])
         write_table(f"repairs_{target}", "Design & Median & Huber & $\\ell_1$ pen. & El. net & Abs.-abs. & Abs.-abs. 300 & $\\tau^*$ & Quantile $\\tau^*$ & Shift $\\tau^*$ & Quantile 0.8",
                     rows, "lrrrrrrrrrr")
         # rules
@@ -482,12 +580,14 @@ def tables(D):
             x = D.rep.loc[(d, target)]
             rows.append([LABEL[d], f2(x.loc["likelihood rule, upper", "vs_hp"]), f2(x.loc["mode rule, upper", "vs_hp"]),
                          f2(x.loc["oracle, upper", "vs_hp"]),
+                         f2(x.loc["likelihood rule, upper", "vs_hp_c"]), f2(x.loc["mode rule, upper", "vs_hp_c"]),
+                         f2(x.loc["oracle, upper", "vs_hp_c"]),
                          f"{100 * x.loc['likelihood rule, upper', 'better_than_hp']:.0f}", f"{100 * x.loc['mode rule, upper', 'better_than_hp']:.0f}",
                          f"{100 * (1 - D.rules.loc[(d, 'tau_fit_upper'), '0.5']):.0f}", f"{100 * (1 - D.rules.loc[(d, 'tau_mode_upper'), '0.5']):.0f}",
                          f2(D.rules.loc[(d, "tau_fit_upper"), "mean"]), f2(D.rules.loc[(d, "tau_mode_upper"), "mean"]),
                          f2(D.rules.loc[(d, f"tau_best_upper_{target}"), "mean"])])
-        write_table(f"rules_{target}", " & \\multicolumn{3}{c}{RMSE relative to HP} & \\multicolumn{2}{c}{Better than HP} & \\multicolumn{2}{c}{Off the median} & \\multicolumn{3}{c}{Mean quantile} \\\\\n\\cmidrule(lr){2-4}\\cmidrule(lr){5-6}\\cmidrule(lr){7-8}\\cmidrule(lr){9-11}\nDesign & Likelihood & Mode & Best & Likelihood & Mode & Likelihood & Mode & Likelihood & Mode & Best",
-                    rows, "lrrrrrrrrrr")
+        write_table(f"rules_{target}", " & \\multicolumn{3}{c}{RMSE relative to HP} & \\multicolumn{3}{c}{Mean error removed} & \\multicolumn{2}{c}{Better than HP} & \\multicolumn{2}{c}{Off the median} & \\multicolumn{3}{c}{Mean quantile} \\\\\n\\cmidrule(lr){2-4}\\cmidrule(lr){5-7}\\cmidrule(lr){8-9}\\cmidrule(lr){10-11}\\cmidrule(lr){12-14}\nDesign & Likelihood & Mode & Best & Likelihood & Mode & Best & Likelihood & Mode & Likelihood & Mode & Likelihood & Mode & Best",
+                    rows, "lrrrrrrrrrrrrr")
     # US GDP
     rows = []
     for sample in ("2019Q4", "2024Q4"):
@@ -560,6 +660,13 @@ def more_tables(D):
         e = D.end.loc[(d, "trend")]
         rows.append([LABEL[d], f2(D.rep.loc[(d, "trend", "HP"), "rmse"]), f2(e.loc["HP", "rmse"]), f2(e.loc["HP", "mean_err"])]
                     + [f2(e.loc[n, "vs_hp"]) for n in ("Hamilton", "UC", "qHP50", "qHP80", "likelihood rule, upper", "mode rule, upper")])
+    rows = ["\\multicolumn{10}{l}{\\textit{A. RMSE}} \\\\\n"] + rows + ["\\addlinespace\n",
+            "\\multicolumn{10}{l}{\\textit{B. With the mean error of each estimate removed}} \\\\\n"]
+    for d in [x["id"] for x in R.designs()]:
+        e = D.end.loc[(d, "trend")]
+        c = np.sqrt(e.loc["HP", "rmse"] ** 2 - e.loc["HP", "mean_err"] ** 2)
+        rows.append([LABEL[d], "", f2(c), ""]
+                    + [f2(e.loc[n, "vs_hp_c"]) for n in ("Hamilton", "UC", "qHP50", "qHP80", "likelihood rule, upper", "mode rule, upper")])
     write_table("realtime_trend", " & \\multicolumn{3}{c}{HP} & \\multicolumn{6}{c}{RMSE at the last quarter relative to HP} \\\\\n"
                 "\\cmidrule(lr){2-4}\\cmidrule(lr){5-10}\n"
                 "Design & Interior & Last quarter & Mean error & Hamilton & UC & Median & Quantile 0.8 & Likelihood & Mode", rows, "lrrrrrrrrr")
@@ -573,6 +680,11 @@ def learned_tables(D):
         x = D.lrn.loc[d]
         rows.append([LABEL[d]] + [f2(x.loc[LRN[k], "vs_hp"]) for k in ("lik", "mode", "best", "all", "out", "sym", "skw")]
                     + [f2(x.loc[LRN[k], "mean_err"]) for k in ("HP", "all", "out", "sym", "skw")])
+    rows = ["\\multicolumn{13}{l}{\\textit{A. RMSE relative to Hodrick-Prescott, and mean error}} \\\\\n"] + rows + ["\\addlinespace\n",
+            "\\multicolumn{13}{l}{\\textit{B. RMSE relative to Hodrick-Prescott with the mean error of each estimate removed}} \\\\\n"]
+    for d in [x["id"] for x in R.designs()]:
+        x = D.lrn.loc[d]
+        rows.append([LABEL[d]] + [f2(x.loc[LRN[k], "vs_hp_c"]) for k in ("lik", "mode", "best", "all", "out", "sym", "skw")] + [""] * 5)
     write_table("learned", " & \\multicolumn{3}{c}{Quantile trends} & \\multicolumn{4}{c}{Learned filter, trained on} & \\multicolumn{5}{c}{Mean error} \\\\\n"
                 "\\cmidrule(lr){2-4}\\cmidrule(lr){5-8}\\cmidrule(lr){9-13}\n"
                 "Design & Likelihood & Mode & Best & All & Others & Symmetric & Skewed & HP & All & Others & Symmetric & Skewed", rows, "lrrrrrrrrrrrr")
@@ -592,6 +704,12 @@ def learned_tables(D):
         a, b = D.lend.loc[("four dates", d)], D.lend.loc[("last", d)]
         rows.append([LABEL[d]] + [f2(a.loc[LEND[k], "vs_hp"]) for k in ("all", "out")] + [f2(a.loc[LEND[k], "mean_err"]) for k in ("HP", "all", "out")]
                     + [f2(b.loc[LEND[k], "vs_hp"]) for k in ("all", "out", "lik", "q80", "UC")])
+    rows = ["\\multicolumn{11}{l}{\\textit{A. RMSE relative to Hodrick-Prescott, and mean error}} \\\\\n"] + rows + ["\\addlinespace\n",
+            "\\multicolumn{11}{l}{\\textit{B. RMSE relative to Hodrick-Prescott with the mean error of each estimate removed}} \\\\\n"]
+    for d in [x["id"] for x in R.designs()]:
+        a, b = D.lend.loc[("four dates", d)], D.lend.loc[("last", d)]
+        rows.append([LABEL[d]] + [f2(a.loc[LEND[k], "vs_hp_c"]) for k in ("all", "out")] + [""] * 3
+                    + [f2(b.loc[LEND[k], "vs_hp_c"]) for k in ("all", "out", "lik", "q80", "UC")])
     write_table("learned_end", " & \\multicolumn{5}{c}{Four end dates} & \\multicolumn{5}{c}{Last quarter of the full sample, RMSE relative to HP} \\\\\n"
                 "\\cmidrule(lr){2-6}\\cmidrule(lr){7-11}\n"
                 " & \\multicolumn{2}{c}{RMSE relative to HP} & \\multicolumn{3}{c}{Mean error} & \\multicolumn{2}{c}{Learned} & & & \\\\\n"
@@ -686,6 +804,68 @@ def diag_tables(D):
     write_table("diag_classifier", head, rows, "lrrrrrrr")
 
 
+def extension_tables(D):
+    order = [d["id"] for d in R.designs()]
+    # the published designs on other trends
+    kinds = ("i2", "i2s", "rw", "linear")
+    rows = []
+    for d in order:
+        if d not in MTGROUP["all"]:
+            continue
+        x = D.mt.loc[d].xs("trend", level="target")
+        rows.append([LABEL[d]] + [f2(x.loc[(k, "HP"), "rmse"]) for k in kinds] + [f2(x.loc[(k, "Hamilton"), "rel_rmse"]) for k in kinds]
+                    + [f2(x.loc[(k, "UC"), "rel_rmse"]) for k in kinds] + [f2(x.loc[(k, "HP"), "skew_est"]) for k in kinds])
+    sub = "Paper & Fresh & R.w. & Line"
+    write_table("trends", " & \\multicolumn{4}{c}{RMSE of HP} & \\multicolumn{4}{c}{Hamilton relative to HP} & \\multicolumn{4}{c}{UC relative to HP}"
+                " & \\multicolumn{4}{c}{Skewness of the HP cycle} \\\\\n\\cmidrule(lr){2-5}\\cmidrule(lr){6-9}\\cmidrule(lr){10-13}\\cmidrule(lr){14-17}\n"
+                f"Design & {sub} & {sub} & {sub} & {sub}", rows, "l" + "r" * 16)
+    # three more filters
+    new = ("Hamilton", "BN", "bHP", "QW")
+    rows = []
+    sim = (("kappa_k000", "Calibrated, $\\kappa=0$"), ("kappa_k050", "Calibrated, $\\kappa=0.5$"), ("kappa_k100", "Calibrated, $\\kappa=1$"),
+           ("trend_rw_k100", "Random-walk trend, $\\kappa=1$"), ("ms_T200_p9_t20", "Markov switching, $\\phi=0.9$"))
+    for d, lab in sim + tuple((d, LABEL[d]) for d in order):
+        x = D.mf.loc[(d, "trend")]
+        rows.append([lab, f2(x.loc["HP", "mean_true"])] + [f2(x.loc[n, "rel_rmse"]) for n in new] + [f2(x.loc[n, "rel_centred"]) for n in new[1:]]
+                    + [f2(x.loc["HP", "skew_true"])] + [f2(x.loc[n, "skew_est"]) for n in ("HP",) + new]
+                    + [f2(x.loc[n, "rel_end"]) for n in new])
+        if d == sim[-1][0]:
+            rows.append("\\addlinespace\n")
+    write_table("morefilters", " & & \\multicolumn{4}{c}{RMSE relative to HP} & \\multicolumn{3}{c}{Mean error removed} & \\multicolumn{6}{c}{Skewness}"
+                " & \\multicolumn{4}{c}{Last quarter, relative to HP} \\\\\n\\cmidrule(lr){3-6}\\cmidrule(lr){7-9}\\cmidrule(lr){10-15}\\cmidrule(lr){16-19}\n"
+                "Design & Mean & Ham. & BN & bHP & QW & BN & bHP & QW & True & HP & Ham. & BN & bHP & QW & Ham. & BN & bHP & QW",
+                rows, "l" + "r" * 18)
+    # US GDP on the data of the time
+    rows = []
+    for lab, g in (("HP", "HP"), ("Hamilton", "Hamilton"), ("Unobserved components", "UC"), ("Median trend", "qHP50"),
+                   ("Quantile 0.65", "qHP65"), ("Quantile 0.80", "qHP80"), ("Likelihood rule", "likelihood rule, upper"),
+                   ("Mode rule", "mode rule, upper")):
+        x = D.vt.loc[g]
+        rows.append([lab, f2(x["mean_realtime"]), f2(x["mean_final"]), f2(x["rms_total"]), f2(x["rms_filter"]), f2(x["rms_data"]),
+                     f2(x["ratio_total"]), f2(x["corr_realtime"]), f2(x["corr_quasi"]), f2(x["mean_realtime_in_recessions"]),
+                     f2(x["mean_quasi_in_recessions"]), f2(x["mean_final_in_recessions"])])
+    write_table("us_vintages", " & \\multicolumn{2}{c}{Mean} & \\multicolumn{4}{c}{Revision, root mean square} & \\multicolumn{2}{c}{Corr. with final}"
+                " & \\multicolumn{3}{c}{In recessions} \\\\\n\\cmidrule(lr){2-3}\\cmidrule(lr){4-7}\\cmidrule(lr){8-9}\\cmidrule(lr){10-12}\n"
+                "Estimate & Real time & Final & All & Filter & Data & Ratio & Real time & Final data & Real time & Final data & Final",
+                rows, "l" + "r" * 11)
+    # the diagnostic on the G7
+    rows = []
+    for c, lab in G7LAB.items():
+        r = [lab]
+        for smp in ("2019Q4", D.g7_last):
+            for st in THREE:
+                x = D.g7.loc[(smp, c, "wild", st)]
+                r += [f2(x["value"], 3 if st != "skew_hp" else 2), f2(x["p_two_sided"]), f2(x["p_deep_slumps"])]
+        rows.append(r)
+    sub = "Value & $p$ & $p^-$"
+    write_table("countries", f" & \\multicolumn{{9}}{{c}}{{1961Q1 to 2019Q4}} & \\multicolumn{{9}}{{c}}{{1961Q1 to {D.g7_last}}} \\\\\n"
+                "\\cmidrule(lr){2-10}\\cmidrule(lr){11-19}\n"
+                " & \\multicolumn{3}{c}{Gap} & \\multicolumn{3}{c}{Triples} & \\multicolumn{3}{c}{Skewness}"
+                " & \\multicolumn{3}{c}{Gap} & \\multicolumn{3}{c}{Triples} & \\multicolumn{3}{c}{Skewness} \\\\\n"
+                "\\cmidrule(lr){2-4}\\cmidrule(lr){5-7}\\cmidrule(lr){8-10}\\cmidrule(lr){11-13}\\cmidrule(lr){14-16}\\cmidrule(lr){17-19}\n"
+                f"Country & {sub} & {sub} & {sub} & {sub} & {sub} & {sub}", rows, "l" + "r" * 18)
+
+
 def numbers(D):
     text = (HERE / "paper.tex").read_text()
     keys = sorted(set(re.findall(r"\\N\{([^}]*)\}", text)))
@@ -753,6 +933,7 @@ def main():
     more_tables(D)
     learned_tables(D)
     diag_tables(D)
+    extension_tables(D)
     figures(D)
     n = numbers(D)
     print(f"{n} numbers, tables and figures written")
