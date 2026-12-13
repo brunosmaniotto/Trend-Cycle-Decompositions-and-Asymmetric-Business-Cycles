@@ -40,6 +40,9 @@ paper.tex, looks the value up in the result files, and writes numbers.tex. An un
     asycorr:<skew|mean>                                correlation across the 49 designs of the mean skewness of the HP
                                                        cycle with the true skewness or the true mean of the cycle
     rob:<design>:<statistic>:<column>                  results/asymtest/robust_summary.csv
+    perm:<design>:<statistic>:<column>                 results/asymtest/permanent_summary.csv (asymmetry in the trend)
+    asypair:<statistic>:<median|min|max>               correlation across series of the gap with another statistic,
+                                                       by design at full length (results/asymtest/raw_*.csv.gz)
     asyus:<sample>:<null>:<statistic>:<column>         results/asymtest/us.csv (null: resampled, wild)
     asychk:<sim|pub>:<design>:<statistic>:<full|warp>  results/asymtest/check_full_bootstrap_<sim|pub>.csv
     asylrn:<all|out>:<group>:<column>:<mean|min|max>   results/asymtest/learn_calibrated.csv over the test designs of a
@@ -207,6 +210,8 @@ class Data:
                            "pubskw": list(SKEWED), "ms": [d for d in sk.index if d.startswith("ms_") and d.endswith("t20")],
                            "k100": [d for d in sk.index if d.endswith("_k100")]}
         self.rob = pd.read_csv(RES / "asymtest" / "robust_summary.csv").set_index(["design", "stat"])
+        self.perm = pd.read_csv(RES / "asymtest" / "permanent_summary.csv").set_index(["design", "stat"])
+        self._pair = {}
         self.asyus = pd.read_csv(RES / "asymtest" / "us.csv").set_index(["sample_end", "null", "stat"])
         self.asychk = {k: pd.read_csv(RES / "asymtest" / f"check_full_bootstrap_{k}.csv").set_index(["design", "stat"]) for k in ("sim", "pub")}
         self.asylrn = pd.read_csv(RES / "asymtest" / "learn_calibrated.csv").set_index(["mix", "design"])
@@ -218,6 +223,17 @@ class Data:
         g = pd.read_csv(RES / "asymtest" / "countries.csv")
         self.g7_last = sorted(g["sample_end"].unique())[-1]
         self.g7 = g.set_index(["sample_end", "country", "null", "stat"]).sort_index()
+
+    def pair(self, stat):
+        """Correlation across series of the gap with another statistic, one number for each of the 49 designs."""
+        if stat not in self._pair:
+            out = []
+            for d in sorted(set(self.asy.index.get_level_values("design"))):
+                r = pd.read_csv(RES / "asymtest" / f"raw_{d}.csv.gz")
+                r = r[(r["T"] == r["T"].max()) & r["stat"].isin(["l1l2", stat])].pivot(index="rep", columns="stat", values="actual").dropna()
+                out.append(np.corrcoef(r["l1l2"], r[stat])[0, 1])
+            self._pair[stat] = out
+        return self._pair[stat]
 
     def mfgroup(self, name):
         sim = sorted({d for d, s in zip(self.mf.index.get_level_values("design"), self.mf["source"]) if s == "sim"})
@@ -277,6 +293,11 @@ class Data:
             v = np.corrcoef(sk["mean_stat"], sk["true_skew" if p[1] == "skew" else "true_mean"])[0, 1]
         elif kind == "rob":
             v = self.rob.loc[(p[1], p[2]), p[3]]
+        elif kind == "perm":
+            v = self.perm.loc[(p[1], p[2]), p[3]]
+        elif kind == "asypair":
+            x = self.pair(p[1])
+            v = {"median": np.median, "min": np.min, "max": np.max}[p[2]](x)
         elif kind == "asyus":
             v = self.asyus.loc[(p[1], p[2], p[3]), p[4]]
         elif kind == "asychk":
@@ -732,6 +753,7 @@ SIMLAB = {"kappa_k000": "$\\kappa=0$", "kappa_k025": "$\\kappa=0.25$", "kappa_k0
           "trend_rw_k100": "$\\kappa=1$, random-walk trend", "ms_T200_p9_t00": "Markov switching, symmetric",
           "ms_T200_p9_t20": "Markov switching, recessions at $-2$"}
 ROBLAB = {"plain": "Normal", "vol_break": "Variance halves at mid-sample", "vol_garch": "GARCH(1,1)", "fat_tails": "Student $t$, 4 d.f."}
+PERMLAB = {"ms": "Growth switches between two states", "skew": "Random walk with rare permanent losses"}
 THREE = ("l1l2", "triples_hp", "skew_hp")
 
 
@@ -767,6 +789,18 @@ def diag_tables(D):
         if k == "k000":
             rows.append("\\addlinespace\n")
     write_table("diag_robust", head, rows, "lrrrrrrr")
+
+    head = (" & & & \\multicolumn{3}{c}{Residuals resampled} & \\multicolumn{3}{c}{Residuals at their dates} \\\\\n"
+            "\\cmidrule(lr){4-6}\\cmidrule(lr){7-9}\nTrend & $\\kappa$ & Skewness of growth & Gap & Triples & Skew. & Gap & Triples & Skew.")
+    rows = []
+    for k in ("k000", "k100"):
+        for kind, lab in PERMLAB.items():
+            d = f"{kind}_{k}"
+            rows.append([lab, "0" if k == "k000" else "1", f2(D.perm.loc[(d, "l1l2"), "skew_trend_growth"])]
+                        + [f2(D.perm.loc[(d, st), "reject_boot"]) for st in THREE] + [f2(D.perm.loc[(d, st), "reject_wild"]) for st in THREE])
+        if k == "k000":
+            rows.append("\\addlinespace\n")
+    write_table("diag_permanent", head, rows, "lrrrrrrrr")
 
     head = (" & & \\multicolumn{2}{c}{Residuals resampled} & \\multicolumn{2}{c}{Residuals at their dates} \\\\\n"
             "\\cmidrule(lr){3-4}\\cmidrule(lr){5-6}\nStatistic & Value & Two-sided & Deep slumps & Two-sided & Deep slumps")

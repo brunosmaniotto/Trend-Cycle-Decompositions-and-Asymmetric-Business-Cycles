@@ -1144,3 +1144,26 @@ def test_us_vintages():
     # on the same end dates the filter part is what usrealtime.py measures on its own windows (which start in 1949)
     g = pd.read_csv(ROOT / "results" / "us" / "us_vintages_gaps.csv", index_col=0)
     assert np.corrcoef(g["quasi: HP"], g["rt: HP"])[0, 1] > 0.5
+
+
+def test_diagnostic_when_the_trend_is_asymmetric():
+    from scipy.stats import skew
+    from qhp import permanent as P
+    # the designs: same cycle draws for both kappa, a symmetric cycle at kappa = 0, a skewed growth of the trend
+    y0, c0, tr0 = P.series("ms_k000", 3)
+    y1, c1, tr1 = P.series("ms_k100", 3)
+    assert np.allclose(tr0, tr1) and np.allclose(np.minimum(c0, 0.0), c1) and c1.max() <= 0.0
+    assert set(np.round(np.diff(tr0), 2)) == {P.MS["expansion"], P.MS["recession"]}
+    g = np.concatenate([np.diff(P.series("skew_k000", r)[2]) for r in range(40)])
+    assert skew(g) < -0.4 and abs(g.std() - P.Calibration().sigma_eta) < 0.03
+    s = pd.read_csv(ROOT / "results" / "asymtest" / "permanent_summary.csv").set_index(["design", "stat"])
+    assert len(s) == 4 * 4 and (s["n"] == 500).all()
+    sym = s.loc[["ms_k000", "skew_k000"]]
+    assert (sym["true_skew"].abs() < 0.1).all() and (sym["skew_trend_growth"] < -0.5).all()
+    # statements of the text: no false alarms from an asymmetric trend, and no power behind the switching trend
+    assert sym.loc[(slice(None), ["l1l2", "triples_hp", "skew_hp"]), "reject_wild"].max() < 0.09
+    assert s.loc[("ms_k100", "l1l2"), "reject_wild"] < 0.10 and s.loc[("skew_k100", "l1l2"), "reject_wild"] > 0.12
+    # the gap and the mean-minus-median statistic of the HP cycle are related and not the same
+    from paper.make_paper import Data
+    r = Data().pair("medgap_hp")
+    assert len(r) == 49 and 0.4 < min(r) and max(r) < 0.9
