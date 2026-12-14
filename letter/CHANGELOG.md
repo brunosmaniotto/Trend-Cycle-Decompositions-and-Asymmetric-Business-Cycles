@@ -1224,3 +1224,13 @@ designs, C2 and C3.
     lower-bound model). One paragraph in Section 8.1 says that matching the
     roughness is worth its cost. `results/asymtest/gap_variants.csv`, key
     `gapvar:`, test `gap_without_the_search`.
+20. **Hostile pass on draft 7.** A cold reader on the PDF of `f2dc87d`.
+    Report and our checks of it in `notes/referee-pass-draft-7.md`; the
+    plan that follows, which is not started, in `notes/fix-plan-draft-8.md`.
+    Four of its points were errors of this fix pass and are corrected:
+    the sentence of Section 8.4 that still said the gap has "a few points"
+    less power than the triples test (it is 0.09 on average over the 16
+    cells and 0.18 at most, key `fulldiff:`); the conclusion's "all three
+    reject" for unemployment, which holds for 1948 to 2019 and not to 2024;
+    the note of the full-bootstrap table on which series it uses; and
+    "Draft 6" in the title footnote.

@@ -371,6 +371,9 @@ class Data:
         elif kind == "fullcount":  # fullcount:<statistic>:<other statistic>: cells (power designs by length) where the first rejects less
             x = self.full[self.full["group"] == "power"]["reject_two_05"].unstack("stat")
             v = int((x[p[1]] < x[p[2]]).sum())
+        elif kind == "fulldiff":   # fulldiff:<statistic>:<other statistic>:<mean|max>: the second minus the first, same cells
+            x = self.full[self.full["group"] == "power"]["reject_two_05"].unstack("stat")
+            v = (x[p[2]] - x[p[1]]).mean() if p[3] == "mean" else (x[p[2]] - x[p[1]]).max()
         elif kind == "fullwarp":   # fullwarp:<statistic>:<meandiff|maxabs|size_maxabs>, or fullwarp:<statistic>:<design>:<T>:<fast|full>
             if len(p) > 4:
                 v = (pd.read_csv(RES / "asymtest" / "summary.csv").set_index(["design", "stat", "T"])["reject_wild"]

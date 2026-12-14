@@ -142,8 +142,10 @@ Waiting for Bruno or for others:
 
 ## Next step
 
-The fix plan on draft 7 is done except for what waits on the long run and on two papers. Next is a
-new hostile pass on draft 7 by a reader who has not seen the work, then the plan that follows it.
+The fix plan on draft 7 is done except for what waits on the long run and on two papers. The hostile
+pass on draft 7 is done (`letter/notes/referee-pass-draft-7.md`), and the plan that follows it is
+`letter/notes/fix-plan-draft-8.md`. That plan is not started. It waits for Bruno's go and for his
+answers to its four choices (the lead statistic, the fast method, the length and the cuts, the title).
 
 ## Working rules used so far
 
