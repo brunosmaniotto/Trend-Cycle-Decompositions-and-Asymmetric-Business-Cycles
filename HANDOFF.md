@@ -185,8 +185,17 @@ names name the designs that the text names, so they say which sentences to rerea
 Each run resumes where it stopped and rewrites `results/asymtest/full_summary.csv` at the end of a
 round, so run `paper/make_paper.py` before the tests or a build.
 
-After the commit of draft 9: a new cold reader on the PDF (fresh thread, read-only), the report with
-our own checks in `letter/notes/`, and a plan for Bruno. **No fix pass before his go.**
+The cold reader on draft 9 has reported (`letter/notes/referee-pass-draft-9.md`, with our checks).
+Its judgement is lower than for draft 8: about 70 percent desk rejection at a JEDC-level journal with
+the unfinished parts cleaned, and "no positive headline" as the first reason. The plan is
+`letter/notes/fix-plan-draft-10.md`, with four decisions for Bruno: one message and the weight of the
+steps (recommended: steps 1 and 2 are the paper, step 3 one short section), headline numbers on the
+published calibrations, no single recommended test, and the open-point boxes out of the PDF.
+**No fix pass before his go.** Slips of draft 9 itself are already corrected (CHANGELOG item 37).
+
+Runs that change no text: the second 125 series of the model designs (started 14 December, 4:02 pm
+ET); queued are the nine symmetric designs of Table 20 to 500 series and a design with an asymmetric
+cycle and one outlying quarter.
 
 Still open: the title (the PDF has "Business Cycle Filters and Asymmetric Cycles"); how the paper
 states Claude's part (Bruno deferred it); "we" with one author; the journal (not chosen).

@@ -1506,3 +1506,32 @@ if it is a bit longer"; D6 is his: he asks for copies of three papers).
     tested repair, unemployment filtered in other ways, the lower-bound twin, Hamilton in each design,
     the extra designs, the changes of the model cycles, the network against a linear filter, the
     random-walk trend). Each names the cells or the designs that a sentence names.
+
+## Hostile pass on draft 9 (2026-12-14)
+
+37. A cold reader read the PDF of commit `7220c4a`. Its report, with our own check of each point, is in
+    `notes/referee-pass-draft-9.md`, and the plan for draft 10 in `notes/fix-plan-draft-10.md`. The
+    judgement is lower than for draft 8 (desk rejection about 70 percent with the unfinished parts
+    cleaned, against 45). Slips of draft 9 itself were corrected at once, and nothing else was changed:
+    - the footnote said "Draft 8";
+    - the abstract and Section 3.2 said that each model is checked against a number of its paper, and
+      Kim and Nelson report no simulated moments;
+    - Section 3.3 said that the results on the shape and on the tests "do not depend on the definition"
+      of the true cycle. The tests use no target, but the skewness of the true cycle does depend on it
+      (-0.04 and -1.17 in the wage-rigidity model with the paper's shocks), and the text now says so;
+    - "The systematic part is what asymmetry adds" (the lower-bound twin has 6 and the lower bound 2);
+    - the conclusion said that Hamilton's filter is the least accurate "in most designs" where the
+      text and the files say every design; statement 1 said its cycle is "close to symmetric in every
+      one" of the skewed designs, and it is the least skewed of the four in every one;
+    - three model designs were called "not linear processes by construction", and two of them are;
+    - "9 of the fifteen structural designs on the trend of the text" is on the fresh draws of
+      Appendix E (Table 2, on other series, has 10);
+    - the note of Table 8 gave the largest standard error of one of the two linear columns;
+    - three references to "Section 5.2" for the quantile rules, which are in Section 5.4 since the
+      reordering;
+    - Canada "closest to a rejection, with 0.12" left out its p-values of 0.05 and 0.03 for the other
+      two statistics.
+    One point of the reader was checked beyond the files: Hamilton's filter has a mean error of about
+    -0.76 at the last quarter of a symmetric series on the baseline trend. It is a property of the
+    regression on a trend whose growth wanders (it is zero when the drift is zero) and not an error of
+    the code. The paper does not say it yet.
