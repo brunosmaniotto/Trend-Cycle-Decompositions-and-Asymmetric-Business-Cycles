@@ -1409,10 +1409,10 @@ def test_draft8_designs_table_and_stated_constants():
     assert "persistence 0.9 and a standard deviation of 0.33 percent" in tab
     tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
     src = inspect.getsource(R.estimates)
-    assert "1.345 * 1.4826" in src and "1.345 robust standard deviations" in tex and "1.4826 times" in tex
-    assert "elastic_net_filter(v, lam, 800.0)" in src and "weight of 800" in tex
+    # Huber's fit, the elastic net and the mode rule are in the code and, since draft 10, not in the paper
+    assert "1.345 * 1.4826" in src and "elastic_net_filter(v, lam, 800.0)" in src
     kde = inspect.getsource(R.kde_mode)
-    assert "0.02" in kde and "0.98" in kde and "400" in kde and "grid of 400 points" in tex
+    assert "0.02" in kde and "0.98" in kde and "400" in kde
     assert uc.UNIT_ROOT == 0.9999 and "0.9999 or more" in tex
     assert inspect.signature(FL.match_roughness).parameters["tol"].default == 1e-3 and "tolerance of 0.001" in tex
     # each generated table of the learned filter is its own: the one of the appendix keeps its two panels
@@ -1572,8 +1572,8 @@ def test_draft8_diagnostic_on_all_model_designs():
     pre = (ROOT / "paper" / "tables" / "pretest_full.tex").read_text(encoding="utf-8")
     assert sum(1 for line in pre.splitlines() if line.count("&") == 7 and "Design" not in line and "multicolumn" not in line) == 17
     tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
-    assert "\\input{tables/pretest_full}" in tex and "\\input{tables/pretest}" not in tex
-    assert "The full bootstrap covers eight designs" not in tex and tex.count("\\gap{") == 3       # three open points remain
+    assert "\\input{tables/pretest" not in tex                  # testing before repairing is out of the paper since draft 10
+    assert "The full bootstrap covers eight designs" not in tex and tex.count("\\gap{") == 0
 
 
 def test_draft8_absolute_fit_and_the_level():
@@ -1614,27 +1614,45 @@ def test_draft9_level_split_adds_up():
     assert np.median([D.levelsplit(d, "gap")["sys"] for d in SKEWED]) > 0.25
 
 
-def test_draft9_structure_of_the_text():
-    """Draft 9: three statements, eight tables and four figures in the text, the statistic renamed, the triples
-    test recommended, the claim on false alarms limited to linear processes."""
+def test_draft10_structure_of_the_text():
+    """Draft 10: the paper has three parts and no more (the usual filters against an absolute fit, the test from
+    the two fits, the trained filter), and what Bruno took out on 14 December 2026 stays out."""
     tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
     main, app = tex.split("\\appendix")
-    assert main.count("\\begin{table}") == 8 and main.count("\\begin{figure}") == 4
+    assert main.count("\\begin{table}") == 8 and main.count("\\begin{figure}") == 3
+    sections = re.findall(r"\\section\{([^}]*)\}", main)
+    assert sections == ["Introduction", "What each filter assumes about the centre of the cycle", "The experiments",
+                        "The usual filters when the cycle is asymmetric", "The same filters with an absolute fit",
+                        "A test of symmetry from the two fits", "A filter trained on the models", "Conclusion"]
     intro = main[main.index("\\section{Introduction}"):main.index("\\paragraph{What is known and what is added.}")]
-    assert intro.count("\\item \\textit{") == 3
+    assert intro.count("\\item \\textit{") == 3 and "The paper has three parts." in intro
     abstract = main[main.index("\\begin{abstract}"):main.index("\\end{abstract}")]
-    assert "For linear processes" in abstract and "is the one to use" in abstract and "triples test" in abstract
+    assert "absolute fit" in abstract and "test of symmetry" in abstract and "trained" in abstract
     assert not re.search(r"\d", abstract.split("\\medskip")[0])                              # no numbers in the abstract
-    assert "hausman" not in tex and "A user who wants one test should take the triples test" in main
-    assert "No proof of validity is offered" in main
-    for lab in ("tab:shape", "tab:modelsend", "tab:repairs", "tab:rules", "tab:simdesigns", "tab:sim", "tab:usdiag"):
+    assert len(abstract.split("\\medskip")[0].split()) < 200
+    assert "hausman" not in tex and "No proof of validity is offered" in main
+    assert "is the one to use" not in tex and "should take the triples test" not in tex     # no single test is recommended
+    assert "The three are best reported together" in main
+    for lab in ("tab:shape", "tab:modelsend", "tab:repairs", "tab:simdesigns", "tab:sim", "tab:usdiag"):
         assert f"\\label{{{lab}}}" in app and f"\\label{{{lab}}}" not in main
-    assert "Supplementary appendix" in app and app.index("Supplementary appendix") < app.index("\\label{app:gap}")
-    for name in ("diag_full", "diag_full_lengths", "diag_us_all", "countries", "pretest_stats", "diag"):
+    for gone in ("tab:rules", "tab:pretest", "app:gap", "app:classifier", "tab:bench", "tab:usrealtime", "tab:usvintages",
+                 "fig:repairs", "sec:rules"):
+        assert gone + "}" not in tex, gone
+    low = tex.lower()
+    for gone in ("quantile trend", "huber", "expectile", "elastic net", "likelihood rule", "mode rule", "before repairing",
+                 "classifier", "texttt", "tracked"):
+        assert gone not in low, gone
+    for name in ("diag_full", "diag_full_lengths", "diag_us_all", "countries", "diag"):
         assert "Gap" not in (ROOT / "paper" / "tables" / f"{name}.tex").read_text(encoding="utf-8"), name
-    body = main[main.index("\\section{Is the difference between the two fits enough to infer asymmetry?}"):]
+    body = main[main.index("\\section{A test of symmetry from the two fits}"):main.index("\\section{A filter trained on the models}")]
     assert not re.search(r"\b[Tt]he gap\b(?! of the Congressional)", body)
-    assert tex.count("\\gap{") == 3
+    assert tex.count("\\gap{") == 0
+    # the trimmed tables hold the usual filters and the versions with an absolute fit, and nothing else
+    rep = (ROOT / "paper" / "tables" / "repairs_trend.tex").read_text(encoding="utf-8")
+    end = (ROOT / "paper" / "tables" / "realtime_trend.tex").read_text(encoding="utf-8")
+    us = (ROOT / "paper" / "tables" / "us.tex").read_text(encoding="utf-8")
+    for t in (rep, end, us):
+        assert "Quantile" not in t and "Likelihood" not in t and "Huber" not in t and "Mode" not in t
 
 
 def test_draft9_tested_repair_against_repair_applied_always():
@@ -1737,7 +1755,7 @@ def test_draft9_network_against_a_linear_filter():
     assert D.lin.loc[("hns_elb", LIN["out"]), "vs_hp"] > 1.1 and D.seeds.loc[("hns_elb", LRN["out"]), "vs_hp"] > 1.1
     assert D.lin.loc[("hns_elb", LIN["out"]), "mean_err"] < -0.5
     tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
-    assert "does no better than a linear filter fitted to the same series" in tex
+    assert "on a model that neither has seen the two are level" in tex
 
 
 def test_draft9_two_model_cycles_on_a_random_walk_trend():
@@ -1754,3 +1772,31 @@ def test_draft9_two_model_cycles_on_a_random_walk_trend():
         for col in ("med_always", "q80_always", "q80_if"):                # "about what they do on the trend of the text"
             assert abs(D.rwt.loc[(d, 304, "l1l2"), col] - D.pref.loc[(d, "l1l2"), col]) < 0.06
     assert D.rwt.loc[("dns_pi2", 304, "l1l2"), "q80_if"] < 0.9 and D.rwt.loc[("hns_elb", 304, "l1l2"), "q80_if"] > 1.05
+
+
+def test_draft10_statements_on_the_trained_filter_and_the_three_statistics():
+    """Draft 10, Sections 6.3 and 7: the sentences that name designs or rank the statistics say what the files say."""
+    from paper.make_paper import Data, SKEWED, OTHER, LRN
+    D = Data()
+    designs = SKEWED + OTHER
+    full = {d: D.seeds.loc[(d, LRN["all"]), "vs_hp"] for d in designs}
+    out = {d: D.seeds.loc[(d, LRN["out"]), "vs_hp"] for d in designs}
+    # "the one design in which the network is behind the Hodrick-Prescott filter is the lower-bound model"
+    assert [d for d in designs if full[d] >= 1] == ["hns_elb"]
+    # plucking and wage floors with their model left out: all below one, the range ends at the two designs named
+    six = ["dns_pi2", "dns_pi3", "dns_pi4", "sgu_g99", "sgu_g98", "sgu_g96"]
+    assert max(out[d] for d in six) < 0.85 and min(six, key=out.get) == "dns_pi2" and max(six, key=out.get) == "sgu_g99"
+    # "it fails in the lower-bound model ... and it is behind by less in three other designs"
+    assert {d for d in designs if out[d] >= 1} == {"hns_elb", "hns_free", "kn_pluck", "gs_free", "af_av"}
+    assert min(out["hns_elb"], out["hns_free"]) > max(out["kn_pluck"], out["gs_free"], out["af_av"])
+    # symmetric designs named in the text: a gain, not a loss
+    assert max(full[d] for d in ("gi_occ", "gi_lin", "kn_clark")) < 0.9
+    # the absolute fit in the two designs named is far behind the trained filter
+    for d in ("dns_pi2", "sgu_g99"):
+        assert full[d] < D.rep.loc[(d, "trend", "qHP50"), "vs_hp"] < 1
+    # Section 6.3: mean rejection over the eleven skewed designs, and what 2020 does to each statistic on US GDP
+    mean = {st: np.mean([D.full.loc[(d, st, 304), "reject_two_05"] for d in SKEWED]) for st in ("skew_hp", "triples_hp", "l1l2")}
+    assert mean["skew_hp"] > mean["triples_hp"] > mean["l1l2"]
+    move = {st: abs(D.asyus.loc[("2024Q4", "wild", st), "value"] / D.asyus.loc[("2019Q4", "wild", st), "value"] - 1)
+            for st in ("skew_hp", "triples_hp", "l1l2")}
+    assert move["l1l2"] < 0.15 < move["triples_hp"] < move["skew_hp"]

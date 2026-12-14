@@ -1001,21 +1001,11 @@ def tables(D):
         rows = []
         for d in order:
             x = D.rep.loc[(d, target)]
-            q = x[x.index.str.startswith("qHP")]["vs_hp"]
-            best = q.idxmin()
-            rows.append([LABEL[d]] + [f2(x.loc[n, "vs_hp"]) for n in ("qHP50", "Huber", "sq-abs", "elastic net", "abs-abs", "abs-abs 300")]
-                        + [f"0.{best[3:]}", f2(q.min()), f2(x.loc["HP+shift" + best[3:], "vs_hp"]) if best != "qHP50" else f2(1.0),
-                           f2(x.loc["qHP80", "vs_hp"])])
-        rows = ["\\multicolumn{11}{l}{\\textit{A. RMSE relative to Hodrick-Prescott}} \\\\\n"] + rows + ["\\addlinespace\n",
-                "\\multicolumn{11}{l}{\\textit{B. The same with the mean error of each estimate removed}} \\\\\n"]
-        for d in order:
-            x = D.rep.loc[(d, target)]
-            best = x[x.index.str.startswith("qHP")]["vs_hp"].idxmin()
-            rows.append([LABEL[d]] + [f2(x.loc[n, "vs_hp_c"]) for n in ("qHP50", "Huber", "sq-abs", "elastic net", "abs-abs", "abs-abs 300")]
-                        + [f"0.{best[3:]}", f2(x.loc[best, "vs_hp_c"]), f2(x.loc["HP+shift" + best[3:], "vs_hp_c"]) if best != "qHP50" else f2(1.0),
-                           f2(x.loc["qHP80", "vs_hp_c"])])
-        write_table(f"repairs_{target}", "Design & Median & Huber & $\\ell_1$ pen. & El. net & Abs.-abs. & Abs.-abs. 300 & $\\tau^*$ & Quantile $\\tau^*$ & Shift $\\tau^*$ & Quantile 0.8",
-                    rows, "lrrrrrrrrrr")
+            rows.append([LABEL[d]] + [f2(x.loc[n, "vs_hp"]) for n in ("qHP50", "sq-abs", "abs-abs")]
+                        + [f2(x.loc[n, "vs_hp_c"]) for n in ("qHP50", "sq-abs", "abs-abs")])
+        write_table(f"repairs_{target}", " & \\multicolumn{3}{c}{RMSE relative to HP} & \\multicolumn{3}{c}{Mean error removed} \\\\\n"
+                    "\\cmidrule(lr){2-4}\\cmidrule(lr){5-7}\n"
+                    "Design & Abs. fit & Abs. penalty & Both & Abs. fit & Abs. penalty & Both", rows, "lrrrrrr")
         # rules
         rows = []
         for d in order:
@@ -1035,16 +1025,11 @@ def tables(D):
     for sample in ("2019Q4", "2024Q4"):
         rows.append(f"\\multicolumn{{9}}{{l}}{{\\textit{{Sample 1949Q1 to {sample}}}}} \\\\\n")
         for lab, g in (("CBO gap", "CBO"), ("HP", "HP"), ("Baxter-King", "Baxter-King"), ("Hamilton", "Hamilton"),
-                       ("Unobserved components", "UC"), ("Median trend", "qHP50"), ("Huber", "Huber"),
-                       ("$\\ell_1$ penalty", "sq-abs"), ("Elastic net", "elastic net"), ("Quantile 0.65", "qHP65"),
-                       ("Quantile 0.80", "qHP80"), ("Quantile 0.90", "qHP90"), ("HP shifted, 0.80", "HP+shift80")):
+                       ("Unobserved components", "UC"), ("HP with an absolute fit", "qHP50"),
+                       ("HP with an absolute penalty", "sq-abs")):
             x = D.us.loc[(sample, g)]
             rows.append([lab, f2(x["mean"]), f2(x["sd"]), f2(x["skew"]), f"{100 * x['positive']:.0f}", f2(x["min"]),
                          f2(x["mean_in_recessions"]), "" if g == "CBO" else f2(x["corr_cbo"]), "" if g == "CBO" else f2(x["rmse_cbo"])])
-        for lab, g in (("Likelihood rule", "likelihood rule, upper"), ("Mode rule", "mode rule, upper")):
-            x = D.us.loc[(sample, g)]
-            rows.append([f"{lab} (chooses {x['chosen_quantile']:.2f})", f2(x["mean"]), f2(x["sd"]), f2(x["skew"]),
-                         f"{100 * x['positive']:.0f}", f2(x["min"]), f2(x["mean_in_recessions"]), f2(x["corr_cbo"]), f2(x["rmse_cbo"])])
         if sample == "2019Q4":
             rows.append("\\addlinespace\n")
     write_table("us", "Estimate & Mean & S.d. & Skew. & Positive & Minimum & In recessions & Corr. with CBO & RMSE to CBO", rows, "lrrrrrrrr")
@@ -1105,17 +1090,17 @@ def more_tables(D):
     for d in [x["id"] for x in R.designs()]:
         e = D.end.loc[(d, "trend")]
         rows.append([LABEL[d], f2(D.rep.loc[(d, "trend", "HP"), "rmse"]), f2(e.loc["HP", "rmse"]), f2(e.loc["HP", "mean_err"])]
-                    + [f2(e.loc[n, "vs_hp"]) for n in ("Hamilton", "UC", "qHP50", "qHP80", "likelihood rule, upper", "mode rule, upper")])
-    rows = ["\\multicolumn{10}{l}{\\textit{A. RMSE}} \\\\\n"] + rows + ["\\addlinespace\n",
-            "\\multicolumn{10}{l}{\\textit{B. With the mean error of each estimate removed}} \\\\\n"]
+                    + [f2(e.loc[n, "vs_hp"]) for n in ("Hamilton", "UC", "qHP50")])
+    rows = ["\\multicolumn{7}{l}{\\textit{A. RMSE}} \\\\\n"] + rows + ["\\addlinespace\n",
+            "\\multicolumn{7}{l}{\\textit{B. With the mean error of each estimate removed}} \\\\\n"]
     for d in [x["id"] for x in R.designs()]:
         e = D.end.loc[(d, "trend")]
         c = np.sqrt(e.loc["HP", "rmse"] ** 2 - e.loc["HP", "mean_err"] ** 2)
         rows.append([LABEL[d], "", f2(c), ""]
-                    + [f2(e.loc[n, "vs_hp_c"]) for n in ("Hamilton", "UC", "qHP50", "qHP80", "likelihood rule, upper", "mode rule, upper")])
-    write_table("realtime_trend", " & \\multicolumn{3}{c}{HP} & \\multicolumn{6}{c}{RMSE at the last quarter relative to HP} \\\\\n"
-                "\\cmidrule(lr){2-4}\\cmidrule(lr){5-10}\n"
-                "Design & Interior & Last quarter & Mean error & Hamilton & UC & Median & Quantile 0.8 & Likelihood & Mode", rows, "lrrrrrrrrr")
+                    + [f2(e.loc[n, "vs_hp_c"]) for n in ("Hamilton", "UC", "qHP50")])
+    write_table("realtime_trend", " & \\multicolumn{3}{c}{HP} & \\multicolumn{3}{c}{RMSE at the last quarter relative to HP} \\\\\n"
+                "\\cmidrule(lr){2-4}\\cmidrule(lr){5-7}\n"
+                "Design & Interior & Last quarter & Mean error & Hamilton & UC & HP, abs. fit", rows, "lrrrrrr")
 
 
 def design_table(D):
@@ -1580,10 +1565,9 @@ def figures(D):
     ax.axhline(0, color=ink, lw=0.5)
     ax.plot(g.index, g["cbo_gap"], color=ink, lw=1.0, ls=(0, (4, 2)), label="CBO gap")
     ax.plot(g.index, g["HP"], color=c1, lw=1.3, label="HP")
-    ax.plot(g.index, g["qHP50"], color=c3, lw=1.3, label="Median trend")
-    ax.plot(g.index, g["qHP80"], color=c2, lw=1.3, label="Quantile 0.80")
+    ax.plot(g.index, g["qHP50"], color=c2, lw=1.3, label="HP with an absolute fit")
     ax.set_ylabel("Percent of trend")
-    ax.legend(frameon=False, ncol=4, loc="lower center", bbox_to_anchor=(0.5, 1.0), handlelength=2.2, columnspacing=1.4)
+    ax.legend(frameon=False, ncol=3, loc="lower center", bbox_to_anchor=(0.5, 1.0), handlelength=2.2, columnspacing=1.4)
     fig.tight_layout()
     fig.savefig(FIG / "us_gaps.pdf")
     plt.close(fig)

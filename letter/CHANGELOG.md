@@ -1535,3 +1535,37 @@ if it is a bit longer"; D6 is his: he asks for copies of three papers).
     -0.76 at the last quarter of a symmetric series on the baseline trend. It is a property of the
     regression on a trend whose growth wanders (it is zero when the drift is zero) and not an error of
     the code. The paper does not say it yet.
+
+## Draft 10: back to three parts (2026-12-14)
+
+38. Bruno set the scope after the hostile pass on draft 9: the paper does three things and no more.
+    (1) The usual filters against versions of them with an absolute fit, on the simulated processes, the
+    published models and US data. (2) A test from the difference between the two fits, with skewness and
+    the triples statistic beside it. (3) A filter trained on the models, as the constructive ending.
+    The four "steps" of drafts 8 and 9 are gone, and so is the plan in `notes/fix-plan-draft-10.md`
+    as far as it re-framed the paper (its list of work that needs no decision still stands).
+    Taken out of the paper, with code and results left in the repository:
+    - quantile trends above one half, Huber's fit, the expectile trend and the elastic net;
+    - the rules that choose a quantile from the data (likelihood and mode rules) and their figure;
+    - testing before repairing (Section 6.5 and its two tables);
+    - the tables against the model gap (old Appendix H), the trained classifier (old Appendix I), the
+      best achievable estimate (old Table 29), the quasi-real-time and vintage tables of US GDP;
+    - the first-run tables of the learned filter with quantile rules beside it (old Appendix D).
+    Changed:
+    - Section 5 is "The same filters with an absolute fit": Hodrick-Prescott, Hamilton's regression, the
+      absolute-value penalty in one short subsection, and US output (figure moved here, without the
+      quantile trend).
+    - Section 6 proposes the test and reports the three statistics together. The sentence that
+      recommended the triples test as the one to use is gone: over the eleven skewed designs the skewness
+      test rejects most often, and on US GDP the fit difference is the statistic that 2020 moves least.
+    - Section 7 is a full section on the trained filter: design, results on the models, models it has
+      not seen, a linear filter as benchmark, the last quarter, US output, and what the filter assumes.
+      Numbers are means over the training runs, except the US table (first run, as its note says).
+    - Abstract of about 175 words on the three parts; three statements in the introduction.
+    - The three open-point boxes are out of the PDF and kept in `notes/sources-read.md`.
+    - Paths, module names and "tracked files" are out of the text; the title footnote gives the address
+      of the code only.
+    - Tables: `repairs_trend` has the absolute fit, the absolute penalty and both; `realtime_trend`
+      has Hamilton, the unobserved-components model and the absolute fit; `us` has the four filters and
+      the two L1 versions.
+    The PDF has 51 pages (67 in draft 9), the text 27.

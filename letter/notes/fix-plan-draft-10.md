@@ -1,5 +1,10 @@
 # Plan for draft 10 (14 December 2026)
 
+**Superseded in part, same day.** Bruno did not take decision D1 (a re-framing around one message). He set
+the scope instead: three parts and no more (CHANGELOG item 38, and the head of `HANDOFF.md`). Draft 10 was
+cut to that scope. The list "Work that needs no decision" below still stands where it concerns what is left
+in the paper.
+
 For Bruno. Nothing here starts before his go, except the runs listed under "Runs", which change no
 text. The report this answers is `referee-pass-draft-9.md`.
 

@@ -7,18 +7,18 @@ where the work stands and what comes next. The full record of every change is
 ## What the paper is
 
 A numerical-experiment paper in the manner of Hamilton (2018), with no lemmas or
-propositions, on business cycle asymmetry studied through filters. Since 14 December it follows
-Bruno's outline in four steps. (1) The standard filters (Hodrick-Prescott, Baxter-King, Hamilton, an
-unobserved-components model) centre the cycle on zero; on simulated series and on seven published
-models with asymmetry they miss the level, lose the shape, and are no better at the end of the sample.
-(2) Is it the loss function? The penalty is not the cause, the fit term is; an absolute fit helps a
-little, an asymmetric fit is a bet on the level. (3) The distance between the absolute-fit and the
-squared-fit trend as a diagnostic, measured on the series whose cycle is known and applied to data.
-(4) Away from these filters: a filter trained on the models, short. It is not a paper about
-diagnosing asymmetry (Bruno's words), and results that are known from other papers are credited
-and kept.
+propositions, on business cycle asymmetry studied through filters. Since the evening of 14 December
+it has three parts, set by Bruno, and no more. (1) The usual filters (Hodrick-Prescott, Baxter-King,
+Hamilton, an unobserved-components model) against versions with an absolute fit, on simulated series,
+on seven published models with asymmetry and on US data: the filters miss the level and lose part of
+the shape, and the absolute fit helps without being enough. (2) A test of symmetry from the distance
+between the absolute-fit and the squared-fit trend, with skewness and the triples statistic beside it,
+measured on series whose cycle is known and applied to data. (3) A filter trained on the models, as
+the constructive ending. It is not a paper about diagnosing asymmetry (Bruno's words), and it does
+not need a "positive headline" hunt: it says what was done, what could be quantified, that L1 helps
+and is not enough, and then gives the trained filter.
 
-The draft is `letter/paper/paper.pdf`: **draft 8 in progress, 58 pages, main text 31**. The
+The draft is `letter/paper/paper.pdf`: **draft 10, 51 pages, main text 27**. The
 sections headed "Structure of draft 6" and "What draft 6 added" below describe an older order;
 the current order is in item 1 of the last section of `letter/CHANGELOG.md`.
 
@@ -185,13 +185,20 @@ names name the designs that the text names, so they say which sentences to rerea
 Each run resumes where it stopped and rewrites `results/asymtest/full_summary.csv` at the end of a
 round, so run `paper/make_paper.py` before the tests or a build.
 
-The cold reader on draft 9 has reported (`letter/notes/referee-pass-draft-9.md`, with our checks).
-Its judgement is lower than for draft 8: about 70 percent desk rejection at a JEDC-level journal with
-the unfinished parts cleaned, and "no positive headline" as the first reason. The plan is
-`letter/notes/fix-plan-draft-10.md`, with four decisions for Bruno: one message and the weight of the
-steps (recommended: steps 1 and 2 are the paper, step 3 one short section), headline numbers on the
-published calibrations, no single recommended test, and the open-point boxes out of the PDF.
-**No fix pass before his go.** Slips of draft 9 itself are already corrected (CHANGELOG item 37).
+**Scope, set by Bruno on 14 December 2026 and binding.** The paper does three things: (1) the usual
+filters against versions with an absolute fit (L1), on simulated processes, the published models and US
+data, with the result that L1 helps and is not enough; (2) a test from the difference between the two
+fits, with a few additional statistics; (3) a filter trained on the models, as the constructive ending.
+Nothing is added that does not serve one of the three, and the structure is not re-opened after a referee
+report. Quantile trends, rules that choose a quantile, testing before repairing, the classifier, the
+model-gap tables and the real-time tables are out of the paper (code and results stay).
+
+Draft 10 is the paper cut to that scope (CHANGELOG item 38): 51 pages, text 27. The cold reader's report
+on draft 9 is `letter/notes/referee-pass-draft-9.md`; its points that concern what is left in the paper
+are listed under "Work that needs no decision" in `letter/notes/fix-plan-draft-10.md` and are not done
+yet (zero-estimate column, Hamilton's bias at the last quarter, headline numbers by published calibration,
+literature, the list of inconsistencies). Next: Bruno reads draft 10; then those items, then a new cold
+reader.
 
 Runs that change no text: the second 125 series of the model designs (started 14 December, 4:02 pm
 ET); queued are the nine symmetric designs of Table 20 to 500 series and a design with an asymmetric

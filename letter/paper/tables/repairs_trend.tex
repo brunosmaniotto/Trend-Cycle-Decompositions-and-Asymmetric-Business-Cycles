@@ -1,43 +1,25 @@
-\begin{tabular}{lrrrrrrrrrr}
+\begin{tabular}{lrrrrrr}
 \toprule
-Design & Median & Huber & $\ell_1$ pen. & El. net & Abs.-abs. & Abs.-abs. 300 & $\tau^*$ & Quantile $\tau^*$ & Shift $\tau^*$ & Quantile 0.8\\
+ & \multicolumn{3}{c}{RMSE relative to HP} & \multicolumn{3}{c}{Mean error removed} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Design & Abs. fit & Abs. penalty & Both & Abs. fit & Abs. penalty & Both\\
 \midrule
-\multicolumn{11}{l}{\textit{A. RMSE relative to Hodrick-Prescott}} \\
-Plucking, inflation 2 & 0.93 & 0.95 & 1.00 & 1.00 & 0.95 & 0.91 & 0.95 & 0.60 & 0.66 & 0.71 \\
-Plucking, inflation 3 & 0.96 & 0.97 & 1.00 & 1.00 & 0.98 & 0.93 & 0.90 & 0.76 & 0.84 & 0.79 \\
-Plucking, inflation 4 & 0.96 & 0.97 & 1.00 & 1.00 & 0.99 & 0.94 & 0.80 & 0.85 & 0.92 & 0.85 \\
-Wage rigidity, paper's shocks & 1.00 & 1.00 & 1.00 & 1.00 & 1.01 & 0.99 & 0.50 & 1.00 & 1.00 & 1.06 \\
-Wage rigidity, demand shocks & 0.85 & 0.88 & 1.01 & 1.00 & 0.89 & 1.35 & 0.65 & 0.74 & 0.87 & 0.86 \\
-Lower bound & 0.96 & 0.98 & 1.01 & 1.00 & 1.01 & 1.29 & 0.50 & 0.96 & 1.00 & 1.52 \\
-Lower bound, no bound & 1.00 & 0.99 & 1.01 & 1.00 & 1.04 & 1.50 & 0.50 & 1.00 & 1.00 & 1.68 \\
-Wage floor, $\gamma=0.99$ & 0.98 & 0.99 & 1.00 & 1.00 & 1.00 & 0.79 & 0.95 & 0.59 & 0.68 & 0.70 \\
-Wage floor, $\gamma=0.98$ & 0.95 & 0.97 & 1.00 & 1.00 & 0.98 & 0.73 & 0.95 & 0.63 & 0.79 & 0.67 \\
-Wage floor, $\gamma=0.96$ & 0.90 & 0.94 & 1.00 & 1.00 & 0.94 & 0.76 & 0.80 & 0.77 & 0.86 & 0.77 \\
-Collateral constraint & 1.01 & 1.00 & 1.00 & 1.00 & 1.05 & 1.01 & 0.50 & 1.01 & 1.00 & 1.14 \\
-Collateral, linear & 1.01 & 1.00 & 1.00 & 1.00 & 1.05 & 1.00 & 0.50 & 1.01 & 1.00 & 1.18 \\
-Hysteresis & 0.93 & 0.94 & 1.00 & 1.00 & 0.96 & 1.00 & 0.65 & 0.93 & 0.99 & 0.99 \\
-Hysteresis, no bound & 1.01 & 1.00 & 1.00 & 1.00 & 1.03 & 1.12 & 0.50 & 1.01 & 1.00 & 1.15 \\
-Hysteresis, strong & 0.89 & 0.91 & 1.00 & 1.00 & 0.92 & 0.88 & 0.80 & 0.85 & 0.95 & 0.85 \\
-Statistical plucking & 0.94 & 0.96 & 1.01 & 1.00 & 0.96 & 1.68 & 0.80 & 0.72 & 0.80 & 0.72 \\
-Statistical, linear & 1.01 & 1.00 & 1.00 & 1.00 & 1.05 & 0.97 & 0.50 & 1.01 & 1.00 & 1.27 \\
-\addlinespace
-\multicolumn{11}{l}{\textit{B. The same with the mean error of each estimate removed}} \\
-Plucking, inflation 2 & 0.95 & 0.96 & 1.00 & 1.00 & 1.00 & 0.90 & 0.95 & 0.85 & 1.00 & 0.88 \\
-Plucking, inflation 3 & 0.97 & 0.98 & 1.00 & 1.00 & 1.00 & 0.92 & 0.90 & 0.89 & 1.00 & 0.91 \\
-Plucking, inflation 4 & 0.97 & 0.98 & 1.00 & 1.00 & 1.00 & 0.93 & 0.80 & 0.91 & 1.00 & 0.91 \\
-Wage rigidity, paper's shocks & 1.00 & 1.00 & 1.00 & 1.00 & 1.02 & 0.98 & 0.50 & 1.00 & 1.00 & 1.02 \\
-Wage rigidity, demand shocks & 0.93 & 0.92 & 1.02 & 1.00 & 0.98 & 1.55 & 0.65 & 0.83 & 1.00 & 0.76 \\
-Lower bound & 0.94 & 0.97 & 1.01 & 1.00 & 1.00 & 1.30 & 0.50 & 0.94 & 1.00 & 0.95 \\
-Lower bound, no bound & 1.01 & 1.00 & 1.01 & 1.00 & 1.06 & 1.55 & 0.50 & 1.01 & 1.00 & 1.13 \\
-Wage floor, $\gamma=0.99$ & 1.02 & 1.00 & 1.00 & 1.00 & 1.06 & 0.61 & 0.95 & 0.85 & 1.00 & 0.93 \\
-Wage floor, $\gamma=0.98$ & 1.01 & 0.99 & 1.00 & 1.00 & 1.06 & 0.65 & 0.95 & 0.79 & 1.00 & 0.87 \\
-Wage floor, $\gamma=0.96$ & 0.96 & 0.97 & 1.00 & 1.00 & 1.01 & 0.75 & 0.80 & 0.87 & 1.00 & 0.87 \\
-Collateral constraint & 1.01 & 1.00 & 1.00 & 1.00 & 1.06 & 1.00 & 0.50 & 1.01 & 1.00 & 1.02 \\
-Collateral, linear & 1.01 & 1.00 & 1.00 & 1.00 & 1.05 & 0.99 & 0.50 & 1.01 & 1.00 & 1.03 \\
-Hysteresis & 0.92 & 0.94 & 1.01 & 1.00 & 0.97 & 1.01 & 0.65 & 0.91 & 1.00 & 0.91 \\
-Hysteresis, no bound & 1.01 & 1.00 & 1.01 & 1.00 & 1.04 & 1.15 & 0.50 & 1.01 & 1.00 & 1.02 \\
-Hysteresis, strong & 0.87 & 0.89 & 1.00 & 1.00 & 0.92 & 0.86 & 0.80 & 0.83 & 1.00 & 0.83 \\
-Statistical plucking & 1.01 & 0.99 & 1.02 & 1.00 & 1.02 & 2.01 & 0.80 & 0.89 & 1.00 & 0.89 \\
-Statistical, linear & 1.01 & 1.00 & 1.00 & 1.00 & 1.06 & 0.96 & 0.50 & 1.01 & 1.00 & 1.04 \\
+Plucking, inflation 2 & 0.93 & 1.00 & 0.95 & 0.95 & 1.00 & 1.00 \\
+Plucking, inflation 3 & 0.96 & 1.00 & 0.98 & 0.97 & 1.00 & 1.00 \\
+Plucking, inflation 4 & 0.96 & 1.00 & 0.99 & 0.97 & 1.00 & 1.00 \\
+Wage rigidity, paper's shocks & 1.00 & 1.00 & 1.01 & 1.00 & 1.00 & 1.02 \\
+Wage rigidity, demand shocks & 0.85 & 1.01 & 0.89 & 0.93 & 1.02 & 0.98 \\
+Lower bound & 0.96 & 1.01 & 1.01 & 0.94 & 1.01 & 1.00 \\
+Lower bound, no bound & 1.00 & 1.01 & 1.04 & 1.01 & 1.01 & 1.06 \\
+Wage floor, $\gamma=0.99$ & 0.98 & 1.00 & 1.00 & 1.02 & 1.00 & 1.06 \\
+Wage floor, $\gamma=0.98$ & 0.95 & 1.00 & 0.98 & 1.01 & 1.00 & 1.06 \\
+Wage floor, $\gamma=0.96$ & 0.90 & 1.00 & 0.94 & 0.96 & 1.00 & 1.01 \\
+Collateral constraint & 1.01 & 1.00 & 1.05 & 1.01 & 1.00 & 1.06 \\
+Collateral, linear & 1.01 & 1.00 & 1.05 & 1.01 & 1.00 & 1.05 \\
+Hysteresis & 0.93 & 1.00 & 0.96 & 0.92 & 1.01 & 0.97 \\
+Hysteresis, no bound & 1.01 & 1.00 & 1.03 & 1.01 & 1.01 & 1.04 \\
+Hysteresis, strong & 0.89 & 1.00 & 0.92 & 0.87 & 1.00 & 0.92 \\
+Statistical plucking & 0.94 & 1.01 & 0.96 & 1.01 & 1.02 & 1.02 \\
+Statistical, linear & 1.01 & 1.00 & 1.05 & 1.01 & 1.00 & 1.06 \\
 \bottomrule
 \end{tabular}
