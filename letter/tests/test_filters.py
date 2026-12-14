@@ -1305,3 +1305,63 @@ def test_testing_before_repairing():
     # the lower bound: the test rejects, the mean is positive, the tested quantile loses
     assert g.loc["hns_elb", "reject"] > 0.3 and g.loc["hns_elb", "q80_if"] > 1.1
     assert g.loc["sgu_g96", "reject"] > 0.9 and abs(g.loc["sgu_g96", "q80_if"] - g.loc["sgu_g96", "q80_always"]) < 0.01
+
+
+def test_full_bootstrap_in_the_paper():
+    """Section 8.2: the table by sample length reads the summary of the full-bootstrap run, whatever the number of
+    series the run has reached, and the statements of the text hold in it."""
+    from qhp import fullboot as F
+    from paper.make_paper import Data
+    s = pd.read_csv(ROOT / "results" / "asymtest" / "full_summary.csv")
+    first = s[s["group"].isin(["size", "power"])]
+    assert set(first["design"]) == set(F.FIRST) and set(first["T"]) == set(F.LENGTHS)
+    assert first["n"].nunique() == 1 and first["n"].iloc[0] >= 375          # every design has the same number of series
+    assert np.allclose(first["se_two_05"], np.sqrt(first["reject_two_05"] * (1 - first["reject_two_05"]) / first["n"]), atol=1e-4)
+    # the summary is the blocks on disk: one cell recomputed
+    blocks = pd.concat([pd.read_csv(f) for f in sorted((ROOT / "results" / "asymtest" / "full").glob("full_dns_pi2_B399_*.csv.gz"))])
+    row = first[(first["design"] == "dns_pi2") & (first["T"] == 200) & (first["stat"] == "skew_hp")].iloc[0]
+    cell = blocks[(blocks["T"] == 200) & (blocks["stat"] == "skew_hp") & (blocks["rep"] < row["n"])]   # a later round may be on disk
+    assert len(cell) == row["n"] and abs((cell["p_two"] <= 0.05).mean() - row["reject_two_05"]) < 1e-4
+    three = first[first["stat"].isin(["l1l2", "triples_hp", "skew_hp"])]
+    size, power = three[three["group"] == "size"], three[three["group"] == "power"]
+    # false alarms near the nominal rate at every length; power rises with the length
+    assert size["reject_two_05"].between(0.02, 0.08).all()
+    p = power.pivot_table(index=["design", "T"], columns="stat", values="reject_two_05")
+    assert (p.xs(304, level="T") > p.xs(120, level="T")).all().all()
+    # the ranking the text states: the gap is below the triples statistic in most cells, and below skewness in the two models
+    assert (p["l1l2"] < p["triples_hp"]).sum() >= 14
+    assert (p.loc[["dns_pi2", "hns_elb"], "skew_hp"] > p.loc[["dns_pi2", "hns_elb"], "l1l2"] + 0.08).all()
+    D = Data()
+    assert D.value("full:dns_pi2:skew_hp:200:reject_two_05") == f"{row['reject_two_05']:.2f}"
+    assert int(D.value("fullcount:l1l2:triples_hp:raw")) == int((p["l1l2"] < p["triples_hp"]).sum())
+    # the fast method against the full bootstrap: agreement under symmetry, and the case the text explains
+    assert float(D.value("fullwarp:all:size_maxabs")) < 0.05
+    assert float(D.value("fullwarp:skew_hp:dns_pi2:200:full")) - float(D.value("fullwarp:skew_hp:dns_pi2:200:fast")) > 0.3
+    assert float(D.value("warpsd:dns_pi2:skew_hp:high")) > 1.5 * float(D.value("warpsd:dns_pi2:skew_hp:low"))
+    assert abs(float(D.value("warpsd:dns_pi2:l1l2:high:3")) / float(D.value("warpsd:dns_pi2:l1l2:low:3")) - 1) < 0.2
+
+
+def test_table_of_simulated_designs_and_small_additions():
+    """The table of Section 3 counts the designs of the code; the split of real-time revisions; Hamilton against zero."""
+    from qhp import simsection as S
+    from paper.make_paper import Data, SKEWED, OTHER
+    tex = (ROOT / "paper" / "tables" / "sim_designs.tex").read_text(encoding="utf-8")
+    counts = [int(line.split("&")[1]) for line in tex.splitlines() if line.count("&") == 5 and "Family" not in line]
+    assert len(counts) == 4 and sum(counts) == len(S.designs()) == 32
+    D = Data()
+    # revisions in real time on US GDP, by the sign of the final Hodrick-Prescott cycle
+    n = int(D.value("rtsplit:q80:above:n:raw")) + int(D.value("rtsplit:q80:below:n:raw"))
+    assert n == int(D.rt.loc["HP", "n"])
+    assert float(D.value("rtsplit:q80:above:ratio")) < 0.7 and float(D.value("rtsplit:q80:below:ratio")) > 1.0
+    assert abs(float(D.value("rtsplit:HP:above:ratio")) - 1) < 1e-9
+    # an estimate of zero in the published designs: its RMSE from the raw run, and the counts of the text
+    raw = pd.read_csv(ROOT / "results" / "models" / "raw_hns_elb.csv")
+    raw = raw[(raw["target"] == "trend") & (raw["filter"] == "HP")]
+    assert abs(D.zero_rmse("hns_elb") - np.sqrt(raw["sd_true"] ** 2 + raw["mean_true"] ** 2).mean()) < 1e-12
+    assert D.zero_rmse("hns_elb") > float(D.mod.loc[("hns_elb", "trend", "HP"), "rmse"])
+    k = int(D.value("modstat:ham_above_zero:raw"))
+    assert 10 <= k <= len(SKEWED + OTHER) and int(D.value("modstat:others_above_zero:raw")) == 0
+    assert int(D.value("modstat:ham_corr_below_hp:raw")) == 17
+    # shape against level: the three statistics follow the skewness of the true cycle and not its mean
+    for st in ("l1l2", "triples_hp", "skew_hp"):
+        assert float(D.value(f"asycorr:skew:{st}")) > 0.7 and abs(float(D.value(f"asycorr:mean:{st}"))) < 0.3

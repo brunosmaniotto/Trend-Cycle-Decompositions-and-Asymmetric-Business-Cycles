@@ -12,6 +12,7 @@ paper.tex, looks the value up in the result files, and writes numbers.tex. An un
     loc:<name>[:format]                                results/local_centring.csv (built here)
     joint:<design>:<name>[:format]                     joint choices of the two rules, results/repairs/rules_<design>.csv
     kn:<model>:<name>[:format]                         moments implied by the Kim-Nelson parameters
+    rtsplit:<estimate>:<below|above>:<n|rms|ratio>     results/us/us_realtime_gaps.csv, by the sign of the final HP cycle
     chk:<id>[:paper][:format]                          results/replication/checks.csv (ids in CHK; paper = the paper's number)
     rt:<estimate>:<column>[:format]                    results/us/us_realtime.csv
     rtrule:<rule>:<column>[:format]                    results/us/us_realtime_rules.csv
@@ -48,6 +49,8 @@ paper.tex, looks the value up in the result files, and writes numbers.tex. An un
     asyus:<sample>:<null>:<statistic>:<column>         results/asymtest/us.csv (null: resampled, wild)
     uso:<series>:<start>:<end>:<null>:<statistic>:<column>  results/asymtest/us_other.csv (unrate, indpro)
     bench:<k000..k100>:<hp|lin|oracle|lik|sym|full|q80>:<rmse|mean_err|vs_hp>, bench:<k>:pick, bench:<k>:n, bench:minpick   results/benchmark_*.csv
+    full:<design>:<statistic>:<T>:<column>, fullrange:<size|power>:<statistic|all>:<T|all>:<column>:<min|max>,
+    fullwarp:<statistic>:<meandiff|maxabs>             results/asymtest/full_summary.csv (and summary.csv)
     pre:<design>:<statistic>:<column>, prerange:<statistic>:<column>:<skewed|other|all>:<min|max>   results/repairs/pretest.csv
     tail:<normal|t4|t6>:<resampled|inplace>, tailacf:<design>:<lag>   results/asymtest/tail_check.csv
     zero:<design>                                      results/sim/raw_<design>.csv: RMSE of an estimate of zero
@@ -225,6 +228,7 @@ class Data:
         self.perm = pd.read_csv(RES / "asymtest" / "permanent_summary.csv").set_index(["design", "stat"])
         self._pair, self._se = {}, {}
         self.asyus = pd.read_csv(RES / "asymtest" / "us.csv").set_index(["sample_end", "null", "stat"])
+        self.full = pd.read_csv(RES / "asymtest" / "full_summary.csv").set_index(["design", "stat", "T"]).sort_index()
         self.pre = pd.read_csv(RES / "repairs" / "pretest.csv").set_index(["design", "stat"])
         self.tail = pd.read_csv(RES / "asymtest" / "tail_check.csv").set_index(["check", "design", "item"])
         self.bench = pd.read_csv(RES / "benchmark_summary.csv").set_index(["kappa", "method"])
@@ -283,6 +287,24 @@ class Data:
             return ((r["tau_fit_upper"] >= lo) & (r["tau_mode_upper"] == 0.5)).mean()
         raise KeyError(name)
 
+    def zero_rmse(self, design):
+        """RMSE of an estimate of zero in every quarter for a published design (deviation from trend)."""
+        r = pd.read_csv(RES / "models" / f"raw_{design}.csv")
+        r = r[(r["target"] == "trend") & (r["filter"] == "HP")]
+        return float(np.sqrt(r["sd_true"] ** 2 + r["mean_true"] ** 2).mean())
+
+    def fullwarp(self, stat, group="power"):
+        """Rejection rate of the fast method minus that of the full bootstrap, two-sided at 5 percent, residuals at
+        their dates, in the designs of one group of the full-bootstrap run that the main run has, at 120, 200 and
+        304 quarters. `stat` may be `all` for the three statistics."""
+        w = pd.read_csv(RES / "asymtest" / "summary.csv").set_index(["design", "stat", "T"])["reject_wild"]
+        f = self.full[self.full["group"] == group]["reject_two_05"]
+        if stat == "all":
+            idx = [i for i in f.index if i[1] in FULLSTATS and i in w.index]
+            return (w.loc[idx] - f.loc[idx]).dropna()
+        idx = [i for i in f.index if i[1] == stat and i in w.index]
+        return (w.loc[idx] - f.loc[idx]).dropna()
+
     def value(self, key):
         p = key.split(":")
         kind = p[0]
@@ -325,7 +347,7 @@ class Data:
         elif kind == "asyn":
             v = len(self.asy_groups[p[1]])
         elif kind == "asycorr":
-            sk = self.asy.xs("skew_hp", level="stat")
+            sk = self.asy.xs(p[2] if len(p) > 2 else "skew_hp", level="stat")      # asycorr:<skew|mean>[:statistic]
             v = np.corrcoef(sk["mean_stat"], sk["true_skew" if p[1] == "skew" else "true_mean"])[0, 1]
         elif kind == "rob":
             v = self.rob.loc[(p[1], p[2]), p[3]]
@@ -337,6 +359,32 @@ class Data:
         elif kind == "asypair":
             x = self.pair(p[1])
             v = {"median": np.median, "min": np.min, "max": np.max}[p[2]](x)
+        elif kind == "full":       # full:<design>:<statistic>:<T>:<column>
+            v = self.full.loc[(p[1], p[2], int(p[3])), p[4]]
+        elif kind == "fullrange":  # fullrange:<size|power>:<statistic or all>:<T or all>:<column>:<min|max>
+            x = self.full[self.full["group"] == p[1]]
+            x = x[x.index.get_level_values("stat").isin(FULLSTATS if p[2] == "all" else [p[2]])]
+            if p[3] != "all":
+                x = x[x.index.get_level_values("T") == int(p[3])]
+            v = x[p[4]].min() if p[5] == "min" else x[p[4]].max()
+        elif kind == "fullcount":  # fullcount:<statistic>:<other statistic>: cells (power designs by length) where the first rejects less
+            x = self.full[self.full["group"] == "power"]["reject_two_05"].unstack("stat")
+            v = int((x[p[1]] < x[p[2]]).sum())
+        elif kind == "fullwarp":   # fullwarp:<statistic>:<meandiff|maxabs|size_maxabs>, or fullwarp:<statistic>:<design>:<T>:<fast|full>
+            if len(p) > 4:
+                v = (pd.read_csv(RES / "asymtest" / "summary.csv").set_index(["design", "stat", "T"])["reject_wild"]
+                     if p[4] == "fast" else self.full["reject_two_05"]).loc[(p[2], p[1], int(p[3]))]
+            else:
+                x = self.fullwarp(p[1], "size" if p[2].startswith("size") else "power")
+                v = x.mean() if p[2] == "meandiff" else x.abs().max()
+        elif kind == "warpsd":     # warpsd:<design>:<statistic>:<low|mid|high>: s.d. of the one artificial series of the fast method, by
+            w = pd.read_csv(RES / "asymtest" / f"wild_{p[1]}.csv.gz")          # third of the absolute value of the statistic
+            r = pd.read_csv(RES / "asymtest" / f"raw_{p[1]}.csv.gz")
+            m = r.merge(w, on=["design", "rep", "T", "stat"])
+            m = m[(m["stat"] == p[2]) & (m["T"] == m["T"].max())]
+            a = m["actual"].abs().to_numpy()
+            g = np.digitize(a, np.quantile(a, [1 / 3, 2 / 3]))
+            v = m["wild"].to_numpy()[g == ("low", "mid", "high").index(p[3])].std()
         elif kind == "pre":        # pre:<design>:<statistic>:<column>
             v = self.pre.loc[(p[1], p[2]), p[3]]
         elif kind == "prerange":   # prerange:<statistic>:<column>:<skewed|other|all>:<min|max>
@@ -457,7 +505,16 @@ class Data:
                  "hp_within3": (r["HP"] <= 1.03 * r.min(axis=1)).sum()}[p[1]]
         elif kind == "modstat":    # counts over the published designs, deviation from trend
             r = self.mod["rmse"].unstack().xs("trend", level="target").loc[list(SKEWED + OTHER)]
-            v = {"ham_worst": (r.idxmax(axis=1) == "Hamilton").sum(), "n": len(r)}[p[1]]
+            if p[1] in ("ham_worst", "n"):
+                v = {"ham_worst": (r.idxmax(axis=1) == "Hamilton").sum(), "n": len(r)}[p[1]]
+            else:                  # an estimate of zero: its RMSE is the root mean square of the true cycle, by series
+                zero = pd.Series({d: self.zero_rmse(d) for d in r.index})
+                t = self.mod.xs("trend", level="target")
+                corr, sdr = t["corr"].unstack().loc[r.index], t["sd_ratio"].unstack().loc[r.index]
+                v = {"ham_above_zero": (r["Hamilton"] > zero).sum(), "others_above_zero": (r[["HP", "Baxter-King", "UC"]].gt(zero, axis=0)).sum().sum(),
+                     "ham_corr_below_hp": (corr["Hamilton"] < corr["HP"]).sum(), "ham_corr_min": corr["Hamilton"].min(),
+                     "ham_corr_max": corr["Hamilton"].max(), "hp_corr_min": corr["HP"].min(), "hp_corr_max": corr["HP"].max(),
+                     "ham_sd_min": sdr["Hamilton"].min(), "ham_sd_max": sdr["Hamilton"].max()}[p[1]]
         elif kind == "repse":      # largest standard error of a ratio to HP among the estimates reported
             x = self.rep.xs("trend", level="target")
             shown = [EST[k] for k in ("q50", "q65", "q80", "q90", "q95", "hub", "l1", "enet", "absabs", "absabs300", "sh65", "sh80",
@@ -467,6 +524,12 @@ class Data:
             v = self.chk.loc[CHK[p[1]], "paper" if p[-1] == "paper" else "here"]
         elif kind == "rt":
             v = self.rt.loc[{"Ham": "Hamilton", "UC": "UC"}.get(p[1], EST.get(p[1], p[1])), p[2]]
+        elif kind == "rtsplit":    # rtsplit:<estimate>:<below|above>:<n|rms|ratio>: revisions on US GDP by the sign of the final HP cycle
+            g = pd.read_csv(RES / "us" / "us_realtime_gaps.csv").iloc[:int(self.rt.loc["HP", "n"])]
+            m = (g["final: HP"] < 0) if p[2] == "below" else (g["final: HP"] > 0)
+            name = EST.get(p[1], p[1])
+            rms = lambda e: float(np.sqrt(((g[f"final: {e}"] - g[f"rt: {e}"])[m] ** 2).mean()))     # noqa: E731
+            v = {"n": int(m.sum()), "rms": rms(name), "ratio": rms(name) / rms("HP")}[p[3]]
         elif kind == "rtrule":
             v = self.rtrule.loc[RULES[p[1]], p[2]]
         elif kind == "end":
@@ -594,6 +657,9 @@ def minus(s):
     return "$-$" + s[1:] if s.startswith("-") else s
 
 
+FULLSTATS = ["l1l2", "triples_hp", "skew_hp"]
+FULLLAB = {"kappa_k000": "$\\kappa=0$", "trend_rw_k000": "$\\kappa=0$, random-walk trend", "vol_garch_k000": "$\\kappa=0$, GARCH shocks",
+           "kappa_k050": "$\\kappa=0.5$", "kappa_k100": "$\\kappa=1$"}
 BENCH = {"hp": "HP", "lin": "linear smoother", "lik": "particle, likelihood-chosen", "sym": "particle, assumed 0",
          "full": "particle, assumed 1", "q80": "qHP80"}
 
@@ -915,6 +981,42 @@ def diag_tables(D):
             rows.append(r)
         rows.append("\\addlinespace\n")
     write_table("diag_us_other", head, rows[:-1], "lrrrrrrrrrr")
+
+    # the simulated designs and their parameters, from the code that draws them
+    import inspect
+    from qhp import simsection as S
+    from qhp.dgp import Calibration, simulate_ms
+    cal, ds = Calibration(), pd.DataFrame(S.designs())
+    ms = {k: v.default for k, v in inspect.signature(simulate_ms).parameters.items() if v.default is not inspect.Parameter.empty}
+    lst = lambda x: ", ".join(f"{v:g}" for v in sorted(set(x)))                       # noqa: E731
+    fam = {f: ds[ds["family"] == f] for f in ("kappa", "length", "trend", "ms")}
+    rows = [
+        ["Calibrated", str(len(fam["kappa"])), f"Second differences $N(0, {cal.sigma_zeta:.3f}^2)$, mean growth {cal.g0:.2f}",
+         f"$\\rho = {cal.rho:.2f}$, innovation s.d. {cal.sigma_eps:.2f}", lst(fam["kappa"]["kappa"]), lst(fam["kappa"]["T"])],
+        ["Cycle length", str(len(fam["length"])), "As calibrated",
+         f"$\\rho = $ {lst(fam['length']['rho'])}, at the variance of the calibrated cycle", lst(fam["length"]["kappa"]), lst(fam["length"]["T"])],
+        ["Other trends", str(len(fam["trend"])),
+         f"Random walk with drift (s.d. {cal.sigma_eta:.2f}); line whose slope changes by $N(0, {cal.sigma_break:.2f}^2)$ with probability 1/{round(1 / cal.break_prob)} a quarter; straight line",
+         "As calibrated", lst(fam["trend"]["kappa"]), lst(fam["trend"]["T"])],
+        ["Markov switching", str(len(fam["ms"])), f"Random walk with drift {ms['mu']:g} (s.d. {ms['sigma_v']:g})",
+         f"$\\phi = $ {lst(fam['ms']['phi'])}; intercept in recessions {lst(fam['ms']['tau1'])}".replace("-", "$-$")
+         + f"; probabilities of staying {ms['p']:g} (recession) and {ms['q']:g}; innovation s.d. {ms['sigma_e']:g}", "", lst(fam["ms"]["T"])]]
+    write_table("sim_designs", "Family & Designs & Trend & Cycle: first-order autoregression & $\\kappa$ & Quarters", rows,
+                "llp{5.2cm}p{5.2cm}ll")
+
+    Ts = (120, 200, 240, 304)
+    head = (" & " + " & ".join(f"\\multicolumn{{3}}{{c}}{{{T} quarters}}" for T in Ts) + " \\\\\n"
+            + "".join(f"\\cmidrule(lr){{{2 + 3 * i}-{4 + 3 * i}}}" for i in range(4)) + "\nDesign" + " & Gap & Triples & Skew." * 4)
+    rows = []
+    for col, title in (("reject_two_05", "A. Against symmetry, two-sided"), ("reject_low_05", "B. Against deep slumps, one-sided")):
+        rows.append(f"\\multicolumn{{13}}{{l}}{{\\textit{{{title}}}}} \\\\\n")
+        for grp in ("size", "power"):
+            ds = [d for d in dict.fromkeys(D.full[D.full["group"] == grp].index.get_level_values("design"))]
+            from qhp.fullboot import DESIGNS as _FD
+            for d in sorted(ds, key=_FD.index):
+                rows.append([FULLLAB.get(d) or LABEL[d]] + [f2(D.full.loc[(d, st, T), col]) for T in Ts for st in FULLSTATS])
+            rows.append("\\addlinespace\n")
+    write_table("diag_full", head, rows[:-1], "l" + "rrr" * 4)
 
     head = (" & & \\multicolumn{2}{c}{Median trend} & \\multicolumn{2}{c}{Quantile 0.8} & \\multicolumn{2}{c}{Rules} \\\\\n"
             "\\cmidrule(lr){3-4}\\cmidrule(lr){5-6}\\cmidrule(lr){7-8}\nDesign & Rejections & Always & On rejection & Always & On rejection & Likelihood & Mode")

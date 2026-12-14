@@ -119,19 +119,31 @@ Decisions by Bruno since the text above:
   the root of the clone, which git ignores, and are never committed.
 - "The goal is to build as much as possible. We can then pick what is best."
 
-State: see the last section of the change log. A long run may still be going or may have been
-interrupted: `python -m qhp.fullboot 1000 399 6 125` from `letter/` resumes it where it stopped
-(it skips the blocks already in `results/asymtest/full/`).
+State: see the last section of the change log. A long run in three stages may still be going or may
+have been interrupted. From `letter/`, each of these resumes where it stopped (it skips the blocks
+already in `results/asymtest/full/`), and they are meant to run in this order:
+
+    python -m qhp.fullboot 500 399 6 125          eight designs to 500 series each
+    python -m qhp.fullboot broad 250 399 6 125    the fourteen other published designs, 250 each
+    python -m qhp.fullboot 1000 399 6 125         eight designs to 1,000
+
+`python -m qhp.fullboot summary` rewrites `results/asymtest/full_summary.csv` from the finished
+rounds, and `paper/make_paper.py` reads the number of series from it. The run rewrites the summary
+at the end of each round, so run `paper/make_paper.py` again before the tests or a build. When the second stage is in,
+the table of Section 8.2 and the statements of power in statement 5 and the conclusion are to cover
+all seventeen published designs (an open-point box in Section 8.2 says so).
 
 Waiting for Bruno or for others:
 - The published article of Aiyar and Voigts (2025) and the online appendix of Garga and Singh.
-- Whether the gap stays the lead statistic once the full bootstrap is in.
+- Whether the gap stays the lead statistic. The full bootstrap is in for eight designs: the gap has the
+  right false alarms and is the least powerful of the three statistics in most cells. The draft says
+  so and has not been reorganised around another statistic, which is Bruno's choice.
 - How the paper states the part of Claude in the work. Deferred by Bruno.
 
 ## Next step
 
-Finish the fix plan (Section 8.2 from the full bootstrap, test-then-repair, the table of designs,
-the style pass), then a new hostile pass on draft 7 by a reader who has not seen the work.
+The fix plan on draft 7 is done except for what waits on the long run and on two papers. Next is a
+new hostile pass on draft 7 by a reader who has not seen the work, then the plan that follows it.
 
 ## Working rules used so far
 

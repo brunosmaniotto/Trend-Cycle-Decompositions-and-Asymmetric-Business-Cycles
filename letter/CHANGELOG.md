@@ -1143,3 +1143,70 @@ own; the suite passed, 64 tests, before this part). Still open in the plan:
 A2 (Section 8.2 from the full bootstrap, which is running), A6, D2, D4, D5,
 D6, the second "our reading" sentence (Section 10.1), E2 for the published
 designs, C2 and C3.
+
+## Fix pass on draft 7, third part (2026-12-14, morning)
+
+11. **Section 8.2 from the full bootstrap** (plan A2, D5). The run of
+    `qhp/fullboot.py` (399 artificial series for every simulated series,
+    residuals at their dates, four lengths) has 375 series for each of
+    eight designs at the time of writing and goes on. `paper/make_paper.py`
+    reads `results/asymtest/full_summary.csv` (keys `full:`, `fullrange:`,
+    `fullcount:`, `fullwarp:`, `warpsd:`) and writes Table `tab:diagfull`.
+    The number of series is itself a key, so the text follows the run.
+    What it shows, two-sided at 5 percent:
+    - false alarms between 0.03 and 0.06 for the three statistics in four
+      symmetric designs at 120, 200, 240 and 304 quarters;
+    - power rises with the length; at 304 quarters the gap rejects in 0.63
+      of series from the plucking model and 0.22 from the lower-bound model;
+    - **the gap is the least powerful of the three**. It is below the
+      triples statistic in all 16 cells (four designs by four lengths) and
+      well below skewness in the two published designs (0.63 against 0.87,
+      0.22 against 0.44 at 304 quarters).
+    The text now says this in Section 8.2, in statement 5, in the abstract
+    and in the conclusion. The paper has not been reorganised around another
+    statistic. That choice is Bruno's.
+12. **The fast method understates the skewness test.** In the symmetric
+    designs the fast (warp-speed) method and the full bootstrap agree to
+    0.03. In the plucking model at 200 quarters the fast method gives the
+    skewness test 0.22 and the full bootstrap 0.72. Tested reason, from the
+    stored runs: the fast method takes one critical value for a design, and
+    in that model the spread of the artificial series differs by sample
+    (s.d. 0.36 in the third of samples with the smallest skewness, 0.87 in
+    the third with the largest; for the gap 0.063 and 0.059). The sentence
+    "the experiments do not rank them" is gone, and the 49-design table is
+    described as a guide to where power is high and low, not as a ranking.
+    The sentence on the G7 that quoted "14 to 85 percent at 200 quarters"
+    now quotes the two published designs of the full bootstrap.
+13. **A second run for the other published designs.** `qhp/fullboot.py`
+    takes `broad` as first argument and then runs the fourteen published
+    designs not in the first run. Seeds depend on the position of a design
+    in `DESIGNS`, which is only appended to. `summarise` now leaves out a
+    round that some design has not finished. The run is chained after the
+    first run reaches 500 series (see `HANDOFF.md`). An open-point box in
+    Section 8.2 says that the table and the statements of power will cover
+    all seventeen published designs when it ends.
+14. **Shape against level for the three statistics** (plan A6, D2). Section
+    8.3 gave the two correlations for skewness only. They are now given for
+    the gap (0.85 with the skewness of the true cycle, 0.21 with its mean)
+    and the triples statistic (0.78, 0.23) as well. Statement 5 uses the
+    same words.
+15. **Table of simulated designs** (plan D4). Table `tab:simdesigns` in
+    Section 3 is written from `simsection.designs()`, the calibration and
+    the defaults of `dgp.simulate_ms`, so it cannot drift from the code.
+16. **The second untested reading** (plan D3). The draft said, untested,
+    that a high quantile is revised less because it "leans on the
+    expansions". Split of the revisions on US GDP by the sign of the final
+    Hodrick-Prescott cycle (key `rtsplit:`): at a quantile of 0.8 the
+    revisions are 0.54 of those of HP in the 77 quarters above trend and
+    1.13 in the 76 below. The paper now says that a high quantile is more
+    stable when output is high and no more stable in a slump.
+17. **Hamilton against zero in the published designs** (plan E2). An
+    estimate of zero in every quarter has a lower RMSE than Hamilton's
+    filter in 14 of the 17 published designs and than no other filter in
+    any. Hamilton's correlation with the true cycle is below that of HP in
+    all 17 (0.38 to 0.63 against 0.56 to 0.86). Keys `modstat:ham_*`.
+18. **Style** (plan D6). One paragraph that opened with "We" and five
+    semicolons in the replication notes rewritten. No em dashes, banned
+    connectives or hedges were found in the text. The conclusion is split
+    in two paragraphs and brought in line with items 11, 14 and with the
+    section on testing before repairing.

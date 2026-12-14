@@ -6,7 +6,8 @@ each simulated series it draws B series from the wild null (asymtest.sieve_null_
 p-value of each statistic, and rejects when the p-value is at or below the level. Rejection rates are then
 plain binomial frequencies with a standard error of sqrt(p (1 - p) / n).
 
-Designs: four in which the cycle is symmetric (size) and four in which it is not (power). Lengths: the
+Designs: four in which the cycle is symmetric (size) and four in which it is not (power); a second run
+(`broad`) covers the fourteen other published designs. Lengths: the
 last 120, 200 and 240 quarters and the whole series of 304. Statistics: the gap between the trend with an
 absolute fit and the Hodrick-Prescott trend (l1l2), the triples statistic, the skewness of the
 Hodrick-Prescott cycle, and the mean-minus-median statistic.
@@ -16,6 +17,7 @@ cut in blocks of series and goes round the designs block by block, so that it ca
 and every design has the same number of series at any time.
 
     python -m qhp.fullboot [series per design] [B] [workers] [block]
+    python -m qhp.fullboot broad [series per design] [B] [workers] [block]     the fourteen other published designs
     python -m qhp.fullboot summary
 """
 from __future__ import annotations
@@ -35,7 +37,11 @@ from .filters import FilterError, hp_filter, match_roughness, match_roughness_ne
 OUT = A.OUT / "full"
 SIZE = ("kappa_k000", "trend_rw_k000", "kn_clark", "vol_garch_k000")
 POWER = ("kappa_k050", "kappa_k100", "dns_pi2", "hns_elb")
-DESIGNS = SIZE + POWER
+FIRST = SIZE + POWER
+# the other published designs, for a second run (python -m qhp.fullboot broad ...)
+BROAD = ("dns_pi3", "dns_pi4", "af_base", "af_av", "sgu_g99", "sgu_g98", "sgu_g96", "hns_free", "gi_occ", "gi_lin",
+         "gs_elb", "gs_free", "gs_high", "kn_pluck")
+DESIGNS = FIRST + BROAD          # the position in this list is part of the seed of a series: append only
 LENGTHS = (120, 200, 240, 304)
 KEEP = ("l1l2", "triples_hp", "skew_hp", "medgap_hp")
 LEVELS = (0.05, 0.10)
@@ -94,7 +100,7 @@ def _one(args):
     return rows
 
 
-def run(n=1000, B=399, workers=6, block=125, designs=DESIGNS):
+def run(n=1000, B=399, workers=6, block=125, designs=FIRST):
     OUT.mkdir(parents=True, exist_ok=True)
     for start in range(0, n, block):
         for design in designs:
@@ -110,8 +116,13 @@ def run(n=1000, B=399, workers=6, block=125, designs=DESIGNS):
 
 
 def summarise(B=399):
-    """Rejection rates by design, length and statistic, with binomial standard errors."""
-    files = sorted(OUT.glob(f"full_*_B{B}_*.csv.gz"))
+    """Rejection rates by design, length and statistic, with binomial standard errors. A round of blocks that
+    some design of its run has not finished is left out, so that the designs of a run have the same series."""
+    files = []
+    for group in (FIRST, BROAD):         # only the rounds that every design of the run has finished
+        have = {d: {f.name.rsplit("_", 1)[1] for f in OUT.glob(f"full_{d}_B{B}_*.csv.gz")} for d in group}
+        for tag in sorted(set.intersection(*have.values())):
+            files += [OUT / f"full_{d}_B{B}_{tag}" for d in group]
     if not files:
         return None
     df = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
@@ -119,7 +130,7 @@ def summarise(B=399):
     for (design, T, stat), g in df.groupby(["design", "T", "stat"], sort=False):
         ok = g["p_two"].notna()
         n = int(ok.sum())
-        row = dict(design=design, group="size" if design in SIZE else "power", T=T, stat=stat, n=n, B=B,
+        row = dict(design=design, group="size" if design in SIZE else "power" if design in POWER else "broad", T=T, stat=stat, n=n, B=B,
                    true_skew=g["true_skew"].mean(), true_mean=g["true_mean"].mean(), mean_stat=g["value"].mean())
         for lv in LEVELS:
             tag = f"{int(round(100 * lv)):02d}"
@@ -141,5 +152,8 @@ if __name__ == "__main__":
         s = summarise(int(a[1]) if len(a) > 1 else 399)
         print(s.pivot_table(index=["design", "T"], columns="stat", values="reject_two_05", observed=True).round(3).to_string())
     else:
+        designs = FIRST
+        if a[:1] == ["broad"]:
+            designs, a = BROAD, a[1:]
         run(int(a[0]) if len(a) > 0 else 1000, int(a[1]) if len(a) > 1 else 399,
-            int(a[2]) if len(a) > 2 else 6, int(a[3]) if len(a) > 3 else 125)
+            int(a[2]) if len(a) > 2 else 6, int(a[3]) if len(a) > 3 else 125, designs)
