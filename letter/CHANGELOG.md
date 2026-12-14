@@ -1373,3 +1373,22 @@ steps. Nothing was deleted from the repository; what left the text is listed in 
 21. Statement 6 of the introduction and the conclusion give the range over the eleven designs. The
     open-point box of Section 6.2 is gone; three boxes remain (sources read, versions read, Appendix B).
     One new test (`test_draft8_diagnostic_on_all_model_designs`).
+
+## Hostile pass on draft 8 (2026-12-14)
+
+22. A cold reader read the PDF of commit `234a18b`. Its report, with our own check of each point, is in
+    `notes/referee-pass-draft-8.md`, and the plan for draft 9 in `notes/fix-plan-draft-9.md`. Four slips
+    of draft 8 itself were corrected at once:
+    - **The absolute fit and the level.** The abstract, statement 5 and the conclusion said that the
+      absolute fit repairs none of the level. It removes 5 to 45 percent of the mean error in the ten
+      designs whose cycle has a negative mean (median 15) and adds to the error at the lower bound
+      (-0.29 against -0.19). The three sentences and Section 5.2 now say so (key `meancut:`). For
+      Hamilton's regression "the level stays where it was" became "moves little outside the wage-floor
+      designs", with the largest difference (0.56) stated.
+    - The sentence "A model that is not linear does not by itself set the tests off" is gone. One of
+      the three designs behind it is linear and one is described in the paper as close to symmetric.
+    - "Lowers it in 3 designs" is now "by more than two standard errors in 3 designs" (a fourth ratio
+      is 0.9998).
+    - In Section 6.4 the wage-rigidity model is the exception in its rejections, not in its loss.
+    One new test (`test_draft8_absolute_fit_and_the_level`). Nothing else of the report is acted on
+    before Bruno's go.

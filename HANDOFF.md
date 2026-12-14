@@ -167,7 +167,12 @@ Still to do, in this order:
    `python -m qhp.pretest full` and `paper/make_paper.py`. The test
    `test_draft8_diagnostic_on_all_model_designs` names the designs that the text names, so it says
    which sentences of Section 6.2 to reread when the numbers move.
-4. A new cold reader on draft 8, read-only, then the plan to Bruno.
+4. Done: a cold reader read draft 8 (commit `234a18b`). Report with our checks in
+   `letter/notes/referee-pass-draft-8.md`, plan in `letter/notes/fix-plan-draft-9.md`. Four slips of
+   draft 8 were corrected at once (item 22 of the change log). **No fix pass before Bruno's go**; the
+   plan has six decisions for him (D1 to D6).
+5. The extra run was restarted with six workers on 14 December at 1:56 pm ET. When its round is in,
+   the size statement of Appendix F can be written (this needs no decision).
 
 Each run resumes where it stopped and rewrites `results/asymtest/full_summary.csv` at the end of a
 round, so run `paper/make_paper.py` before the tests or a build.

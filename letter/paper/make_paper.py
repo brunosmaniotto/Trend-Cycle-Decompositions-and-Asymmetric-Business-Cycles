@@ -559,6 +559,10 @@ class Data:
             group = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER}[p[3]]
             x = [self.rep.loc[(d, p[1], EST[p[2]]), p[5] if len(p) > 5 else "vs_hp"] for d in group]
             v = min(x) if p[4] == "min" else max(x)
+        elif kind == "meancut":    # meancut:<estimate>:<min|max|median>: share of the mean error of HP that an estimate removes,
+            ten = [d for d in SKEWED if self.rep.loc[(d, "trend", "HP"), "mean_true"] < 0]      # designs with a negative mean
+            x = [1 - abs(self.rep.loc[(d, "trend", EST[p[1]]), "mean_err"]) / abs(self.rep.loc[(d, "trend", "HP"), "mean_err"]) for d in ten]
+            v = {"min": np.min, "max": np.max, "median": np.median}[p[2]](x)
         elif kind == "levelshare":  # levelshare:<skewed|other|all>:<min|max|median>: squared mean error over MSE of HP, by design
             group = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER}[p[1]]
             x = [self.rep.loc[(d, "trend", "HP"), "level_share"] for d in group]

@@ -1573,3 +1573,19 @@ def test_draft8_diagnostic_on_all_model_designs():
     tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
     assert "\\input{tables/pretest_full}" in tex and "\\input{tables/pretest}" not in tex
     assert "The full bootstrap covers eight designs" not in tex and tex.count("\\gap{") == 3       # three open points remain
+
+
+def test_draft8_absolute_fit_and_the_level():
+    """Corrections after the cold read of draft 8: the absolute fit removes part of the mean error (it was said to
+    remove none), it adds to it at the lower bound, and Hamilton's level moves in the wage-floor designs."""
+    from paper.make_paper import Data, SKEWED
+    D = Data()
+    ten = [d for d in SKEWED if D.rep.loc[(d, "trend", "HP"), "mean_true"] < 0]
+    assert len(ten) == 10 and "hns_elb" not in ten
+    cut = [1 - abs(D.rep.loc[(d, "trend", "qHP50"), "mean_err"]) / abs(D.rep.loc[(d, "trend", "HP"), "mean_err"]) for d in ten]
+    assert 0.03 < min(cut) < 0.10 and 0.35 < max(cut) < 0.55 and np.median(cut) < 0.25
+    assert D.value("meancut:q50:max:pct") == f"{100 * max(cut):.0f}"
+    assert abs(D.rep.loc[("hns_elb", "trend", "qHP50"), "mean_err"]) > abs(D.rep.loc[("hns_elb", "trend", "HP"), "mean_err"])
+    assert float(D.value("hamfitdiff:LAD:mean_err:max")) > 0.4
+    tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
+    assert "none of the level" not in tex and "leaves the level where it was" not in tex and "The level stays where it was" not in tex
