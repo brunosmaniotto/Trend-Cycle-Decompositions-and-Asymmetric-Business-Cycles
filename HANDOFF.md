@@ -155,17 +155,15 @@ Done and committed: the reordering, the new introduction, abstract and conclusio
 designs (500 series each), the shape-against-level evidence with partial correlations, the cuts.
 
 Still to do, in this order:
-1. `python -m qhp.hamiltonfit 300 2` (Hamilton's regression with squared, absolute and quantile fits
-   on the 17 model designs) writes `results/repairs/hamilton_summary.csv` at its end. The keys
-   `ham:`, `hamfit:` and `hamfitrange:` are in `paper/make_paper.py`. Three placeholder comments in
-   `paper.tex` (`%%HAMILTON-FIT%%`, `%%HAMILTON-INTRO%%`, `%%HAMILTON-CONCLUSION%%`) mark where the
-   result goes.
+1. Done: Hamilton's regression with squared, absolute and quantile fits on the 17 model designs
+   (`qhp/hamiltonfit.py`, paragraph in Section 5.2; item 17 of the change log).
 2. `python -m qhp.fullboot broad 125 399 6 125` (the fourteen other model designs, first 125 series),
    then `python -m qhp.pretest full` and `paper/make_paper.py`. Then Section 6.2 and its table are
    to cover the 17 model designs, Section 6.4 moves from `tables/pretest` (pooled critical value) to
    `tables/pretest_full` (the p-value of each series, written once all 17 designs are in), and the
    open-point box in Section 6.2 goes.
-3. `python -m qhp.fullboot extra 125 399 6 125` (size on lines, fat tails, a variance break and an
+3. `python -m qhp.fullboot extra 125 399 2 125` (started 14 December with two workers, log in
+   `results/asymtest/extra_run.log`): the same command with any number of workers resumes it (size on lines, fat tails, a variance break and an
    asymmetric trend under the per-series bootstrap), for Appendix F. Then `broad 250`, `extra 250`.
 4. A new cold reader on draft 8, read-only, then the plan to Bruno.
 

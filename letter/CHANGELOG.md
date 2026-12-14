@@ -1318,3 +1318,25 @@ steps. Nothing was deleted from the repository; what left the text is listed in 
 16. Tests: five new (`draft8` in their names). A bug of this pass, caught before the commit: the new table
     of the text overwrote the rows of the table of Appendix C in `make_paper.py`; fixed, with a test.
 
+## Draft 8, second part: Hamilton's regression with another fit (2026-12-14)
+
+17. **Step 2 for Hamilton's filter** (S2.2). New `qhp/hamiltonfit.py`: Hamilton's regression by least
+    squares, by least absolute deviations and with the check function at 0.8, on 300 series of each of
+    the 17 model designs (same seeds and interior quarters as the other filters). Results in
+    `results/repairs/hamilton_summary.csv` and `hamilton_raw.csv.gz`; keys `hamfit:`, `hamfitrange:`,
+    `hamfitcount:`, `hamfitdiff:`, and `ham:`, `hamratio:` for the calibrated design
+    (`results/hamilton_i2_T304.csv`, a run of the letter stage).
+    - The absolute fit leaves the RMSE between 0.969 and 1.015 of that with least squares (standard
+      errors at most 0.003). It is lower only in the three wage-floor designs.
+    - The level error does not move (2.74 against 2.81 in the plucking model) and the cycle is not more
+      skewed (-0.27 against -0.38, truth -1.20).
+    - The quantile fit gains in 4 designs (0.77 in the plucking model, 0.75 in the baseline wage floor)
+      and loses up to 49 percent elsewhere, as for the Hodrick-Prescott filter.
+    - Reason given in the text, with a test: Hamilton's residual is close to a two-year change, and the
+      change of a time-reversible cycle is symmetric whatever the skewness of its level (skewness of the
+      eight-quarter change of the calibrated cycle at kappa = 1 is under 0.1 in absolute value, where the
+      cycle has under -1.2).
+    A new paragraph in Section 5.2 reports this, with one sentence each in statement 5, the abstract and
+    the conclusion, and a sentence that Baxter-King has no fit term and that for the unobserved-components
+    model another fit is another model.
+

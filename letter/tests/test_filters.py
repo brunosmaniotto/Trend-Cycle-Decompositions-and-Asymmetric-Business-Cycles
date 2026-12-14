@@ -1493,3 +1493,29 @@ def test_draft8_hamilton_with_another_fit():
     assert abs(ols[ok].mean()) < 1e-8
     assert abs(np.median(lad[ok])) < 1e-6 or abs((lad[ok] > 1e-7).mean() - 0.5) < 0.02
     assert abs((q80[ok] > 1e-7).mean() - 0.2) < 0.03
+
+
+def test_draft8_hamilton_on_the_model_designs():
+    """Section 5.2: what the text says about Hamilton's regression with an absolute and a quantile fit."""
+    from scipy.stats import skew
+    from paper.make_paper import SKEWED, OTHER, Data
+    h = pd.read_csv(ROOT / "results" / "repairs" / "hamilton_summary.csv")
+    h = h[h["target"] == "trend"].set_index(["design", "filter"])
+    assert set(h.index.get_level_values("design")) == set(SKEWED + OTHER) and (h["n"] == 300).all()
+    lad, ols, q80 = (h.xs(f, level="filter") for f in ("Ham-LAD", "Ham-OLS", "Ham-Q80"))
+    assert lad["vs_ols"].between(0.96, 1.02).all()
+    below = lad.index[(lad["vs_ols"] - 1) / lad["vs_ols_se"] < -2]
+    assert sorted(below) == ["sgu_g96", "sgu_g98", "sgu_g99"]              # the text names them as the wage-floor designs
+    # the level stays: the mean error is that of least squares, and is minus the mean of the cycle
+    assert ((lad["mean_err"] - ols["mean_err"]).abs() < 0.10).sum() == 14
+    assert (ols["mean_err"] + ols["mean_true"]).abs().max() < 0.12
+    # the quantile fit gains where the level is displaced most and loses elsewhere
+    gain = q80.index[(q80["vs_ols"] - 1) / q80["vs_ols_se"] < -2]
+    assert sorted(gain) == ["dns_pi2", "dns_pi3", "sgu_g98", "sgu_g99"] and q80["vs_ols"].max() > 1.4
+    D = Data()
+    assert int(D.value("hamfitcount:LAD:below:raw")) == 3 and int(D.value("hamfitcount:Q80:below:raw")) == 4
+    assert D.value("hamfit:dns_pi2:Q80:vs_ols") == f"{q80.loc['dns_pi2', 'vs_ols']:.2f}"
+    # the reason given: the change of the calibrated cycle over two years is symmetric though the cycle is not
+    cycles = [simulate(304, 1.0, "i2", np.random.default_rng(100 + i))[2] for i in range(200)]
+    c, d = np.concatenate(cycles), np.concatenate([x[8:] - x[:-8] for x in cycles])
+    assert skew(c) < -1.2 and abs(skew(d)) < 0.1

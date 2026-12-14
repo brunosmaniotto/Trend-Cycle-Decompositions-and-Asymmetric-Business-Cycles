@@ -588,7 +588,24 @@ class Data:
         elif kind == "hamfit":     # hamfit:<design>:<OLS|LAD|Q80>:<column>, or hamfit:se_max: the same on the model designs
             h = pd.read_csv(RES / "repairs" / "hamilton_summary.csv")
             h = h[h["target"] == "trend"].set_index(["design", "filter"])
-            v = h["vs_ols_se"].max() if p[1] == "se_max" else h.loc[(p[1], f"Ham-{p[2]}"), p[3]]
+            if p[1] in ("se_max", "se_lad", "se_q80"):
+                v = h["vs_ols_se"].max() if p[1] == "se_max" else h.xs({"se_lad": "Ham-LAD", "se_q80": "Ham-Q80"}[p[1]], level="filter")["vs_ols_se"].max()
+            else:
+                v = h.loc[(p[1], f"Ham-{p[2]}"), p[3]]
+        elif kind == "hamratio":   # hamratio:<kappa>:<LAD|Q80>: RMSE over that of least squares, calibrated design
+            h = pd.read_csv(RES / "hamilton_i2_T304.csv")
+            h = h[h["kappa"].round(2) == float(p[1])].set_index("filter")["rmse"]
+            v = h[f"Ham-{p[2]}"] / h["Ham-OLS"]
+        elif kind == "hamfitcount":  # hamfitcount:<LAD|Q80>:<below|above>: designs whose ratio to least squares is two standard errors from one
+            h = pd.read_csv(RES / "repairs" / "hamilton_summary.csv")
+            h = h[(h["target"] == "trend") & (h["filter"] == f"Ham-{p[1]}")]
+            z = (h["vs_ols"] - 1.0) / h["vs_ols_se"]
+            v = int((z < -2).sum() if p[2] == "below" else (z > 2).sum())
+        elif kind == "hamfitdiff":   # hamfitdiff:<LAD|Q80>:<column>:<max|n_below_010>: largest distance from least squares in a column
+            h = pd.read_csv(RES / "repairs" / "hamilton_summary.csv")
+            h = h[h["target"] == "trend"].pivot(index="design", columns="filter", values=p[2])
+            x = (h[f"Ham-{p[1]}"] - h["Ham-OLS"]).abs()
+            v = x.max() if p[3] == "max" else int((x < 0.10).sum())
         elif kind == "hamfitrange":  # hamfitrange:<LAD|Q80>:<skewed|other|all>:<min|max>[:column]
             h = pd.read_csv(RES / "repairs" / "hamilton_summary.csv")
             h = h[h["target"] == "trend"].set_index(["design", "filter"])
