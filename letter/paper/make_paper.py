@@ -51,6 +51,7 @@ paper.tex, looks the value up in the result files, and writes numbers.tex. An un
     bench:<k000..k100>:<hp|lin|oracle|lik|sym|full|q80>:<rmse|mean_err|vs_hp>, bench:<k>:pick, bench:<k>:n, bench:minpick   results/benchmark_*.csv
     full:<design>:<statistic>:<T>:<column>, fullrange:<size|power>:<statistic|all>:<T|all>:<column>:<min|max>,
     fullwarp:<statistic>:<meandiff|maxabs>             results/asymtest/full_summary.csv (and summary.csv)
+    gapvar:<design>:<version>:<column>, gapvar:range:<version>:<column>:<min|max>     results/asymtest/gap_variants.csv
     pre:<design>:<statistic>:<column>, prerange:<statistic>:<column>:<skewed|other|all>:<min|max>   results/repairs/pretest.csv
     tail:<normal|t4|t6>:<resampled|inplace>, tailacf:<design>:<lag>   results/asymtest/tail_check.csv
     zero:<design>                                      results/sim/raw_<design>.csv: RMSE of an estimate of zero
@@ -385,6 +386,13 @@ class Data:
             a = m["actual"].abs().to_numpy()
             g = np.digitize(a, np.quantile(a, [1 / 3, 2 / 3]))
             v = m["wild"].to_numpy()[g == ("low", "mid", "high").index(p[3])].std()
+        elif kind == "gapvar":     # gapvar:<design>:<search|slope|value>:<column>, or gapvar:range:<version>:<column>:<min|max>
+            g = pd.read_csv(RES / "asymtest" / "gap_variants.csv").set_index(["design", "version"])
+            if p[1] == "range":
+                x = g.xs(p[2], level="version")[p[3]]
+                v = x.min() if p[4] == "min" else x.max()
+            else:
+                v = g.loc[(p[1], p[2]), p[3]]
         elif kind == "pre":        # pre:<design>:<statistic>:<column>
             v = self.pre.loc[(p[1], p[2]), p[3]]
         elif kind == "prerange":   # prerange:<statistic>:<column>:<skewed|other|all>:<min|max>

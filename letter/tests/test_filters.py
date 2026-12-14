@@ -1365,3 +1365,26 @@ def test_table_of_simulated_designs_and_small_additions():
     # shape against level: the three statistics follow the skewness of the true cycle and not its mean
     for st in ("l1l2", "triples_hp", "skew_hp"):
         assert float(D.value(f"asycorr:skew:{st}")) > 0.7 and abs(float(D.value(f"asycorr:mean:{st}"))) < 0.3
+
+
+def test_gap_without_the_search():
+    """Section 8.1: a rule for the smoothing parameter that needs one quadratic programme, against the search."""
+    from qhp import gapvariants as G
+    from qhp.filters import match_roughness, qhp_filter
+    g = pd.read_csv(ROOT / "results" / "asymtest" / "gap_variants.csv").set_index(["design", "version"])
+    assert set(g.index.get_level_values("design")) == set(G.DESIGNS) and (g["n"] >= 295).all()
+    # the function on one series: the search is the gap of the main run, the rule is one fit at the stated parameter
+    y = simulate(304, 1.0, "i2", np.random.default_rng(5))[0]
+    out = G.gaps(y)
+    c = hp_filter(y, 1600.0)[1]
+    assert abs(out["search"] - match_roughness(y, 0.5)[2].mean() / c.std()) < 1e-12
+    assert abs(out["lam_slope"] - 1600.0 / (4.0 * np.abs(c).mean())) < 1e-9
+    assert abs(out["slope"] - qhp_filter(y, out["lam_slope"], 0.5)[1].mean() / c.std()) < 1e-12
+    # the rule is scale-free: the series times 10 gives the same statistic
+    assert abs(G.gaps(10.0 * y)["slope"] - out["slope"]) < 1e-4
+    slope, search = g.xs("slope", level="version"), g.xs("search", level="version")
+    # what the text says: a smoother trend, a high correlation, a wider null, and no gain in power
+    assert slope["lam_ratio_median"].between(1.3, 1.9).all() and slope["corr_actual"].between(0.85, 0.96).all()
+    assert (slope["sd_null"] > search["sd_null"]).all()
+    assert (slope["reject"] <= search["reject"] + 0.02).all()
+    assert (search["reject"] - slope["reject"]).loc[["kappa_k050", "kappa_k100", "dns_pi2"]].min() > 0.05

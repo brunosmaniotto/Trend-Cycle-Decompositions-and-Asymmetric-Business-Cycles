@@ -1210,3 +1210,17 @@ designs, C2 and C3.
     connectives or hedges were found in the text. The conclusion is split
     in two paragraphs and brought in line with items 11, 14 and with the
     section on testing before repairing.
+19. **The gap without the search** (plan A6). The plan asked for the gap
+    "with both trends at 1600". A fixed parameter for the absolute fit is
+    not invariant to the scale of the series, so `qhp/gapvariants.py` tries
+    two rules that are (the parameter scaled by the mean absolute HP cycle,
+    by equal slopes or by equal values of the two fit terms), each with one
+    quadratic programme in place of about a dozen. Five designs, 300 series,
+    critical values of the fast method. The rules give a smoother trend
+    (parameter 1.5 to 1.7 times that of the search in the median series), a
+    statistic correlated 0.88 to 0.94 with the gap, a wider distribution
+    under the null, and less power in three of the four skewed designs
+    (0.21, 0.50 and 0.47 against 0.29, 0.63 and 0.61; equal in the
+    lower-bound model). One paragraph in Section 8.1 says that matching the
+    roughness is worth its cost. `results/asymtest/gap_variants.csv`, key
+    `gapvar:`, test `gap_without_the_search`.
