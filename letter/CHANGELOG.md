@@ -1054,3 +1054,75 @@ the clone (not tracked). `make_paper.py` and the tests rewrite
 `results/us/us_repairs*.csv` and two figures with differences in the fourth
 decimal on Windows; these are restored with `git checkout` and not committed.
 
+
+## Fix pass on draft 7, first part (2026-12-13, evening)
+
+The plan is `notes/fix-plan-draft-7.md`. Bruno's instructions for it: no
+journal is chosen, there is no limit on the number of cycles, papers are
+fetched before he is asked for them, and "the goal is to build as much as
+possible; we can then pick what is best". What changed:
+
+1. **Unemployment and industrial production** (plan A3, A4). New data file
+   `data/us_unrate_indpro.csv` from the BLS and the Board of Governors (FRED
+   refused scripted downloads; the file agrees with the dissertation's FRED
+   copy on the 260 quarters they share). `qhp/usother.py` applies the
+   diagnostic. Symmetry is rejected for the unemployment rate from 1948
+   (two-sided p-values to 2019Q4: gap 0.023, triples 0.003, skewness 0.024),
+   one-sided for industrial production from 1948 (0.029, 0.015, 0.040), and
+   not from 1919 (gap 0.174). New subsection and table in Section 10.
+2. **The fat-tails result has an explanation that was tested** (plan D3).
+   The draft said that resampling fails with fat tails because the residuals
+   of the sieve come in clusters, "which we have not tested". Tested, and it is
+   not so: the squared residuals are uncorrelated in that design, and with
+   independent draws from a Student distribution with four degrees of freedom
+   the skewness test with resampled values rejects in 7.4 percent of samples
+   at a nominal 5, against 4.9 with signs changed in place. `qhp/tailcheck.py`,
+   `results/asymtest/tail_check.csv`. The sentence is replaced.
+3. **Reference points for Table 3** (plan E1, part of E2). The tracked run
+   `results/benchmark_*.csv` (best linear smoother and a particle smoother at
+   the true parameters, 160 series) was not in the paper. It is now a table
+   and a paragraph in Section 4, with the RMSE of an estimate of zero.
+   Hamilton's RMSE is above that of the zero estimate in the calibrated
+   design; the text now says so and says why the RMSE is a partial score for
+   his filter.
+4. **Credits** (plan B1, B2). The sieve bootstrap with symmetrised residuals
+   is credited to Psaradakis (2003), with Psaradakis and Sola (2003) and
+   Psaradakis and Vávra (2019) as its applications; the draft credited only
+   the last and said 19 tests where their paper has twenty. The version with
+   residuals at their dates is placed with Gonçalves and Kilian (2004) and
+   Davidson and Flachaire (2008).
+5. **Literature** (plan B3, B4). De Long and Summers (1986), McKay and Reis
+   (2008), Kohlscheen, Moessner and Rees (2024), Schüler (2024), Franke,
+   Kukacka and Sacht (2025), Kamber, Morley and Wong (2025), Koenker, Ng and
+   Portnoy (1994), Schnabel and Eilers (2009), each for what its text says.
+   The open-point box says in which version each was read. Verbrugge (1997)
+   has its pages. The G7 subsection compares with Psaradakis and Sola's tests
+   on the same seven countries (they reject for four, on samples to 1997).
+   An earlier note of ours said they "found little"; that was wrong.
+6. **Replication notes** (plan C1, C3 in part, C4, C5).
+   Schmitt-Grohé and Uribe: with the wage grid printed in the article (500
+   points between 0.5 and 5.3) our code gives a mean unemployment of 13.5
+   percent, the baseline of the article's Table 4. The book slides' grid gives
+   11.3 against their 11.7. Abbritti and Fahr: the model is that of the
+   working paper; the article's tables have other moments, now listed next to
+   ours (unemployment s.d. 6.63 in the article, 4.59 in the working paper,
+   4.40 here). Garga and Singh: "which has no appendix" was wrong and is
+   removed; the manuscript of June 2020 refers to appendices that we have not
+   seen and gives no values for the coefficients of the rule in its main text.
+7. **Abstract** (plan D1): approach first and no numbers, as
+   `Bruno_writing_style.md` asks. 258 words.
+8. **Full bootstrap** (plan A1): `qhp/fullboot.py`, eight designs, four
+   lengths, 399 draws for each of 1,000 series, running. A faster search for
+   the smoothing parameter (`match_roughness_near` in `qhp/filters.py`, a
+   third of the solves, same stopping rule) is used for the bootstrap draws
+   only; no existing result is touched by it.
+9. `README.md` rewritten for the paper as it is; `CLAIMS.md` marked as the
+   record of the first short version; `HANDOFF.md` no longer names a journal.
+
+Tests: five new (`unemployment_and_industrial_production`,
+`fat_tails_and_resampling`, `full_bootstrap_module`,
+`best_achievable_benchmark_and_journal_checks`,
+`roughness_matching_from_a_guess`), 64 in all. The paper is 50 pages.
+
+Waiting: the published article of Aiyar and Voigts (2025) and the online
+appendix of Garga and Singh (plan C2, C3).

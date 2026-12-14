@@ -46,6 +46,10 @@ paper.tex, looks the value up in the result files, and writes numbers.tex. An un
     asypair:<statistic>:<median|min|max>               correlation across series of the gap with another statistic,
                                                        by design at full length (results/asymtest/raw_*.csv.gz)
     asyus:<sample>:<null>:<statistic>:<column>         results/asymtest/us.csv (null: resampled, wild)
+    uso:<series>:<start>:<end>:<null>:<statistic>:<column>  results/asymtest/us_other.csv (unrate, indpro)
+    bench:<k000..k100>:<hp|lin|oracle|lik|sym|full|q80>:<rmse|mean_err|vs_hp>, bench:<k>:pick, bench:<k>:n, bench:minpick   results/benchmark_*.csv
+    tail:<normal|t4|t6>:<resampled|inplace>, tailacf:<design>:<lag>   results/asymtest/tail_check.csv
+    zero:<design>                                      results/sim/raw_<design>.csv: RMSE of an estimate of zero
     asychk:<sim|pub>:<design>:<statistic>:<full|warp>  results/asymtest/check_full_bootstrap_<sim|pub>.csv
     asylrn:<all|out>:<group>:<column>:<mean|min|max>   results/asymtest/learn_calibrated.csv over the test designs of a
                                                        group (sym, here with af_base aside; skw; k100 = simulated designs
@@ -110,6 +114,11 @@ CHK = {"dns_ss": ("dns", "steady-state unemployment, flexible wages at the wage-
        "af_sk": ("af", "skewness of annual output growth (asymmetric costs)"),
        "af_y_sym": ("af", "s.d. of filtered output (symmetric costs)"),
        "af_sk_sym": ("af", "skewness of annual output growth (symmetric costs)"),
+       "af_y_j": ("af", "s.d. of filtered output (asymmetric costs), journal version"),
+       "af_u_j": ("af", "s.d. of filtered unemployment (asymmetric costs), journal version"),
+       "af_i_j": ("af", "s.d. of filtered investment (asymmetric costs), journal version"),
+       "af_sk_j": ("af", "skewness of annual output growth (asymmetric costs), journal version"),
+       "sgu_99_art": ("sgu", "mean unemployment, gamma 0.99, wage on the grid of the article"),
        **{f"sgu_{t}_{k}": ("sgu", f"mean unemployment, gamma {g}, wage {w}")
           for t, g in (("995", "0.995"), ("99", "0.99"), ("98", "0.98"), ("97", "0.97"), ("96", "0.96"))
           for k, w in (("grid", "on their grid"), ("exact", "as a number"))},
@@ -215,6 +224,12 @@ class Data:
         self.perm = pd.read_csv(RES / "asymtest" / "permanent_summary.csv").set_index(["design", "stat"])
         self._pair, self._se = {}, {}
         self.asyus = pd.read_csv(RES / "asymtest" / "us.csv").set_index(["sample_end", "null", "stat"])
+        self.tail = pd.read_csv(RES / "asymtest" / "tail_check.csv").set_index(["check", "design", "item"])
+        self.bench = pd.read_csv(RES / "benchmark_summary.csv").set_index(["kappa", "method"])
+        _br = pd.read_csv(RES / "benchmark_raw.csv")
+        _br = _br[_br["method"] == "particle, likelihood-chosen"]
+        self.benchpick = (_br["chosen"] == _br["kappa"]).groupby(_br["kappa"]).mean()
+        self.uso = pd.read_csv(RES / "asymtest" / "us_other.csv").set_index(["series", "start", "end", "null", "stat"]).sort_index()
         self.asychk = {k: pd.read_csv(RES / "asymtest" / f"check_full_bootstrap_{k}.csv").set_index(["design", "stat"]) for k in ("sim", "pub")}
         self.asylrn = pd.read_csv(RES / "asymtest" / "learn_calibrated.csv").set_index(["mix", "design"])
         self.asygroups = pd.read_csv(RES / "asymtest" / "learn_groups.csv", index_col=0)
@@ -320,6 +335,34 @@ class Data:
         elif kind == "asypair":
             x = self.pair(p[1])
             v = {"median": np.median, "min": np.min, "max": np.max}[p[2]](x)
+        elif kind == "tail":       # tail:<normal|t4|t6>:<resampled|inplace>: skewness test on independent draws
+            v = self.tail.loc[("independent draws", p[1], {"resampled": "resampled", "inplace": "in place"}[p[2]]), "value"]
+        elif kind == "tailacf":    # tailacf:<design>:<lag>: autocorrelation of the squared residuals of the sieve
+            v = self.tail.loc[("squared residuals", p[1], f"lag {p[2]}"), "value"]
+        elif kind == "zero":       # zero:<design>: RMSE of an estimate of zero in every quarter, the root mean square of the true cycle
+            r = pd.read_csv(RES / "sim" / f"raw_{p[1]}.csv")
+            r = r[r["filter"] == "HP"]
+            v = float(np.sqrt(r["sd_true"] ** 2 + r["mean_true"] ** 2).mean())
+        elif kind == "bench":
+            if p[1] == "minpick":
+                v = self.benchpick.min()
+            else:
+                k = int(p[1][1:]) / 100
+                if p[2] == "pick":
+                    v = self.benchpick.loc[k]
+                elif p[2] == "n":
+                    v = self.bench.loc[(k, "HP"), "n"]
+                else:
+                    m = BENCH[p[2]] if p[2] != "oracle" else f"particle, assumed {k:g}"
+                    col = p[3]
+                    if col == "mean_err":      # the file has the error of the trend; the paper reports the error of the cycle
+                        v = -self.bench.loc[(k, m), "bias"]
+                    elif col == "vs_hp":
+                        v = self.bench.loc[(k, m), "rmse"] / self.bench.loc[(k, "HP"), "rmse"]
+                    else:
+                        v = self.bench.loc[(k, m), col]
+        elif kind == "uso":
+            v = self.uso.loc[(p[1], p[2], p[3], p[4], p[5]), p[6]]
         elif kind == "asyus":
             v = self.asyus.loc[(p[1], p[2], p[3]), p[4]]
         elif kind == "asychk":
@@ -543,6 +586,10 @@ def minus(s):
     return "$-$" + s[1:] if s.startswith("-") else s
 
 
+BENCH = {"hp": "HP", "lin": "linear smoother", "lik": "particle, likelihood-chosen", "sym": "particle, assumed 0",
+         "full": "particle, assumed 1", "q80": "qHP80"}
+
+
 def f2(v, d=2):
     return "" if pd.isna(v) else minus(f"{v:.{d}f}")
 
@@ -662,12 +709,16 @@ def more_tables(D):
          [("Unemployment, mean", "dns_u", 2, 1), ("Unemployment, s.d.", "dns_sd", 2, 1), ("Exit rate from employment, percent a month", "dns_exit", 2, 1),
           ("Slope of expansions on contractions", "dns_slope"), ("Duration of expansions, months", "dns_dur_exp", 1),
           ("Duration of contractions, months", "dns_dur_con", 1), ("Slope with flexible wages", "dns_flex_slope")]),
-        ("Abbritti and Fahr (2013)",
+        ("Abbritti and Fahr (2013), working paper",
          [("S.d. of filtered output", "af_y"), ("S.d. of filtered unemployment", "af_u"), ("S.d. of filtered investment", "af_i"),
           ("Skewness of annual output growth", "af_sk"), ("S.d. of filtered output, symmetric costs", "af_y_sym")]),
+        ("Abbritti and Fahr (2013), journal",
+         [("S.d. of filtered output", "af_y_j"), ("S.d. of filtered unemployment", "af_u_j"), ("S.d. of filtered investment", "af_i_j"),
+          ("Skewness of annual output growth", "af_sk_j")]),
         ("Schmitt-Groh\\'e and Uribe (2016)",
-         [(f"Mean unemployment, $\\gamma={g}$", f"sgu_{t}_grid", 1) for t, g in (("995", "0.995"), ("99", "0.99"), ("98", "0.98"),
-                                                                              ("97", "0.97"), ("96", "0.96"))]),
+         [("Mean unemployment, $\\gamma=0.99$, article", "sgu_99_art", 1)] +
+         [(f"Mean unemployment, $\\gamma={g}$, book", f"sgu_{t}_grid", 1) for t, g in (("995", "0.995"), ("99", "0.99"), ("98", "0.98"),
+                                                                                    ("97", "0.97"), ("96", "0.96"))]),
         ("Hills, Nakata and Schmidt (2019)",
          [("Risky steady state: inflation", "hns_pi"), ("Risky steady state: output", "hns_y"), ("Risky steady state: policy rate", "hns_r"),
           ("Quarters at the bound, percent", "hns_share", 0), ("Inflation without the bound", "hns_pi_free")]),
@@ -840,6 +891,37 @@ def diag_tables(D):
         if smp == "2019Q4":
             rows.append("\\addlinespace\n")
     write_table("diag_us", head, rows, "lrrrrr")
+
+    head = (" & & \\multicolumn{3}{c}{Gap} & \\multicolumn{3}{c}{Triples} & \\multicolumn{3}{c}{Skewness} \\\\\n"
+            "\\cmidrule(lr){3-5}\\cmidrule(lr){6-8}\\cmidrule(lr){9-11}\nSeries and sample & Quarters & Value & Two-sided & Deep & "
+            "Value & Two-sided & Deep & Value & Two-sided & Deep")
+    rows = []
+    names = {("unrate", "1948Q1"): "Unemployment rate, sign changed, 1948Q1", ("indpro", "1948Q1"): "Industrial production, 1948Q1",
+             ("indpro", "1919Q1"): "Industrial production, 1919Q1"}
+    for (ser, start), lab in names.items():
+        for end in ("2019Q4", "2024Q4"):
+            r = [f"{lab} to {end}", str(int(D.uso.loc[(ser, start, end, "wild", "l1l2"), "n"]))]
+            for st in ("l1l2", "triples_hp", "skew_hp"):
+                x = D.uso.loc[(ser, start, end, "wild", st)]
+                r += [f2(x["value"], 3), f2(x["p_two_sided"], 3), f2(x["p_deep_slumps"], 3)]
+            rows.append(r)
+        rows.append("\\addlinespace\n")
+    write_table("diag_us_other", head, rows[:-1], "lrrrrrrrrrr")
+
+    ks = (0.0, 0.25, 0.5, 0.75, 1.0)
+    head = "Estimate & " + " & ".join(f"$\\kappa={k:g}$" for k in ks)
+    rows = []
+    for lab, m in (("Hodrick-Prescott filter", "HP"), ("Best linear smoother, true parameters", "linear smoother"),
+                   ("Nonlinear smoother, true asymmetry", None), ("Nonlinear smoother, asymmetry chosen by the likelihood", "particle, likelihood-chosen"),
+                   ("Nonlinear smoother, symmetry assumed", "particle, assumed 0"),
+                   ("Nonlinear smoother, $\\kappa=1$ assumed", "particle, assumed 1")):
+        rows.append([lab] + [f2(D.bench.loc[(k, m if m else f"particle, assumed {k:g}"), "rmse"]) for k in ks])
+        if lab.startswith("Best linear"):
+            rows.append("\\addlinespace\n")
+    rows = [r for r in rows if r is not None]
+    rows.append("\\addlinespace\n")
+    rows.append(["Share of series in which the likelihood chooses the true $\\kappa$"] + [f2(D.benchpick.loc[k]) for k in ks])
+    write_table("bench", head, rows, "lrrrrr")
 
     head = (" & & \\multicolumn{2}{c}{Fixed threshold} & \\multicolumn{2}{c}{Bootstrap critical value} & "
             "\\multicolumn{2}{c}{Symmetry imposed} \\\\\n\\cmidrule(lr){3-4}\\cmidrule(lr){5-6}\\cmidrule(lr){7-8}\n"

@@ -325,3 +325,50 @@ def match_roughness(y, tau: float, lam_hp: float = 1600.0, tol: float = 1e-3,
     if abs(r / target - 1.0) > 10 * tol:
         raise FilterError("roughness matching did not converge")
     return float(np.exp(mid)), tr, cy
+
+
+def match_roughness_near(y, tau: float, guess: float, lam_hp: float = 1600.0, tol: float = 1e-3,
+                         max_iter: int = 40, filt=None):
+    """match_roughness started from a guess of the smoothing parameter, for repeated use on series of one
+    scale (the draws of a bootstrap). A secant search on the log of the roughness against the log of the
+    parameter, kept inside a bracket once the root is bracketed. The stopping rule is that of
+    match_roughness, so both return a trend whose roughness is within tol of the same target. If the search
+    does not stop within max_iter steps, match_roughness is called. Returns (lam, trend, cycle)."""
+    filt = qhp_filter if filt is None else filt
+    y = np.asarray(y, dtype=float).ravel()
+    target = roughness(hp_filter(y, lam_hp)[0])
+    if target <= 0:
+        raise ValueError("HP trend has zero roughness")
+
+    def f(x):
+        tr, cy = filt(y, float(np.exp(x)), tau)
+        r = roughness(tr)
+        return (np.log(r / target) if r > 0 else -50.0), tr, cy, r
+
+    x0 = float(np.log(guess))
+    f0, tr, cy, r = f(x0)
+    if abs(r / target - 1.0) < tol:
+        return float(np.exp(x0)), tr, cy
+    lo = (x0, f0) if f0 > 0 else None           # roughness above the target: the parameter is too small
+    hi = (x0, f0) if f0 < 0 else None
+    x1 = x0 + float(np.clip(f0 / 0.6, -2.0, 2.0))      # a first step with a typical slope of -0.6
+    for _ in range(max_iter):
+        f1, tr, cy, r = f(x1)
+        if abs(r / target - 1.0) < tol:
+            return float(np.exp(x1)), tr, cy
+        if f1 > 0 and (lo is None or x1 > lo[0]):
+            lo = (x1, f1)
+        if f1 < 0 and (hi is None or x1 < hi[0]):
+            hi = (x1, f1)
+        slope = (f1 - f0) / (x1 - x0) if x1 != x0 else 0.0
+        step = -f1 / slope if slope < -1e-3 else float(np.clip(f1 / 0.6, -2.0, 2.0))
+        x2 = x1 + float(np.clip(step, -3.0, 3.0))
+        if lo is not None and hi is not None:
+            if not lo[0] < x2 < hi[0]:           # the secant step left the bracket: regula falsi, else the middle
+                x2 = lo[0] - lo[1] * (hi[0] - lo[0]) / (hi[1] - lo[1])
+            if not lo[0] < x2 < hi[0] or min(x2 - lo[0], hi[0] - x2) < 1e-3 * (hi[0] - lo[0]):
+                x2 = 0.5 * (lo[0] + hi[0])
+            if hi[0] - lo[0] < 1e-10:
+                break
+        x0, f0, x1 = x1, f1, x2
+    return match_roughness(y, tau, lam_hp, tol, filt=filt)

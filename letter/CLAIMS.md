@@ -1,5 +1,7 @@
 # Claims and the result behind each
 
+**Superseded (13 December 2026).** This table belongs to the first, short version of 12 December. In the paper the list of claims is the text itself: every number is a `\N{key}` that `paper/make_paper.py` resolves from a file in `results/`, and the test `every_number_in_the_paper_comes_from_a_result_file` fails if one is not. The table below is kept as the record of the first version.
+
 State after fix pass 1 (December 12, 2026). A claim enters the letter only if its row
 points to a file in `results/` that the code in this folder regenerates.
 

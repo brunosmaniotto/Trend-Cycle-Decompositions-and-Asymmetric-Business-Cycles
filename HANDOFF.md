@@ -104,35 +104,34 @@ Not in the PDF:
 - 46 pages is long. Candidates to cut: Appendix C, Appendix D, parts of Section 9.3.
 - The referee report on draft 4 is in `letter/notes/referee-report-draft-4.md`. Its fatal points were addressed in drafts 5 and 6; nobody has refereed draft 5 or 6.
 
-## Wave 1 on draft 6 (done 13 December, after the text above was written)
+## Wave 1 on draft 6 and the fix pass on draft 7 (13 December, after the text above was written)
 
-The hostile pass was run: a cold referee on the PDF, a check of the JEDC guide and prior art, and
-numerical attacks. Findings and their status are in `letter/notes/referee-pass-draft-6.md`, the changes
-in the last section of `letter/CHANGELOG.md`. JEDC is the target journal. The paper is at 48 pages and
-59 tests pass.
+The hostile pass on draft 6 was run: a cold referee on the PDF, a check of prior art, and numerical
+attacks. Findings and their status are in `letter/notes/referee-pass-draft-6.md`. The fix plan that
+followed is `letter/notes/fix-plan-draft-7.md`, and the last two sections of `letter/CHANGELOG.md`
+say what was changed.
 
-Fixed in the wave: a new run on asymmetry in the trend and on one outlying quarter (`qhp/permanent.py`),
-the relation of the gap to the mean-minus-median statistic, standard errors of the rejection rates,
-several sentences that the tables contradicted, the abstract within 250 words, keywords.
+Decisions by Bruno since the text above:
+- No journal is chosen. JEDC was the suggestion of the referee on draft 4.
+- A full paper of 30 to 40 pages, in the order of the thesis. The diagnostic stays at the end.
+- Seven published models. No limit on the number of break-then-fix cycles.
+- Papers are searched for and fetched before he is asked. Publisher PDFs are kept in `.papers/` at
+  the root of the clone, which git ignores, and are never committed.
+- "The goal is to build as much as possible. We can then pick what is best."
 
-Waiting for Bruno:
-- Whether the gap stays the lead statistic. It is never the most powerful of the three, in the
-  simulations or on data, and the differences are within sampling error.
-- The cut to about 25 pages that the referee asks for (Appendix C, Sections 10.1 and 10.2, most of 8.4
-  and 9.3, Sections 4 to 7 compressed) and whether the diagnostic moves to the front.
-- A rerun of the diagnostic with 2,000 series and a full bootstrap at 120, 200, 240 and 304 quarters.
-- Unemployment and industrial production from 1948 and 1919 (needs a download from FRED).
-- The abstract's range of power at baseline calibrations only (18 to 71 percent, not 18 to 95).
-- The wording on the replications, and the declaration on the use of AI that JEDC requires.
+State: see the last section of the change log. A long run may still be going or may have been
+interrupted: `python -m qhp.fullboot 1000 399 6 125` from `letter/` resumes it where it stopped
+(it skips the blocks already in `results/asymtest/full/`).
+
+Waiting for Bruno or for others:
+- The published article of Aiyar and Voigts (2025) and the online appendix of Garga and Singh.
+- Whether the gap stays the lead statistic once the full bootstrap is in.
+- How the paper states the part of Claude in the work. Deferred by Bruno.
 
 ## Next step
 
-A hostile referee pass on draft 6 by a reader who has not seen the work, with
-findings sorted into fatal, referee-level and polish, then one fix pass. Points
-such a reader is likely to raise first: the G7 result against the paper's
-motivation, the length, the single country for real time, and whether the
-diagnostic has enough power at the sample sizes of actual data to be worth
-recommending.
+Finish the fix plan (Section 8.2 from the full bootstrap, test-then-repair, the table of designs,
+the style pass), then a new hostile pass on draft 7 by a reader who has not seen the work.
 
 ## Working rules used so far
 

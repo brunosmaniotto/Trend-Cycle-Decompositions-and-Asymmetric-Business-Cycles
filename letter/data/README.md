@@ -40,3 +40,21 @@ January 2000) in 1959Q1 or 1959Q3. Downloaded on 2026-12-13 from the
 public ALFRED graph download (`alfredgraph.csv` with a `vintage_date`, no key), one month-end
 vintage at a time from 1991-12 to 2020-01, and turned into the tracked file by
 `qhp.usvintages.build(<folder with the downloads>)`.
+
+`us_unrate_indpro.csv`, quarterly, 1919Q1 to 2026Q4 (industrial production to 2026Q3, the
+unemployment rate from 1948Q1 to 2026Q3 with 2025Q4 empty).
+
+| Column | Source series | Content |
+| --- | --- | --- |
+| `unrate` | BLS LNS14000000 (FRED: UNRATE) | Unemployment rate, percent, seasonally adjusted, average of the three months |
+| `indpro` | Board of Governors G.17, B50001 (FRED: INDPRO) | Industrial production, total index, 2017 = 100, seasonally adjusted, average of the three months |
+
+Downloaded on 2026-12-13 from the two agencies, because FRED refused scripted requests from the
+machine that day: industrial production from
+`https://www.federalreserve.gov/releases/g17/ipdisk/ip_sa.txt`, and the unemployment rate from the
+public BLS interface (`https://api.bls.gov/publicAPI/v1/timeseries/data/`, eight requests of ten years,
+no key). `python -m qhp.usother build <folder>` turns the downloaded files into the tracked file. A
+quarter with a month missing is left empty, which is the case of 2025Q4 for the unemployment rate.
+On the 260 quarters from 1960Q1 to 2024Q4 both columns agree with the `UNRATE` and `INDPRO` columns of
+the dissertation's `data/processed/fred_data_processed.csv` (downloaded from FRED on 2026-03-06): the
+unemployment rate exactly, and the log change of industrial production to four decimals.

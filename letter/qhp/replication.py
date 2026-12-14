@@ -72,12 +72,16 @@ def dns():
 
 def af(T=100_000, block=4000):
     """Abbritti and Fahr (2013), working-paper Tables 5 and 6: HP-filtered standard deviations and the
-    skewness of annual log changes, asymmetric and symmetric wage adjustment costs."""
+    skewness of annual log changes, asymmetric and symmetric wage adjustment costs. The model is built at
+    the calibration of the working paper (ECB Working Paper 1321). The journal version (Tables 3 and 4 of
+    the article in press) has other numbers for the same moments, and they are listed next to ours."""
     from .abbritti_fahr import AFParams, paths, solve
     e = np.random.default_rng([SEED, 3]).standard_normal((T + 200, 4))
     out = []
     paper = {"asymmetric costs": dict(y=1.26, u=4.59, i=3.81, sk_y=-0.36, sk_n=-0.56),
              "symmetric costs": dict(y=1.17, u=3.94, i=3.60, sk_y=0.0, sk_n=0.0)}
+    journal = {"asymmetric costs": dict(y=1.19, u=6.63, i=3.06, sk_y=-0.21, sk_n=-0.42),
+               "symmetric costs": dict(y=1.10, u=5.35, i=2.76, sk_y=0.06, sk_n=0.09)}
     for label, p in (("asymmetric costs", AFParams()), ("symmetric costs", AFParams(psi=0.0))):
         a = {k: v[200:] for k, v in paths(solve(p), e, p).items()}
         sd = lambda s: float(np.concatenate([hp_filter(100 * s[b:b + block], 1600.0)[1] for b in range(0, T, block)]).std())  # noqa: E731
@@ -90,12 +94,22 @@ def af(T=100_000, block=4000):
                  "their Table 6" if label.startswith("asym") else "their Table 6: about zero"),
                 (f"skewness of annual employment growth ({label})", q["sk_n"], float(skew(ln[4:] - ln[:-4])), "",
                  "their Table 6" if label.startswith("asym") else "their Table 6: about zero")]
+        j = journal[label]
+        out += [(f"s.d. of filtered output ({label}), journal version", j["y"], sd(ly), "percent", "journal Table 3"),
+                (f"s.d. of filtered unemployment ({label}), journal version", j["u"], sd(lu), "percent", "journal Table 3"),
+                (f"s.d. of filtered investment ({label}), journal version", j["i"], sd(li), "percent", "journal Table 3"),
+                (f"skewness of annual output growth ({label}), journal version", j["sk_y"], float(skew(ly[4:] - ly[:-4])), "",
+                 "journal Table 4"),
+                (f"skewness of annual employment growth ({label}), journal version", j["sk_n"], float(skew(ln[4:] - ln[:-4])),
+                 "", "journal Table 4")]
     return _rows("af", out)
 
 
 def sgu(T=400_000):
     """Schmitt-Grohe and Uribe (2016): mean unemployment under the peg by gamma (their Table 9.4 in the
-    book slides), with the wage on their grid (nearest point) and with the wage as a number."""
+    book slides), with the wage on their grid (nearest point) and with the wage as a number. The article
+    (JPE 124(5), p. 1498) has a grid of 500 points in logs between 0.5 and 5.3 and a baseline of 13.5
+    percent in its Table 4; the book slides have a grid between 0.25 and 6."""
     from .sgu import SGUParams, simulate_quarters, solve, unconditional_cov
     p = SGUParams()
     V = unconditional_cov(p)
@@ -108,6 +122,9 @@ def sgu(T=400_000):
         ex = simulate_quarters(T, np.random.default_rng([SEED, 4]), sol, p, gamma=g)
         out += [(f"mean unemployment, gamma {g:g}, wage on their grid", theirs, 100 * float((1 - on["h"]).mean()), "percent", "their Table 9.4"),
                 (f"mean unemployment, gamma {g:g}, wage as a number", theirs, 100 * float((1 - ex["h"]).mean()), "percent", "their Table 9.4")]
+    art = simulate_quarters(T, np.random.default_rng([SEED, 4]), sol, p, gamma=0.99, wage_grid=(0.5, 5.3, 500))
+    out.append(("mean unemployment, gamma 0.99, wage on the grid of the article", 13.5, 100 * float((1 - art["h"]).mean()),
+                "percent", "article, Table 4, baseline"))
     return _rows("sgu", out)
 
 

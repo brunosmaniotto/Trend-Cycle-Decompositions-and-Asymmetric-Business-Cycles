@@ -1171,3 +1171,109 @@ def test_diagnostic_when_the_trend_is_asymmetric():
     from paper.make_paper import Data
     r = Data().pair("medgap_hp")
     assert len(r) == 49 and 0.4 < min(r) and max(r) < 0.9
+
+
+def test_unemployment_and_industrial_production():
+    """The data file, the series as the code reads them, and the statements of Section 10.5."""
+    from qhp import asymtest as A
+    from qhp import usother as U
+    d = pd.read_csv(ROOT / "data" / "us_unrate_indpro.csv", index_col="quarter")
+    assert d.index[0] == "1919Q1" and d["indpro"].notna().sum() >= 424 and d.loc["1948Q1":, "unrate"].notna().sum() >= 308
+    assert abs(d.loc["2009Q4", "unrate"] - 9.93) < 0.02 and abs(d.loc["1982Q4", "unrate"] - 10.67) < 0.02
+    y = U.load()
+    assert np.allclose(y.loc["1948Q1":"2019Q4", "unrate"], -d.loc["1948Q1":"2019Q4", "unrate"])
+    assert np.allclose(y.loc["1948Q1":"2019Q4", "indpro"], 100 * np.log(d.loc["1948Q1":"2019Q4", "indpro"]))
+    r = pd.read_csv(ROOT / "results" / "asymtest" / "us_other.csv").set_index(["series", "start", "end", "null", "stat"])
+    assert len(r) == 3 * 2 * 2 * 4 and (r["value"] < 0).all()
+    # one statistic recomputed from the data file
+    v = A.statistics(y.loc["1948Q1":"2019Q4", "unrate"].to_numpy())["triples_hp"]
+    assert abs(v - r.loc[("unrate", "1948Q1", "2019Q4", "wild", "triples_hp"), "value"]) < 1e-4       # the file keeps four decimals
+    w = r.xs("wild", level="null")
+    # the text: symmetry rejected for unemployment by all three, weaker for industrial production, weakest from 1919
+    u19 = w.loc[("unrate", "1948Q1", "2019Q4")]["p_two_sided"]
+    assert (u19[["l1l2", "triples_hp", "skew_hp"]] < 0.05).all()
+    i19 = w.loc[("indpro", "1948Q1", "2019Q4")]
+    assert (i19.loc[["l1l2", "triples_hp", "skew_hp"], "p_deep_slumps"] < 0.05).all() and i19.loc["l1l2", "p_two_sided"] > 0.05
+    assert w.loc[("indpro", "1919Q1", "2019Q4", "l1l2"), "p_two_sided"] > 0.10
+    # 2020: one quarter gives skewness below -2 and its test stops rejecting; the gap and the triples statistic do not
+    u24 = w.loc[("unrate", "1948Q1", "2024Q4")]
+    assert u24.loc["skew_hp", "value"] < -2 and u24.loc["skew_hp", "p_two_sided"] > 0.10
+    assert (u24.loc[["l1l2", "triples_hp"], "p_two_sided"] < 0.01).all()
+
+
+def test_fat_tails_and_resampling():
+    """Section 8.2: resampling over-rejects for skewness with fat tails in independent draws, signs in place do
+    not, and the squared residuals of the sieve have no clusters in the design with fat tails."""
+    from qhp import tailcheck as TC
+    t = pd.read_csv(ROOT / "results" / "asymtest" / "tail_check.csv").set_index(["check", "design", "item"])
+    v, se = t["value"], t["se"]
+    i = "independent draws"
+    assert v[(i, "t4", "resampled")] - 0.05 > 5 * se[(i, "t4", "resampled")]
+    for dist in ("normal", "t4", "t6"):
+        assert abs(v[(i, dist, "in place")] - 0.05) < 3 * se[(i, dist, "in place")]
+    assert abs(v[(i, "normal", "resampled")] - 0.05) < 0.006
+    q = "squared residuals"
+    assert abs(v[(q, "fat_tails_k000", "lag 1")]) < 0.01 and v[(q, "vol_garch_k000", "lag 1")] > 0.10
+    # the run is what the file has (a short one, same seeds: the first rows of the same stream)
+    m, s = TC.squared_acf("fat_tails_k000", 40)
+    assert m.shape == (4,) and np.all(np.abs(m) < 0.05)
+    r, w = TC.iid_size("normal", N=400)
+    assert 0.0 <= w <= 0.12 and 0.0 <= r <= 0.12
+
+
+def test_full_bootstrap_module():
+    """qhp/fullboot.py: its four statistics are those of asymtest, the series are those of the main run, and
+    one small job gives p-values in (0, 1] at each of the four lengths."""
+    from qhp import asymtest as A
+    from qhp import fullboot as F
+    y = F.series("kappa_k100", 0)[0]
+    a, b = F.four(y), A.statistics(y)
+    assert all(abs(a[k] - b[k]) < 1e-9 for k in F.KEEP)
+    assert set(F.SIZE) | set(F.POWER) <= {d["id"] for _, d in A.all_designs()} | set(A.ROBUST)
+    rows = F._one(("kappa_k000", 1, 9))
+    df = pd.DataFrame(rows)
+    assert sorted(df["T"].unique()) == list(F.LENGTHS) and len(df) == len(F.LENGTHS) * len(F.KEEP)
+    assert ((df["p_two"] > 0) & (df["p_two"] <= 1) & (df["p_low"] > 0) & (df["p_low"] <= 1)).all()
+    # the smallest p-value with B draws is 1 / (B + 1)
+    assert np.allclose(df["p_two"] * 10, np.round(df["p_two"] * 10)) and df["p_two"].min() >= 0.1
+
+
+def test_best_achievable_benchmark_and_journal_checks():
+    """The benchmark table of Section 4 and the replication rows added for the journal versions."""
+    from paper.make_paper import Data
+    D = Data()
+    g = lambda key: float(D.value(key).replace("$-$", "-"))                          # noqa: E731
+    # the linear smoother is better than HP under symmetry and has the level error of the filters at kappa = 1
+    assert g("bench:k000:lin:rmse") < g("bench:k000:hp:rmse") and abs(g("bench:k100:lin:mean_err") - g("bench:k100:hp:mean_err")) < 0.02
+    assert g("bench:k100:oracle:vs_hp") < 0.3 and abs(g("bench:k100:sym:rmse") - g("bench:k100:lin:rmse")) < 0.03
+    assert g("bench:k000:full:vs_hp") > 1.8 and D.benchpick.min() > 0.9
+    # an estimate of zero: above HP and below Hamilton in the calibrated design under symmetry
+    assert g("sim:kappa_k000:HP:rmse") < g("zero:kappa_k000") < g("sim:kappa_k000:Ham:rmse")
+    chk = D.chk
+    # Schmitt-Grohe and Uribe: the article's baseline with the article's grid, to one decimal
+    x = chk.loc[("sgu", "mean unemployment, gamma 0.99, wage on the grid of the article")]
+    assert abs(x["here"] - x["paper"]) < 0.05
+    # Abbritti and Fahr: the journal's table is not the working paper's, and ours is the working paper's model
+    j = chk.loc[("af", "s.d. of filtered unemployment (asymmetric costs), journal version")]
+    w = chk.loc[("af", "s.d. of filtered unemployment (asymmetric costs)")]
+    assert j["here"] == w["here"] and abs(w["here"] - w["paper"]) < 0.25 and abs(j["here"] - j["paper"]) > 2
+
+
+def test_roughness_matching_from_a_guess():
+    """match_roughness_near returns a trend of the same roughness as match_roughness, from a good and from a
+    poor guess, with fewer solves."""
+    from qhp import filters as FL
+    y = simulate(200, 0.5, "i2", np.random.default_rng(5))[0]
+    target = FL.roughness(hp_filter(y, 1600.0)[0])
+    lam, tr, cy = match_roughness(y, 0.5)
+    calls = []
+    counted = lambda yy, l, t: (calls.append(l), FL.qhp_filter(yy, l, t))[1]          # noqa: E731
+    for guess in (lam * 1.3, lam / 40, lam * 500):
+        calls.clear()
+        lam2, tr2, cy2 = FL.match_roughness_near(y, 0.5, guess, filt=counted)
+        assert abs(FL.roughness(tr2) / target - 1) < 1e-3
+        assert abs(cy2.mean() - cy.mean()) < 0.01 * cy.std() and abs(np.log(lam2 / lam)) < 0.02
+        assert len(calls) <= 12
+    calls.clear()
+    FL.match_roughness_near(y, 0.5, lam * 1.3, filt=counted)
+    assert len(calls) <= 6

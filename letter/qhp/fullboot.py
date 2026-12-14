@@ -1,0 +1,145 @@
+"""The diagnostic with a full bootstrap for every simulated series, at four sample lengths.
+
+The main run (asymtest.run) uses the warp-speed method: one bootstrap series for each simulated series,
+with critical values from the bootstrap series of the whole design. This run does what a user does. For
+each simulated series it draws B series from the wild null (asymtest.sieve_null_wild), computes the
+p-value of each statistic, and rejects when the p-value is at or below the level. Rejection rates are then
+plain binomial frequencies with a standard error of sqrt(p (1 - p) / n).
+
+Designs: four in which the cycle is symmetric (size) and four in which it is not (power). Lengths: the
+last 120, 200 and 240 quarters and the whole series of 304. Statistics: the gap between the trend with an
+absolute fit and the Hodrick-Prescott trend (l1l2), the triples statistic, the skewness of the
+Hodrick-Prescott cycle, and the mean-minus-median statistic.
+
+The series are those of the main run (same seeds), so the two sets of rates are comparable. The run is
+cut in blocks of series and goes round the designs block by block, so that it can be stopped and resumed
+and every design has the same number of series at any time.
+
+    python -m qhp.fullboot [series per design] [B] [workers] [block]
+    python -m qhp.fullboot summary
+"""
+from __future__ import annotations
+
+import sys
+import warnings
+from multiprocessing import Pool
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from scipy.stats import skew
+
+from . import asymtest as A
+from .filters import FilterError, hp_filter, match_roughness, match_roughness_near
+
+OUT = A.OUT / "full"
+SIZE = ("kappa_k000", "trend_rw_k000", "kn_clark", "vol_garch_k000")
+POWER = ("kappa_k050", "kappa_k100", "dns_pi2", "hns_elb")
+DESIGNS = SIZE + POWER
+LENGTHS = (120, 200, 240, 304)
+KEEP = ("l1l2", "triples_hp", "skew_hp", "medgap_hp")
+LEVELS = (0.05, 0.10)
+
+
+def four(y, guess=None):
+    """The four statistics of one series, and the smoothing parameter of the trend with an absolute fit.
+    Without a guess the parameter is found as in asymtest.statistics. With one (the parameter of the series
+    that the bootstrap draw comes from) the search starts there, which takes a third of the time; the gap
+    then differs from that of the first search by 0.0001 on average and by 0.002 at most (on 216 draws),
+    where its standard deviation across draws is about 0.07."""
+    c = hp_filter(y, 1600.0)[1]
+    sd = c.std()
+    try:
+        lam, _, cy = match_roughness(y, 0.5) if guess is None else match_roughness_near(y, 0.5, guess)
+        gap = cy.mean() / sd
+    except FilterError:
+        gap, lam = np.nan, np.nan
+    return dict(l1l2=gap, triples_hp=A.triples(c), skew_hp=skew(c), medgap_hp=(c.mean() - np.median(c)) / sd, lam=lam)
+
+
+def series(design, rep):
+    """(y, true cycle) of a design of the main run or of the robustness run of asymtest."""
+    if design in A.ROBUST:
+        out = A.robust_series(design, rep)
+        return out[0], out[1]
+    kind, d = {x["id"]: (k, x) for k, x in A.all_designs()}[design]
+    return A._series(kind, d, rep)
+
+
+def _one(args):
+    design, rep, B = args
+    warnings.filterwarnings("ignore")
+    y, c = series(design, rep)
+    rows = []
+    for L in LENGTHS:
+        if L > y.size:
+            continue
+        yl, cl = y[-L:], c[-L:]
+        rng = np.random.default_rng([A.SEED, 11, DESIGNS.index(design), rep, L])
+        a = four(yl)
+        fit = A.sieve_fit(yl)
+        g = a["lam"] if np.isfinite(a["lam"]) else None
+        b = pd.DataFrame([four(A.sieve_null_wild(yl, rng, fit), g) for _ in range(B)])
+        for k in KEEP:
+            x = b[k].to_numpy()
+            x = x[np.isfinite(x)]
+            v = a[k]
+            if not np.isfinite(v) or x.size < B // 2:
+                p2 = pl = np.nan
+            else:
+                p2 = (1 + (np.abs(x - x.mean()) >= abs(v - x.mean())).sum()) / (x.size + 1)
+                pl = (1 + (x <= v).sum()) / (x.size + 1)
+            rows.append(dict(design=design, rep=rep, T=L, stat=k, value=v, p_two=p2, p_low=pl,
+                             true_skew=skew(cl), true_mean=cl.mean()))
+    return rows
+
+
+def run(n=1000, B=399, workers=6, block=125, designs=DESIGNS):
+    OUT.mkdir(parents=True, exist_ok=True)
+    for start in range(0, n, block):
+        for design in designs:
+            f = OUT / f"full_{design}_B{B}_{start:04d}.csv.gz"
+            if f.exists():
+                continue
+            jobs = [(design, r, B) for r in range(start, min(start + block, n))]
+            with Pool(workers, initializer=A._single_thread) as p:
+                out = p.map(_one, jobs, chunksize=1)
+            pd.DataFrame([r for x in out for r in x]).to_csv(f, index=False, float_format="%.6f")
+            print(design, start, "done", flush=True)
+        summarise(B)
+
+
+def summarise(B=399):
+    """Rejection rates by design, length and statistic, with binomial standard errors."""
+    files = sorted(OUT.glob(f"full_*_B{B}_*.csv.gz"))
+    if not files:
+        return None
+    df = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
+    rows = []
+    for (design, T, stat), g in df.groupby(["design", "T", "stat"], sort=False):
+        ok = g["p_two"].notna()
+        n = int(ok.sum())
+        row = dict(design=design, group="size" if design in SIZE else "power", T=T, stat=stat, n=n, B=B,
+                   true_skew=g["true_skew"].mean(), true_mean=g["true_mean"].mean(), mean_stat=g["value"].mean())
+        for lv in LEVELS:
+            tag = f"{int(round(100 * lv)):02d}"
+            for side, col in (("two", "p_two"), ("low", "p_low")):
+                r = float((g.loc[ok, col] <= lv).mean())
+                row[f"reject_{side}_{tag}"] = r
+                row[f"se_{side}_{tag}"] = float(np.sqrt(r * (1 - r) / n))
+        rows.append(row)
+    res = pd.DataFrame(rows)
+    res["design"] = pd.Categorical(res["design"], DESIGNS, ordered=True)
+    res = res.sort_values(["design", "T", "stat"]).reset_index(drop=True)
+    res.to_csv(A.OUT / "full_summary.csv", index=False, float_format="%.4f")
+    return res
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if a[:1] == ["summary"]:
+        s = summarise(int(a[1]) if len(a) > 1 else 399)
+        print(s.pivot_table(index=["design", "T"], columns="stat", values="reject_two_05", observed=True).round(3).to_string())
+    else:
+        run(int(a[0]) if len(a) > 0 else 1000, int(a[1]) if len(a) > 1 else 399,
+            int(a[2]) if len(a) > 2 else 6, int(a[3]) if len(a) > 3 else 125)

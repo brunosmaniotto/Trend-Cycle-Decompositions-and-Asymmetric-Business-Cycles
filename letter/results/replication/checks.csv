@@ -25,11 +25,21 @@ af,s.d. of filtered unemployment (asymmetric costs),4.5900,4.4010,percent,their 
 af,s.d. of filtered investment (asymmetric costs),3.8100,3.4310,percent,their Table 5
 af,skewness of annual output growth (asymmetric costs),-0.3600,-0.3331,,their Table 6
 af,skewness of annual employment growth (asymmetric costs),-0.5600,-0.4982,,their Table 6
+af,"s.d. of filtered output (asymmetric costs), journal version",1.1900,1.2054,percent,journal Table 3
+af,"s.d. of filtered unemployment (asymmetric costs), journal version",6.6300,4.4010,percent,journal Table 3
+af,"s.d. of filtered investment (asymmetric costs), journal version",3.0600,3.4310,percent,journal Table 3
+af,"skewness of annual output growth (asymmetric costs), journal version",-0.2100,-0.3331,,journal Table 4
+af,"skewness of annual employment growth (asymmetric costs), journal version",-0.4200,-0.4982,,journal Table 4
 af,s.d. of filtered output (symmetric costs),1.1700,1.1195,percent,their Table 5
 af,s.d. of filtered unemployment (symmetric costs),3.9400,3.7894,percent,their Table 5
 af,s.d. of filtered investment (symmetric costs),3.6000,3.2577,percent,their Table 5
 af,skewness of annual output growth (symmetric costs),0.0000,-0.0099,,their Table 6: about zero
 af,skewness of annual employment growth (symmetric costs),0.0000,0.0407,,their Table 6: about zero
+af,"s.d. of filtered output (symmetric costs), journal version",1.1000,1.1195,percent,journal Table 3
+af,"s.d. of filtered unemployment (symmetric costs), journal version",5.3500,3.7894,percent,journal Table 3
+af,"s.d. of filtered investment (symmetric costs), journal version",2.7600,3.2577,percent,journal Table 3
+af,"skewness of annual output growth (symmetric costs), journal version",0.0600,-0.0099,,journal Table 4
+af,"skewness of annual employment growth (symmetric costs), journal version",0.0900,0.0407,,journal Table 4
 sgu,s.d. of traded output,12.0000,11.8084,percent,their summary of the driving process
 sgu,s.d. of the interest rate,6.0000,6.5371,percent a year,their summary of the driving process
 sgu,correlation of the two,-0.8600,-0.8482,,their summary of the driving process
@@ -43,6 +53,7 @@ sgu,"mean unemployment, gamma 0.97, wage on their grid",5.6000,5.4108,percent,th
 sgu,"mean unemployment, gamma 0.97, wage as a number",5.6000,5.6407,percent,their Table 9.4
 sgu,"mean unemployment, gamma 0.96, wage on their grid",4.6000,4.4498,percent,their Table 9.4
 sgu,"mean unemployment, gamma 0.96, wage as a number",4.6000,4.1020,percent,their Table 9.4
+sgu,"mean unemployment, gamma 0.99, wage on the grid of the article",13.5000,13.5165,percent,"article, Table 4, baseline"
 hns,deterministic steady state: policy rate,3.7500,3.7547,percent a year,their Table 2
 hns,risky steady state with the bound: inflation,1.5900,1.5597,percent a year,their Table 2
 hns,risky steady state with the bound: output,0.1500,0.1653,percent,their Table 2
