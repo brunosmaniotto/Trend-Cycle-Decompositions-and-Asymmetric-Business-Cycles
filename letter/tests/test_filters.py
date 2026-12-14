@@ -1388,3 +1388,108 @@ def test_gap_without_the_search():
     assert (slope["sd_null"] > search["sd_null"]).all()
     assert (slope["reject"] <= search["reject"] + 0.02).all()
     assert (search["reject"] - slope["reject"]).loc[["kappa_k050", "kappa_k100", "dns_pi2"]].min() > 0.05
+
+
+def test_draft8_designs_table_and_stated_constants():
+    """Draft 8: the table of the 17 model designs reads its parameters from the code, and the constants that the
+    implementation paragraph of Appendix A states are those of the code."""
+    import inspect
+    from paper import make_paper as P
+    from qhp import filters as FL
+    from qhp import modelrepairs as R
+    from qhp import modelsection as M
+    from qhp import uc
+    D = P.Data()
+    status = P.design_table(D)
+    assert len(status) == 17
+    assert [sum(v.lower().startswith(k) for v in status.values()) for k in ("paper", "variant", "twin")] == [8, 6, 3]
+    tab = (ROOT / "paper" / "tables" / "model_designs.tex").read_text(encoding="utf-8")
+    assert "1.09 in place of 1.47" in tab and "GSParams(varrho=1.09)" in inspect.getsource(M.draw)
+    assert "persistence 0.9 and a standard deviation of 0.33 percent" in tab
+    tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
+    src = inspect.getsource(R.estimates)
+    assert "1.345 * 1.4826" in src and "1.345 robust standard deviations" in tex and "1.4826 times" in tex
+    assert "elastic_net_filter(v, lam, 800.0)" in src and "weight of 800" in tex
+    kde = inspect.getsource(R.kde_mode)
+    assert "0.02" in kde and "0.98" in kde and "400" in kde and "grid of 400 points" in tex
+    assert uc.UNIT_ROOT == 0.9999 and "0.9999 or more" in tex
+    assert inspect.signature(FL.match_roughness).parameters["tol"].default == 1e-3 and "tolerance of 0.001" in tex
+    # each generated table of the learned filter is its own: the one of the appendix keeps its two panels
+    end = (ROOT / "paper" / "tables" / "learned_end.tex").read_text(encoding="utf-8")
+    assert "A. RMSE relative" in end and "B. RMSE relative" in end and end.count("Plucking, inflation 2") == 2
+    assert (ROOT / "paper" / "tables" / "learned_text.tex").read_text(encoding="utf-8").count("Plucking, inflation 2") == 1
+    # the stylised designs that the paper leaves out give the same two results
+    assert int(D.value("stylised:n:raw")) == 12 and int(D.value("stylised:ham_worst:raw")) == 12
+    assert float(D.value("stylised:meanerr_disc")) < 0.05
+
+
+def test_draft8_bootstrap_as_described():
+    """Section 6.1 describes the wild bootstrap in five steps. The code does what the steps say."""
+    import inspect
+    from qhp import asymtest as A
+    from qhp import fullboot as F
+    y = simulate(304, 0.5, "i2", np.random.default_rng(11))[0]
+    mu, b, e = A.sieve_fit(y)
+    assert 1 <= b.size <= 12 and abs(e.mean()) < 1e-12 and e.size == y.size - 1 - 12
+    assert abs(mu - np.diff(y).mean()) < 1e-12
+    ystar = A.sieve_null_wild(y, np.random.default_rng(3), (mu, b, e))
+    assert ystar.size == y.size and ystar[0] == y[0]
+    z, zs = np.diff(y) - mu, np.diff(ystar) - mu
+    r = zs[:12] / z[:12]                                   # the first 12 changes: the observed ones with one common sign
+    assert np.allclose(np.abs(r), 1.0) and np.allclose(r, r[0])
+    h = b.size                                             # afterwards: the autoregression plus each residual at its date, with a sign
+    innov = np.array([zs[t] - zs[t - h:t][::-1] @ b for t in range(12, zs.size)])
+    assert np.allclose(np.abs(innov), np.abs(e), atol=1e-9)
+    src = inspect.getsource(F._one)
+    assert "(1 + (np.abs(x - x.mean()) >= abs(v - x.mean())).sum()) / (x.size + 1)" in src
+    assert "(1 + (x <= v).sum()) / (x.size + 1)" in src
+    # the designs of the run keep their positions, which are part of the seeds
+    assert F.DESIGNS[:8] == F.FIRST and F.DESIGNS[8:22] == F.BROAD and F.DESIGNS[22:] == F.EXTRA
+    assert F.DESIGNS.index("kn_pluck") == 21 and F.DESIGNS.index("trend_linear_k000") == 22
+
+
+def test_draft8_shape_and_level():
+    """Section 6.3: across designs the statistics follow the level of the cycle only through its shape."""
+    from paper.make_paper import Data
+    D = Data()
+    for st in ("l1l2", "triples_hp", "skew_hp"):
+        for group, n in (("all", 49), ("models", 17)):
+            x = D.shape(st, group)
+            assert x["n"] == n and x["skew"] > 0.7
+            assert x["stdmean"] > x["rawmean"]                       # the raw mean is in other units than the statistic
+            assert abs(x["partial_mean"]) < 0.3 < 0.6 < x["partial_skew"]
+    x = D.shape("l1l2", "all")
+    assert x["sd_max"] / x["sd_min"] > 5 and 0.5 < x["skew_stdmean"] < 0.8
+    # the lower-bound model: deep slumps and a mean above zero
+    assert float(D.mod.loc[("hns_elb", "trend", "HP"), "skew_true"]) < -0.3 < 0.1 < float(D.mod.loc[("hns_elb", "trend", "HP"), "mean_true"])
+
+
+def test_draft8_test_then_repair_with_the_p_value_of_each_series():
+    """Testing before repairing with the test a user can run: the decisions are those of the full bootstrap."""
+    from qhp import pretest as PT
+    f = pd.read_csv(ROOT / "results" / "repairs" / "pretest_full.csv").set_index(["design", "stat"])
+    s = pd.read_csv(ROOT / "results" / "asymtest" / "full_summary.csv").set_index(["design", "stat", "T"])
+    for d in ("dns_pi2", "hns_elb", "kn_clark"):
+        row = f.loc[(d, "l1l2")]
+        assert row["n"] == s.loc[(d, "l1l2", 304), "n"]
+        assert abs(row["reject"] - s.loc[(d, "l1l2", 304), "reject_low_05"]) < 1e-3
+        rej = PT.decisions_full(d, "l1l2")
+        assert len(rej) == row["n"] and abs(rej.mean() - row["reject"]) < 1e-4
+        # a repair applied on a rejection lies between the filter and the repair applied always
+        lo, hi = sorted([1.0, row["q80_always"]])
+        assert lo - 1e-9 <= row["q80_if"] <= hi + 1e-9
+    # where the cycle is symmetric the test protects the estimate; in the lower-bound model it does not
+    assert f.loc[("kn_clark", "l1l2"), "q80_if"] < 1.03 < 1.2 < f.loc[("kn_clark", "l1l2"), "q80_always"]
+    assert f.loc[("hns_elb", "l1l2"), "q80_if"] > 1.05
+
+
+def test_draft8_hamilton_with_another_fit():
+    """Hamilton's regression with an absolute fit has a residual with median zero, and with the check function at
+    0.8 about a fifth of the residual is positive."""
+    from qhp.hamilton import hamilton_filter
+    y = simulate(304, 1.0, "i2", np.random.default_rng(21))[0]
+    ols, lad, q80 = (hamilton_filter(y, 8, 4, tau)[1] for tau in (None, 0.5, 0.8))
+    ok = np.isfinite(ols)
+    assert abs(ols[ok].mean()) < 1e-8
+    assert abs(np.median(lad[ok])) < 1e-6 or abs((lad[ok] > 1e-7).mean() - 0.5) < 0.02
+    assert abs((q80[ok] > 1e-7).mean() - 0.2) < 0.03

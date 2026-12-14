@@ -1234,3 +1234,87 @@ designs, C2 and C3.
     reject" for unemployment, which holds for 1948 to 2019 and not to 2024;
     the note of the full-bootstrap table on which series it uses; and
     "Draft 6" in the title footnote.
+
+## Draft 8, first part: the paper in four steps (2026-12-14)
+
+Plan: `notes/fix-plan-draft-8.md` (second version), after Bruno's go. The paper is reordered on his four
+steps. Nothing was deleted from the repository; what left the text is listed in item 9.
+
+1. **Order of the paper** (S1.1, S2.1, S3.5, S3.6, S4.1). Sections: 4 The filters when the cycle is
+   asymmetric (level, shape, end of sample); 5 Is it the loss function? (penalty, absolute fit, asymmetric
+   fit, rules); 6 The two fits compared: a diagnostic (statistic and null, series whose cycle is known,
+   what a rejection says, testing before repairing, US series, six other countries); 7 Away from these
+   filters; 8 Conclusion. The introduction, the abstract and the conclusion follow the four steps. The
+   numbered statements are now seven, grouped by step. The main text is 31 pages (was 39 of 53).
+2. **Credits and what is added** (S1.1). The paragraph "what this paper adds" no longer claims "scale and
+   separation" as the contribution. It says that several results are known for one filter, one model or one
+   kind of series and that the paper puts them on one footing and adds to them. Level shares are given as a
+   range and a median over the 17 designs (9 to 63 percent, median 36) in place of the two largest.
+3. **Table of the 17 model designs** (S1.2, referee R1, P2). New `design_table` in `paper/make_paper.py`
+   reads the parameters from the code (`GSParams`, `HNSParams`, the design dictionaries, and the source of
+   `modelsection.draw` for the strong-hysteresis value). 8 designs are a paper's calibration, 6 are variants,
+   3 are twins. It replaces the list of models; the replication table moved to Appendix B. "Published
+   designs" is "model designs" everywhere.
+4. **No design dropped on results** (X4, P11). `results/models/summary.csv` has 12 designs of our four
+   stylised models that are not in the paper. Checked from the tracked file: their mean errors are minus the
+   mean of the cycle to within 0.03, and Hamilton's filter has the largest error in 12 of 12. The paper says
+   so (keys `stylised:`).
+5. **RMSE defined, standard errors given** (S1.4, referee R5). Section 3.3 now says that the RMSE of a
+   design is the mean over series of the RMSE of each series, that ratios are ratios of such means, and that
+   the level share is pooled, with the largest standard errors of RMSE, mean error and skewness (keys
+   `sestat:`, computed from the per-series files).
+6. **The lower bound** (S1.3, mismatch 7). The introduction says "in most of these models the cycle has a
+   negative mean". Section 3.3 states the positive mean of the lower-bound model (0.19, and 0.23 without the
+   bound) and that a skewed cycle is not always a displaced one.
+7. **Step 3 on the bootstrap a user can run** (S3.1, S3.2, S3.7, referee F2, F3, R2).
+   - One table in the text (`tab:diagfull`, new layout): the gap at 120, 200 and 304 quarters, one-sided at
+     304, and the triples, skewness and mean-minus-median tests beside it. 500 series for each of eight
+     designs at this commit. The table by length for all statistics is in Appendix F.
+   - The text says that the gap is the mean-minus-median statistic of Cabilio and Masaro for the cycle with
+     an absolute fit, and compares it with that statistic on the Hodrick-Prescott cycle (above it in 13 of
+     16 cells, by 0.04 on average).
+   - New key `fulljoint:`. A test that rejects when either the gap or the triples statistic has a p-value
+     of 0.025 or less rejects in 0.69 and 0.31 of series from the plucking and the lower-bound model at 304
+     quarters, where the triples test alone has 0.73 and 0.35. Combining the two does not help.
+   - The bootstrap is described in five steps (mean of the change, order by AIC on a common sample, first
+     12 changes with one sign, residuals at their dates, the two p-value formulas), with a test that the
+     code does what the steps say.
+   - The fast (warp-speed) method is out of the main text. Its tables are in Appendix F with their limit
+     stated in the first paragraph.
+8. **What a rejection says** (S3.3, referee F4). Section 6.3 replaces the correlation with the raw mean
+   (0.21, a number in other units than the statistic) by the mean over the standard deviation (0.53; 0.70
+   in ranks) and by partial correlations: gap and standardised mean given skewness -0.08 over 49 designs and
+   0.20 over the 17 model designs; gap and skewness given the standardised mean 0.78 and 0.77 (new
+   `Data.shape`, keys `shape:`). The statistics follow the level only through the shape.
+9. **What left the text.** To Appendix F: the 49-design table, the tables on shocks that are not normal and
+   on an asymmetric trend, the gap without the search, the classifier. To Appendix G: the table of
+   estimated US cycles and the two real-time subsections (one paragraph remains in the text). To Appendix
+   H: the other simulated designs and the best achievable estimate. Out of the paper: the one-sided learned
+   filter on US GDP in quasi real time (table and paragraph; `results/learned/end_us.csv` and the code
+   remain), and the second half of the discussion of the one-sided network.
+10. **Step 4** (S4.1). Four paragraphs and one table in the text (`tab:learnedtext`, new: the two networks
+    by training mix). Appendix C keeps the design and the full tables.
+11. **Testing before repairing with the p-value of each series** (S3.4, started). `qhp/pretest.py` has
+    `run_full`, which uses the decisions of the full bootstrap and writes `results/repairs/pretest_full.csv`
+    for the designs the run has reached (three at this commit). In the plucking model the rejection rate is
+    0.74 where the pooled critical value gave 0.85, and a quantile of 0.8 on a rejection has 0.77 of the
+    RMSE of Hodrick-Prescott. The table of the text still uses the pooled critical value until the fourteen
+    other model designs are in.
+12. **The long run.** `qhp/fullboot.py` has a third group (`EXTRA`, appended, so no seed changes): straight
+    and broken lines, persistence 0.97, fat tails, a variance break, a symmetric Markov-switching process,
+    the three designs with an asymmetric trend or an outlier, and two fully asymmetric cycles behind a
+    volatile trend. Stage one ended at 500 series for each of the first eight designs. The fourteen other
+    model designs are running (125 series each first).
+13. **Mismatches of the referee's list** (X1): 1 (two samples for one skewness, now both named), 3 (lengths
+    shared by the two runs), 5 (two samples for the quantile of 0.8, both given), 7 (item 6), 9 (highest
+    false alarms now with the length, and the hysteresis design at 120 quarters named), 10 (the skewness
+    column across tables). Mismatch 6 waits for item 11.
+14. **Literature** (X3, started). Read and cited: De Long and Summers (1988, journal pages 433 to 437) for
+    the gaps view; Kim, Morley and Piger (2005, from the working paper of 2003). No open copy found of
+    Morley and Piger (2012) or Sinclair (2010), nor of Athreya (1987) on the bootstrap with heavy tails; not
+    cited. The sentence that the failure of resampling "was not what we expected" is gone.
+15. **Appendix A** has a paragraph of implementation details (referee P8), with a test that each constant
+    it states is the one in the code.
+16. Tests: five new (`draft8` in their names). A bug of this pass, caught before the commit: the new table
+    of the text overwrote the rows of the table of Appendix C in `make_paper.py`; fixed, with a test.
+

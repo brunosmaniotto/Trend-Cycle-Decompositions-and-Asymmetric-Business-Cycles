@@ -1,23 +1,26 @@
 # Handoff: business cycle filters and asymmetric cycles
 
-State on 13 December 2026, branch `claude/project-thread-ma1ajv`. This file says
+State on 14 December 2026, branch `claude/project-thread-ma1ajv`. This file says
 where the work stands and what comes next. The full record of every change is
 `letter/CHANGELOG.md`. These are working notes, not a public statement of results.
 
 ## What the paper is
 
 A numerical-experiment paper in the manner of Hamilton (2018), with no lemmas or
-propositions. Filters that are called theory-free (Hodrick-Prescott, Baxter-King,
-Hamilton, an unobserved-components model) centre the cycle on zero. In published
-models with wage floors, lower bounds, plucking and hysteresis the cycle is not
-centred on zero. The paper shows what the filters then get wrong (level, shape,
-end of sample), shows that the norm of the penalty is not the cause, and ends with
-three things: a diagnostic a user can run on one series, a simple repair with its
-limits, and three paragraphs on a learned filter as a way forward.
+propositions, on business cycle asymmetry studied through filters. Since 14 December it follows
+Bruno's outline in four steps. (1) The standard filters (Hodrick-Prescott, Baxter-King, Hamilton, an
+unobserved-components model) centre the cycle on zero; on simulated series and on seven published
+models with asymmetry they miss the level, lose the shape, and are no better at the end of the sample.
+(2) Is it the loss function? The penalty is not the cause, the fit term is; an absolute fit helps a
+little, an asymmetric fit is a bet on the level. (3) The distance between the absolute-fit and the
+squared-fit trend as a diagnostic, measured on the series whose cycle is known and applied to data.
+(4) Away from these filters: a filter trained on the models, short. It is not a paper about
+diagnosing asymmetry (Bruno's words), and results that are known from other papers are credited
+and kept.
 
-The draft is `letter/paper/paper.pdf`: **draft 6, 46 pages**. Everything lives in
-`letter/`. The folders `code/` and `manuscript/` are the dissertation version and
-are not used or changed.
+The draft is `letter/paper/paper.pdf`: **draft 8 in progress, 58 pages, main text 31**. The
+sections headed "Structure of draft 6" and "What draft 6 added" below describe an older order;
+the current order is in item 1 of the last section of `letter/CHANGELOG.md`.
 
 ## How to build and test
 
@@ -142,12 +145,34 @@ Waiting for Bruno or for others:
 
 ## Next step
 
-The fix plan on draft 7 is done except for what waits on the long run and on two papers. The hostile
-pass on draft 7 is done (`letter/notes/referee-pass-draft-7.md`), and the plan that follows it is
-`letter/notes/fix-plan-draft-8.md`. That plan is not started and waits for Bruno's go. Its second version follows his outline of the
-paper in four steps (filters and asymmetry; the loss function; the l2-l1 comparison as a diagnostic;
-away from the filters), given after he ruled out a paper "about diagnosing asymmetry". Four choices
-in it are still his (the fast method, the length, the size of the last step, the title).
+Draft 8 is being written on `letter/notes/fix-plan-draft-8.md` (second version), after Bruno's go on
+14 December with these choices: the fast (warp-speed) method out of the main text, main text of at
+most 35 pages with one or two tables per step, step 4 in three or four paragraphs and one table. The
+title is not settled (the PDF has "Business Cycle Filters and Asymmetric Cycles").
+
+Done and committed: the reordering, the new introduction, abstract and conclusion, the table of the
+17 model designs, the definitions and standard errors, step 3 on the per-series bootstrap for eight
+designs (500 series each), the shape-against-level evidence with partial correlations, the cuts.
+
+Still to do, in this order:
+1. `python -m qhp.hamiltonfit 300 2` (Hamilton's regression with squared, absolute and quantile fits
+   on the 17 model designs) writes `results/repairs/hamilton_summary.csv` at its end. The keys
+   `ham:`, `hamfit:` and `hamfitrange:` are in `paper/make_paper.py`. Three placeholder comments in
+   `paper.tex` (`%%HAMILTON-FIT%%`, `%%HAMILTON-INTRO%%`, `%%HAMILTON-CONCLUSION%%`) mark where the
+   result goes.
+2. `python -m qhp.fullboot broad 125 399 6 125` (the fourteen other model designs, first 125 series),
+   then `python -m qhp.pretest full` and `paper/make_paper.py`. Then Section 6.2 and its table are
+   to cover the 17 model designs, Section 6.4 moves from `tables/pretest` (pooled critical value) to
+   `tables/pretest_full` (the p-value of each series, written once all 17 designs are in), and the
+   open-point box in Section 6.2 goes.
+3. `python -m qhp.fullboot extra 125 399 6 125` (size on lines, fat tails, a variance break and an
+   asymmetric trend under the per-series bootstrap), for Appendix F. Then `broad 250`, `extra 250`.
+4. A new cold reader on draft 8, read-only, then the plan to Bruno.
+
+Each run resumes where it stopped and rewrites `results/asymtest/full_summary.csv` at the end of a
+round, so run `paper/make_paper.py` before the tests or a build.
+
+Papers: no open copy was found of Morley and Piger (2012) or Athreya (1987); neither is cited.
 
 ## Working rules used so far
 

@@ -52,6 +52,7 @@ paper.tex, looks the value up in the result files, and writes numbers.tex. An un
     full:<design>:<statistic>:<T>:<column>, fullrange:<size|power>:<statistic|all>:<T|all>:<column>:<min|max>,
     fullwarp:<statistic>:<meandiff|maxabs>             results/asymtest/full_summary.csv (and summary.csv)
     gapvar:<design>:<version>:<column>, gapvar:range:<version>:<column>:<min|max>     results/asymtest/gap_variants.csv
+    shape:<statistic>:<all|models>:<item>              the statistic against the shape and the level of the true cycle, across designs
     pre:<design>:<statistic>:<column>, prerange:<statistic>:<column>:<skewed|other|all>:<min|max>   results/repairs/pretest.csv
     tail:<normal|t4|t6>:<resampled|inplace>, tailacf:<design>:<lag>   results/asymtest/tail_check.csv
     zero:<design>                                      results/sim/raw_<design>.csv: RMSE of an estimate of zero
@@ -231,6 +232,9 @@ class Data:
         self.asyus = pd.read_csv(RES / "asymtest" / "us.csv").set_index(["sample_end", "null", "stat"])
         self.full = pd.read_csv(RES / "asymtest" / "full_summary.csv").set_index(["design", "stat", "T"]).sort_index()
         self.pre = pd.read_csv(RES / "repairs" / "pretest.csv").set_index(["design", "stat"])
+        f = RES / "repairs" / "pretest_full.csv"
+        self.pref = pd.read_csv(f).set_index(["design", "stat"]) if f.exists() else None
+        self._sestat = {}
         self.tail = pd.read_csv(RES / "asymtest" / "tail_check.csv").set_index(["check", "design", "item"])
         self.bench = pd.read_csv(RES / "benchmark_summary.csv").set_index(["kappa", "method"])
         _br = pd.read_csv(RES / "benchmark_raw.csv")
@@ -287,6 +291,32 @@ class Data:
         if name in ("lik80mode50", "lik90mode50"):
             return ((r["tau_fit_upper"] >= lo) & (r["tau_mode_upper"] == 0.5)).mean()
         raise KeyError(name)
+
+    def shape(self, stat, group):
+        """Across designs: the average of a statistic against the skewness of the true cycle and against its mean,
+        raw and divided by the standard deviation of the true cycle, with the partial correlations of each given the
+        other. `group` is `all` (49 designs) or `models` (the 17 of the published models)."""
+        from scipy.stats import spearmanr
+        x = self.asy.xs(stat, level="stat")
+        true = {}
+        for d in x.index:
+            if d in SKEWED + OTHER:
+                r = self.mod.loc[(d, "trend", "HP")]
+                true[d] = (r["mean_true"], r["sd_true"])
+            elif group == "all":
+                r = pd.read_csv(RES / "sim" / f"raw_{d}.csv")
+                r = r[r["filter"] == "HP"]
+                true[d] = (r["mean_true"].mean(), r["sd_true"].mean())
+        ds = list(true)
+        g, sk = x.loc[ds, "mean_stat"].to_numpy(), x.loc[ds, "true_skew"].to_numpy()
+        mu = np.array([true[d][0] for d in ds])
+        st = np.array([true[d][0] / true[d][1] for d in ds])
+        c = lambda a, b: float(np.corrcoef(a, b)[0, 1])                                   # noqa: E731
+        res = lambda a, z: a - np.polyval(np.polyfit(z, a, 1), z)                         # noqa: E731
+        return dict(skew=c(g, sk), rawmean=c(g, mu), stdmean=c(g, st), rankstd=float(spearmanr(g, st)[0]),
+                    partial_mean=c(res(g, sk), res(st, sk)), partial_skew=c(res(g, st), res(sk, st)),
+                    skew_stdmean=c(sk, st), n=len(ds), sd_min=min(v[1] for v in true.values()),
+                    sd_max=max(v[1] for v in true.values()))
 
     def zero_rmse(self, design):
         """RMSE of an estimate of zero in every quarter for a published design (deviation from trend)."""
@@ -350,6 +380,8 @@ class Data:
         elif kind == "asycorr":
             sk = self.asy.xs(p[2] if len(p) > 2 else "skew_hp", level="stat")      # asycorr:<skew|mean>[:statistic]
             v = np.corrcoef(sk["mean_stat"], sk["true_skew" if p[1] == "skew" else "true_mean"])[0, 1]
+        elif kind == "shape":      # shape:<statistic>:<all|models>:<skew|rawmean|stdmean|rankstd|partial_mean|partial_skew|skew_stdmean|n>
+            v = self.shape(p[1], p[2])[p[3]]
         elif kind == "rob":
             v = self.rob.loc[(p[1], p[2]), p[3]]
         elif kind == "asyse":
@@ -374,6 +406,13 @@ class Data:
         elif kind == "fulldiff":   # fulldiff:<statistic>:<other statistic>:<mean|max>: the second minus the first, same cells
             x = self.full[self.full["group"] == "power"]["reject_two_05"].unstack("stat")
             v = (x[p[2]] - x[p[1]]).mean() if p[3] == "mean" else (x[p[2]] - x[p[1]]).max()
+        elif kind == "fulljoint":  # fulljoint:<design>:<T>:<either|gap_only>: the gap and the triples statistic together, own p-values
+            n = int(self.full.loc[(p[1], "l1l2", int(p[2])), "n"])
+            files = sorted((RES / "asymtest" / "full").glob(f"full_{p[1]}_B*.csv.gz"))
+            g = pd.concat([pd.read_csv(f) for f in files])
+            g = g[(g["T"] == int(p[2])) & (g["rep"] < n)].pivot(index="rep", columns="stat", values="p_two").dropna()
+            v = {"either": ((g["l1l2"] <= 0.025) | (g["triples_hp"] <= 0.025)).mean(),
+                 "gap_only": ((g["l1l2"] <= 0.05) & (g["triples_hp"] > 0.05)).mean()}[p[3]]
         elif kind == "fullwarp":   # fullwarp:<statistic>:<meandiff|maxabs|size_maxabs>, or fullwarp:<statistic>:<design>:<T>:<fast|full>
             if len(p) > 4:
                 v = (pd.read_csv(RES / "asymtest" / "summary.csv").set_index(["design", "stat", "T"])["reject_wild"]
@@ -510,6 +549,52 @@ class Data:
             group = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER}[p[3]]
             x = [self.rep.loc[(d, p[1], EST[p[2]]), p[5] if len(p) > 5 else "vs_hp"] for d in group]
             v = min(x) if p[4] == "min" else max(x)
+        elif kind == "levelshare":  # levelshare:<skewed|other|all>:<min|max|median>: squared mean error over MSE of HP, by design
+            group = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER}[p[1]]
+            x = [self.rep.loc[(d, "trend", "HP"), "level_share"] for d in group]
+            v = {"min": np.min, "max": np.max, "median": np.median}[p[2]](x)
+        elif kind == "designstatus":  # designstatus:<paper|variant|twin>: number of model designs of each kind
+            st = design_table(self)
+            v = sum(x.lower().startswith(p[1]) for x in st.values())
+        elif kind == "stylised":   # stylised:<n|meanerr_disc|ham_worst>: the designs of our own stylised models, not in the paper
+            m = self.mod.xs("trend", level="target")
+            m = m[~m.index.get_level_values("design").isin(SKEWED + OTHER)]
+            r = m["rmse"].unstack()
+            v = {"n": len(r), "meanerr_disc": (m["mean_err"] + m["mean_true"]).abs().max(),
+                 "ham_worst": (r.idxmax(axis=1) == "Hamilton").sum()}[p[1]]
+        elif kind == "sestat":     # sestat:<models|sim>:<column>: largest standard error of a column of the four filters over the designs
+            if (p[1], p[2]) not in self._sestat:
+                out = []
+                files = ([RES / "models" / f"raw_{d}.csv" for d in SKEWED + OTHER] if p[1] == "models"
+                         else sorted((RES / "sim").glob("raw_*.csv")))
+                for f in files:
+                    r = pd.read_csv(f)
+                    if p[1] == "models":
+                        r = r[r["target"] == "trend"]
+                    g = r[r["filter"].isin(list(FOUR.values()))].groupby("filter")[p[2]]
+                    out.append((g.std(ddof=1) / np.sqrt(g.count())).max())
+                self._sestat[(p[1], p[2])] = max(out)
+            v = self._sestat[(p[1], p[2])]
+        elif kind == "pref":       # pref:<design>:<statistic>:<column>: testing before repairing with the p-value of each series
+            v = self.pref.loc[(p[1], p[2]), p[3]]
+        elif kind == "prefrange":  # prefrange:<statistic>:<column>:<skewed|other|all>:<min|max>
+            group = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER}[p[3]]
+            x = [self.pref.loc[(d, p[1]), p[2]] for d in group]
+            v = min(x) if p[4] == "min" else max(x)
+        elif kind == "ham":        # ham:<kappa>:<OLS|LAD|Q80|HP>:<column>: Hamilton's regression with other fits, calibrated design
+            h = pd.read_csv(RES / "hamilton_i2_T304.csv")
+            h = h[(h["kappa"].round(2) == float(p[1])) & (h["filter"] == ("HP" if p[2] == "HP" else f"Ham-{p[2]}"))]
+            v = h[p[3]].iloc[0]
+        elif kind == "hamfit":     # hamfit:<design>:<OLS|LAD|Q80>:<column>, or hamfit:se_max: the same on the model designs
+            h = pd.read_csv(RES / "repairs" / "hamilton_summary.csv")
+            h = h[h["target"] == "trend"].set_index(["design", "filter"])
+            v = h["vs_ols_se"].max() if p[1] == "se_max" else h.loc[(p[1], f"Ham-{p[2]}"), p[3]]
+        elif kind == "hamfitrange":  # hamfitrange:<LAD|Q80>:<skewed|other|all>:<min|max>[:column]
+            h = pd.read_csv(RES / "repairs" / "hamilton_summary.csv")
+            h = h[h["target"] == "trend"].set_index(["design", "filter"])
+            group = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER}[p[2]]
+            x = [h.loc[(d, f"Ham-{p[1]}"), p[4] if len(p) > 4 else "vs_ols"] for d in group]
+            v = min(x) if p[3] == "min" else max(x)
         elif kind == "simstat":    # counts over the 32 simulated designs
             r = self.sim["rmse"].unstack()
             v = {"n": len(r), "hp_best": (r.idxmin(axis=1) == "HP").sum(), "ham_worst": (r.idxmax(axis=1) == "Hamilton").sum(),
@@ -851,6 +936,59 @@ def more_tables(D):
                 "Design & Interior & Last quarter & Mean error & Hamilton & UC & Median & Quantile 0.8 & Likelihood & Mode", rows, "lrrrrrrrrr")
 
 
+def design_table(D):
+    """The 17 designs of the published models: what each is, and whether it is the paper's or ours. The
+    parameter values are read from the code that draws the series."""
+    import inspect
+
+    from qhp.gs import GSParams
+    from qhp.hns import HNSParams
+    gs, hns = GSParams(), HNSParams()
+    src = inspect.getsource(M.draw)
+    strong = float(re.search(r"high=GSParams\(varrho=([0-9.]+)\)", src).group(1))
+    des = {d["id"]: d for d in R.designs()}
+    share = lambda d: f"{100 * D.mod.loc[(d, 'trend', 'HP'), 'bound_share']:.0f}"       # noqa: E731
+    infl = lambda d: f"{100 * (des[d]['infl'] - 1):.0f}"                                # noqa: E731
+    P, V, T = "Paper", "Variant", "Twin"
+    what = {
+        "dns_pi2": (f"Printed parameters, inflation of {infl('dns_pi2')} percent a year", P),
+        "dns_pi3": (f"The same with inflation of {infl('dns_pi3')} percent", V),
+        "dns_pi4": (f"The same with inflation of {infl('dns_pi4')} percent", V),
+        "af_base": ("Calibration of the working paper; technology, preference and monetary shocks", P),
+        "af_av": ("The same model with a risk-premium shock and small technology shocks, after Aiyar and Voigts (2019)", V),
+        "hns_elb": (f"Printed parameters with a coefficient on inflation of {hns.phi_pi:g}; at the bound in {share('hns_elb')} percent of quarters", P),
+        "hns_free": ("The same parameters and shocks without the bound", T),
+        "sgu_g99": (f"Baseline: wages can fall by at most {100 * (1 - des['sgu_g99']['gamma']):.0f} percent a quarter", P),
+        "sgu_g98": (f"The same with a fall of at most {100 * (1 - des['sgu_g98']['gamma']):.0f} percent", V),
+        "sgu_g96": (f"The same with a fall of at most {100 * (1 - des['sgu_g96']['gamma']):.0f} percent", V),
+        "gi_occ": (f"Posterior modes from the authors' files; the borrowing limit is slack in {share('gi_occ')} percent of quarters", P),
+        "gi_lin": ("The same shocks with the limit always binding and no lower bound", T),
+        "gs_elb": (f"Paper's parameters; liquidity-demand shocks with persistence {gs.rho_xi:g} and a standard deviation of "
+                   f"{100 * gs.sd_xi:.2f} percent, which is ours; at the bound in {share('gs_elb')} percent of quarters", P + ", shock size ours"),
+        "gs_free": ("The same parameters and shocks without the bound", T),
+        "gs_high": (f"Inverse elasticity of innovation of {strong:g} in place of {gs.varrho:g}, so that a slump lowers the level of "
+                    f"productivity by more", V),
+        "kn_pluck": ("Their Model 1 at the estimates of their Table 1", P),
+        "kn_clark": ("Their Model 4, the linear model of Clark (1987), same table", P),
+    }
+    paper = {"dns": "Dupraz, Nakamura and Steinsson (2025). Wage floor in a search model, unemployment is plucked up",
+             "af": "Abbritti and Fahr (2013). Asymmetric wage adjustment costs",
+             "hns": "Hills, Nakata and Schmidt (2019). Lower bound on the interest rate",
+             "sgu": "Schmitt-Groh\\'e and Uribe (2016). Wage floor under a currency peg",
+             "gi": "Guerrieri and Iacoviello (2017). Housing collateral constraint",
+             "gs": "Garga and Singh (2021). Endogenous growth and a lower bound, hysteresis",
+             "kn": "Kim and Nelson (1999). Markov-switching pluck in a statistical model"}
+    rows, last = [], None
+    for d in des:
+        m = des[d]["model"]
+        if last is not None and m != last:
+            rows.append("\\addlinespace\n")
+        rows.append([paper[m] if m != last else "", LABEL[d], what[d][0], what[d][1]])
+        last = m
+    write_table("model_designs", "Model and source of asymmetry & Design & Parameters and shocks & Status", rows, r">{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{3.5cm}>{\raggedright\arraybackslash}p{7.2cm}>{\raggedright\arraybackslash}p{1.9cm}")
+    return {k: v[1] for k, v in what.items()}
+
+
 def learned_tables(D):
     if D.lrn is None:
         return
@@ -889,6 +1027,17 @@ def learned_tables(D):
         a, b = D.lend.loc[("four dates", d)], D.lend.loc[("last", d)]
         rows.append([LABEL[d]] + [f2(a.loc[LEND[k], "vs_hp_c"]) for k in ("all", "out")] + [""] * 3
                     + [f2(b.loc[LEND[k], "vs_hp_c"]) for k in ("all", "out", "lik", "q80", "UC")])
+    # the table of the text: the two networks, by training mix
+    trows = []
+    for group in (SKEWED, OTHER):
+        for d in group:
+            x, e = D.lrn.loc[d], D.lend.loc[("four dates", d)]
+            trows.append([LABEL[d]] + [f2(x.loc[LRN[k], "vs_hp"]) for k in ("all", "out", "sym", "skw")]
+                        + [f2(x.loc[LRN[k], "mean_err"]) for k in ("HP", "all", "out")] + [f2(e.loc[LEND[k], "vs_hp"]) for k in ("all", "out")])
+        trows.append("\\addlinespace\n")
+    write_table("learned_text", " & \\multicolumn{4}{c}{Interior: RMSE relative to HP, trained on} & \\multicolumn{3}{c}{Interior: mean error} & \\multicolumn{2}{c}{Last quarter} \\\\\n"
+                "\\cmidrule(lr){2-5}\\cmidrule(lr){6-8}\\cmidrule(lr){9-10}\n"
+                "Design & All & Others & Symmetric & Skewed & HP & All & Others & All & Others", trows[:-1], "lrrrrrrrrr")
     write_table("learned_end", " & \\multicolumn{5}{c}{Four end dates} & \\multicolumn{5}{c}{Last quarter of the full sample, RMSE relative to HP} \\\\\n"
                 "\\cmidrule(lr){2-6}\\cmidrule(lr){7-11}\n"
                 " & \\multicolumn{2}{c}{RMSE relative to HP} & \\multicolumn{3}{c}{Mean error} & \\multicolumn{2}{c}{Learned} & & & \\\\\n"
@@ -1027,7 +1176,23 @@ def diag_tables(D):
             for d in sorted(ds, key=_FD.index):
                 rows.append([FULLLAB.get(d) or LABEL[d]] + [f2(D.full.loc[(d, st, T), col]) for T in Ts for st in FULLSTATS])
             rows.append("\\addlinespace\n")
-    write_table("diag_full", head, rows[:-1], "l" + "rrr" * 4)
+    write_table("diag_full_lengths", head, rows[:-1], "l" + "rrr" * 4)
+
+    # the table of the text: the gap by length, and the other statistics beside it at full length
+    head = (" & & \\multicolumn{4}{c}{Gap} & \\multicolumn{3}{c}{Other statistics, 304 quarters} \\\\\n"
+            "\\cmidrule(lr){3-6}\\cmidrule(lr){7-9}\nDesign & True skew. & 120 & 200 & 304 & 304, one-sided & Triples & Skewness & Mean minus median")
+    rows = []
+    for grp, title in (("size", "Symmetric cycle"), ("power", "Skewed cycle"), ("broad", "The other model designs")):
+        ds = [d for d in dict.fromkeys(D.full[D.full["group"] == grp].index.get_level_values("design"))]
+        if not ds:
+            continue
+        rows.append(f"\\multicolumn{{9}}{{l}}{{\\textit{{{title}}}}} \\\\\n")
+        for d in sorted(ds, key=_FD.index):
+            g = lambda st, T, col="reject_two_05": f2(D.full.loc[(d, st, T), col])                  # noqa: E731
+            rows.append([FULLLAB.get(d) or LABEL[d], f2(D.full.loc[(d, "l1l2", 304), "true_skew"]), g("l1l2", 120), g("l1l2", 200), g("l1l2", 304),
+                         g("l1l2", 304, "reject_low_05"), g("triples_hp", 304), g("skew_hp", 304), g("medgap_hp", 304)])
+        rows.append("\\addlinespace\n")
+    write_table("diag_full", head, rows[:-1], "lrrrrrrrr")
 
     head = (" & & \\multicolumn{2}{c}{Median trend} & \\multicolumn{2}{c}{Quantile 0.8} & \\multicolumn{2}{c}{Rules} \\\\\n"
             "\\cmidrule(lr){3-4}\\cmidrule(lr){5-6}\\cmidrule(lr){7-8}\nDesign & Rejections & Always & On rejection & Always & On rejection & Likelihood & Mode")
@@ -1039,6 +1204,17 @@ def diag_tables(D):
                          f2(x["lik_always"]), f2(x["mode_always"])])
         rows.append("\\addlinespace\n")
     write_table("pretest", head, rows[:-1], "lrrrrrrr")
+
+    # the same table with the p-value of each series, once the full bootstrap has reached the 17 model designs
+    if D.pref is not None and all((d, "l1l2") in D.pref.index for d in SKEWED + OTHER):
+        rows = []
+        for group in (SKEWED, OTHER):
+            for d in group:
+                x = D.pref.loc[(d, "l1l2")]
+                rows.append([LABEL[d], f"{100 * x['reject']:.0f}", f2(x["med_always"]), f2(x["med_if"]), f2(x["q80_always"]), f2(x["q80_if"]),
+                             f2(x["lik_always"]), f2(x["mode_always"])])
+            rows.append("\\addlinespace\n")
+        write_table("pretest_full", head, rows[:-1], "lrrrrrrr")
 
     ks = (0.0, 0.25, 0.5, 0.75, 1.0)
     head = "Estimate & " + " & ".join(f"$\\kappa={k:g}$" for k in ks)
@@ -1204,6 +1380,7 @@ def main():
     D = Data()
     tables(D)
     more_tables(D)
+    design_table(D)
     learned_tables(D)
     diag_tables(D)
     extension_tables(D)
