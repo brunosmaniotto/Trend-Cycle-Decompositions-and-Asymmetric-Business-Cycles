@@ -1392,3 +1392,117 @@ steps. Nothing was deleted from the repository; what left the text is listed in 
     - In Section 6.4 the wage-rigidity model is the exception in its rejections, not in its loss.
     One new test (`test_draft8_absolute_fit_and_the_level`). Nothing else of the report is acted on
     before Bruno's go.
+
+## Draft 9: the fix pass on the hostile reading of draft 8 (2026-12-14)
+
+Bruno's go on the six decisions of `notes/fix-plan-draft-9.md`, all as recommended (D5 with "no worries
+if it is a bit longer"; D6 is his: he asks for copies of three papers).
+
+23. **Step 1 is a property, and its cost is the finding** (D1, referee F1). Section 2 says that the
+    centring is a property of the filters and not a finding. The introduction has three statements
+    where it had seven. Section 4 reports what the centring costs by model. New in
+    `paper/make_paper.py`: `Data.levelsplit` splits the level share of the Hodrick-Prescott error into
+    the squared mean of the mean errors of a design (systematic, what one constant would remove) and
+    their variance across series; keys `levelsplit:`. Systematic part, deviation from the path without
+    shocks: 2 to 56 percent in the eleven skewed designs (median 26), at most 6 in the other six. The
+    confirmations on other trends and filters are two sentences.
+24. **The definition of trend** (D2, referee F2). Section 3.3 argues for the path without shocks by its
+    use (the gaps view; what a policy rule responds to) and says that against the deviation from
+    average output no filter has a level error. Table 2 is new (`tables/models_text`) and has the scores
+    against the model's own gap beside the main ones. Against the model gap the systematic part is 1
+    to 81 percent in the skewed designs (median 38).
+25. **Step 3 is an evaluation of symmetry tests** (D3a, referee F3). Section 6 asks whether the
+    difference between the two fits is enough to infer asymmetry and answers that it gives a valid test
+    and not the best one. The statistic is called the fit difference (it was "the gap", which is also
+    the output gap), in the text and in every table header. The triples test is recommended. The
+    sentence on Hausman is gone. A paragraph says that no proof of validity is offered and that the
+    evidence is the size experiments. One set of p-values from 999 artificial series of 288 quarters
+    takes about 68 seconds on one core (timed in `python -m qhp.extras unrate`), and the text names the
+    function a user can call (`qhp.asymtest.apply`). Section 6.3 of draft 8 is one paragraph and a
+    footnote. New figure `figures/power_length.pdf`.
+26. **Testing before repairing with three tests and paired standard errors** (referee R5, R8).
+    `qhp/pretest.py` (`run_full`) writes, for each repair, the tested repair minus the repair applied
+    always over the RMSE of the filter, with the standard error of the paired difference. Table 5 of
+    the text (`tables/pretest_stats`) has the quantile trend at 0.8 after each of the three tests. The
+    table of draft 8 is Table `tab:pretestfull` in Appendix F. A sentence that was not in draft 8: at
+    the lower bound the test with more power does more damage (the skewness test rejects in 57 percent
+    of series and the tested quantile has 1.26 of the RMSE of the filter, against 32 percent and 1.14
+    with the fit difference).
+27. **Step 2 with one table for the two filters** (referee F4, R7). `tables/fits` (Table 3) has, for the
+    Hodrick-Prescott penalty and for Hamilton's regression, the RMSE with an absolute fit over that
+    with a squared fit and the mean error and the skewness with each. The tables of the penalties and
+    of the rules, the table of shapes and the table of the last quarter are in a new Appendix C.
+    Section 5.4 is one paragraph.
+28. **Data** (referee R8, R9). One table for the US series (`tables/diag_us_all`), with two rows that
+    filter the unemployment rate in other ways (`python -m qhp.extras unrate`, tracked in
+    `results/asymtest/us_unrate_robust.csv`; the first variant repeats the tracked run to the fourth
+    decimal). The result is weaker than the text of draft 8 implied and the text says so: with a
+    smoothing parameter of 100,000 the two-sided p-values are 0.123 (fit difference), 0.001 (triples)
+    and 0.053 (skewness), and in logs 0.041, 0.055 and 0.152. No statistic rejects at 5 percent in all
+    three ways of filtering. The 2026Q3 half of the G7 table is discussed (Canada rejects with two
+    statistics; France's skewness has a p-value of 0.01 with the wild bootstrap, so its protection
+    against one quarter is not complete). The text says that the tables hold more than a hundred
+    p-values without adjustment and where each sample ends.
+29. **The lower-bound twin** (referee R3). Its positive skewness is the cost of changing prices in the
+    model's resource constraint (output is consumption plus a cost that is quadratic in inflation, and
+    the target is 2 percent). `python -m qhp.extras hns`: without the bound the log of consumption has
+    a skewness of -0.02 and the log of output 0.40 over 400,000 quarters. Appendix B says so. The
+    abstract says "checked against a number that its paper reports, with variants of our own".
+30. **Length** (D5). 29 pages of text with the three open-point boxes (33 in draft 8), 8 tables and 4
+    figures (13 and 2). Tables and figures of the text float. A supplementary part at the end has the
+    tables against the model gap, the trained classifier and the US estimates in real time. New figure
+    `figures/example_series.pdf` (one series of the plucking model, `python -m qhp.extras example`).
+31. **More designs with a bootstrap for every series** (referee R1, R13). `python -m qhp.fullboot extra 125 399 6 125`
+    runs the test as a user runs it on eleven designs that Appendix F had only with the fast method
+    (`results/asymtest/full/full_<design>_B399_0000.csv.gz`, group `extra` of `full_summary.csv`,
+    `tables/diag_full_extra`). Nine have a symmetric cycle: a straight-line and a broken-line trend, a
+    persistence of 0.97, Student t shocks, a variance break, the symmetric Markov-switching cycle, the two
+    asymmetric trends and one outlying quarter. Over 102 rates (three statistics, four lengths, two for
+    the Markov-switching design) the mean rejection rate at 5 percent is 0.050 and the range 0.000 to
+    0.112, with a standard error of 0.02 for each; two rates are above 0.09. The highest is the fit
+    difference on the last 120 quarters of the Markov-switching design. The two designs with a fully
+    asymmetric cycle say how far the trend hides it: 0.24, 0.26 and 0.22 at 304 quarters behind a random
+    walk, and 0.03, 0.02 and 0.01 behind a trend whose growth switches between two states. The second
+    was already in the fast method (0.04) and the text had not drawn the consequence; Section 6.4 now
+    says that the tests have no power there. Section 6.3 cites these rates in place of those of the fast
+    method.
+32. **The changes of the model cycles** (referee R7). `python -m qhp.extras reversibility 300 2` writes
+    `results/repairs/reversibility.csv`: the skewness of each model cycle and of its change over one and
+    eight quarters, 300 series for each design. The argument for why an absolute fit changes little in
+    Hamilton's regression was made for a reversible cycle, which the calibrated process is and the
+    models need not be. In the eleven skewed designs the eight-quarter change has a skewness between
+    -0.31 and 0.03 where the level has -1.59 to -0.43, and it keeps less than a quarter of the skewness
+    of the level in ten of them. The exception is the wage floor with gamma = 0.96 (-0.31 against -0.84).
+    Section 5.2 has these numbers.
+33. **Which test, and why** (D3a; a correction of this pass). The first text of draft 9 said that the
+    triples test is "near the top in every design". It is not: at 304 quarters the skewness test rejects
+    more often in six of the eleven skewed model designs and less often in four. The recommendation now
+    rests on what it can rest on, that one quarter does not move the triples statistic, which matters in
+    any sample with 2020 in it, and the text says that a user without such a quarter should read the
+    skewness test beside it. The abstract, statement 3 and the conclusion say the same.
+34. **A linear filter beside the network** (D4, referee R11). `python -m qhp.extras linear 800 200 3` fits,
+    by least squares with a ridge of 1e-6, a filter that is linear in the inputs of the network (the 81
+    quarters of the window and two statistics of the Hodrick-Prescott cycle) to the training windows of
+    each training mix, and scores it on the test series of the network (`results/learned/linear.csv`,
+    columns of `tables/learned_text`). Fitted to all seven models it is below Hodrick-Prescott in 15 of
+    the 17 designs, with ratios from 0.69 to 1.06, where the network (mean of three runs) is below in 16
+    with 0.54 to 1.09. The network is below the linear filter in 13 designs, 10 of them skewed, when both
+    have seen the model, and in 9 of 17 when neither has, with a ratio of the two between 0.88 and 1.13.
+    The paper now says that most of the gain over Hodrick-Prescott does not need a network and that what
+    the network adds does not carry over to a model it has not seen (abstract, introduction, Section 7,
+    Appendix D). This weakens what draft 8 said for the learned filter, and it is the more useful result.
+35. **Two model cycles on a random-walk trend** (referee R2). `python -m qhp.extras rwtrend 125 399 5` puts
+    the cycles of the plucking model at 2 percent inflation and of the lower-bound model on the
+    random-walk trend of Appendix E and runs the three tests with a bootstrap for every series, the
+    median trend, and the quantile trend at 0.8 with and without the test
+    (`results/asymtest/rwtrend_raw.csv.gz`, `rwtrend_summary.csv`). At 304 quarters the fit difference,
+    the triples test and the skewness test reject in 0.45, 0.54 and 0.67 of the plucking series (0.63,
+    0.73 and 0.88 on the trend of the text) and in 0.16, 0.25 and 0.32 of the lower-bound series (0.21,
+    0.35, 0.46). The median trend has 0.94 and 0.99 of the RMSE of Hodrick-Prescott (0.93, 0.96), and the
+    quantile trend applied on a rejection 0.81 and 1.12 (0.77, 1.14). A paragraph of Appendix F and one
+    sentence of Section 6.3. In the summary file the columns on the repairs are for the whole series and
+    are to be read at T = 304 only.
+36. **Tests.** Ten tests with `draft9` in their names (the level split, the structure of the text, the
+    tested repair, unemployment filtered in other ways, the lower-bound twin, Hamilton in each design,
+    the extra designs, the changes of the model cycles, the network against a linear filter, the
+    random-walk trend). Each names the cells or the designs that a sentence names.

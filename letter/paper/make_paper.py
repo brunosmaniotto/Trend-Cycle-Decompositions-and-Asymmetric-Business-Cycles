@@ -49,6 +49,7 @@ paper.tex, looks the value up in the result files, and writes numbers.tex. An un
     asyus:<sample>:<null>:<statistic>:<column>         results/asymtest/us.csv (null: resampled, wild)
     uso:<series>:<start>:<end>:<null>:<statistic>:<column>  results/asymtest/us_other.csv (unrate, indpro)
     bench:<k000..k100>:<hp|lin|oracle|lik|sym|full|q80>:<rmse|mean_err|vs_hp>, bench:<k>:pick, bench:<k>:n, bench:minpick   results/benchmark_*.csv
+    rwt:<design>:<T>:<statistic>:<column>              results/asymtest/rwtrend_summary.csv (qhp/extras.py rwtrend)
     full:<design>:<statistic>:<T>:<column>, fullrange:<size|power>:<statistic|all>:<T|all>:<column>:<min|max>,
     fullwarp:<statistic>:<meandiff|maxabs>             results/asymtest/full_summary.csv (and summary.csv)
     gapvar:<design>:<version>:<column>, gapvar:range:<version>:<column>:<min|max>     results/asymtest/gap_variants.csv
@@ -142,6 +143,7 @@ CHK = {"dns_ss": ("dns", "steady-state unemployment, flexible wages at the wage-
 LRN = {"HP": "HP", "med": "median trend", "lik": "likelihood rule", "mode": "mode rule", "best": "best quantile", "all": "learned, all",
        "out": "learned, family left out", "sym": "learned, symmetric designs", "skw": "learned, skewed designs"}
 SCOPE = {"four": "four dates", "last": "last"}
+LIN = {"HP": "HP", "all": "linear, all", "out": "linear, family left out", "sym": "linear, symmetric designs", "skw": "linear, skewed designs"}
 LEND = {"HP": "HP", "all": "learned, all", "out": "learned, family left out", "UC": "UC", "med": "qHP50", "q80": "qHP80",
         "lik": "likelihood rule, upper", "mode": "mode rule, upper"}
 LUS = {"CBO": "CBO", "HP": "HP", "all": "learned, all", "sym": "learned, symmetric", "skw": "learned, skewed",
@@ -235,6 +237,17 @@ class Data:
         f = RES / "repairs" / "pretest_full.csv"
         self.pref = pd.read_csv(f).set_index(["design", "stat"]) if f.exists() else None
         self._sestat = {}
+        self._split = {}
+        f = RES / "learned" / "seeds.csv"
+        self.seeds = pd.read_csv(f).groupby(["design", "estimate"])[["vs_hp", "mean_err"]].mean() if f.exists() else None
+        f = RES / "repairs" / "reversibility.csv"
+        self.rev = pd.read_csv(f).set_index("design") if f.exists() else None
+        f = RES / "learned" / "linear.csv"
+        self.lin = pd.read_csv(f).set_index(["design", "estimate"]) if f.exists() else None
+        f = RES / "asymtest" / "rwtrend_summary.csv"
+        self.rwt = pd.read_csv(f).set_index(["design", "T", "stat"]) if f.exists() else None
+        self.hamfit = pd.read_csv(RES / "repairs" / "hamilton_summary.csv")
+        self.hamfit = self.hamfit[self.hamfit["target"] == "trend"].set_index(["design", "filter"])
         self.tail = pd.read_csv(RES / "asymtest" / "tail_check.csv").set_index(["check", "design", "item"])
         self.bench = pd.read_csv(RES / "benchmark_summary.csv").set_index(["kappa", "method"])
         _br = pd.read_csv(RES / "benchmark_raw.csv")
@@ -251,6 +264,17 @@ class Data:
         g = pd.read_csv(RES / "asymtest" / "countries.csv")
         self.g7_last = sorted(g["sample_end"].unique())[-1]
         self.g7 = g.set_index(["sample_end", "country", "null", "stat"]).sort_index()
+
+    def levelsplit(self, design, target="trend"):
+        """The level share of the Hodrick-Prescott error in two parts: the squared mean of the mean errors of the series
+        (systematic, what one constant would remove) and their variance across series (the level of each sample)."""
+        if (design, target) not in self._split:
+            r = pd.read_csv(RES / "repairs" / f"raw_{design}.csv.gz")
+            x = r[(r["filter"] == "HP") & (r["target"] == target)]
+            mse = (x["rmse"] ** 2).mean()
+            self._split[(design, target)] = dict(sys=x["mean_err"].mean() ** 2 / mse, sam=x["mean_err"].var(ddof=0) / mse,
+                                                 rmse=np.sqrt(mse), mean_err=x["mean_err"].mean(), mean_true=x["mean_true"].mean())
+        return self._split[(design, target)]
 
     def pair(self, stat):
         """Correlation across series of the gap with another statistic, one number for each of the 49 designs."""
@@ -412,6 +436,18 @@ class Data:
             if p[3] != "all":
                 x = x[x.index.get_level_values("T") == int(p[3])]
             v = x[p[4]].min() if p[5] == "min" else x[p[4]].max()
+        elif kind in ("fullsetmean", "fullsetabove", "fullsetcells"):
+            # fullsetmean:<set>:<statistic or all>:<T or all>:<column>; fullsetabove:<set>:<column>:<number>: cells of the three
+            # statistics and the lengths with a rate above the number; fullsetcells:<set>: the number of such cells
+            x = self.full[self.full.index.get_level_values("design").isin(FULLSETS[p[1]])]
+            if kind == "fullsetmean":
+                x = x[x.index.get_level_values("stat").isin(FULLSTATS if p[2] == "all" else [p[2]])]
+                if p[3] != "all":
+                    x = x[x.index.get_level_values("T") == int(p[3])]
+                v = x[p[4]].mean()
+            else:
+                x = x[x.index.get_level_values("stat").isin(FULLSTATS)]
+                v = int((x[p[2]] > float(p[3])).sum()) if kind == "fullsetabove" else len(x)
         elif kind == "fullsetcount":  # fullsetcount:<set>:<statistic>:<other statistic>:<T>: designs where the first rejects less than the second
             x = self.full[self.full.index.get_level_values("design").isin(FULLSETS[p[1]])]
             x = x[x.index.get_level_values("T") == int(p[4])]["reject_two_05"].unstack("stat")
@@ -550,8 +586,9 @@ class Data:
             v = self.vt.loc[{"Ham": "Hamilton", "UC": "UC"}.get(p[1], EST.get(p[1], p[1])), p[2]]
         elif kind == "g7":         # g7:<sample 2019Q4|last>:<country>:<null>:<stat>:<column>
             v = self.g7.loc[(self.g7_last if p[1] == "last" else p[1], p[2], p[3], p[4]), p[5]]
-        elif kind == "g7count":    # g7count:<sample>:<null>:<stat>:<column>:<threshold>: countries with a p-value at or below it
-            x = self.g7.loc[self.g7_last if p[1] == "last" else p[1]].xs(p[2], level="null").xs(p[3], level="stat")[p[4]]
+        elif kind == "g7count":    # g7count:<sample>:<null>:<stat or all>:<column>:<threshold>: countries with a p-value at or below it
+            x = self.g7.loc[self.g7_last if p[1] == "last" else p[1]].xs(p[2], level="null")
+            x = (x[x.index.get_level_values("stat").isin(("l1l2", "triples_hp", "skew_hp"))] if p[3] == "all" else x.xs(p[3], level="stat"))[p[4]]
             v = (x <= float(p[5])).sum() if p[5] != "neg" else (x < 0).sum()
         elif kind == "g7n":
             v = self.g7.loc[(self.g7_last if p[1] == "last" else p[1], "USA", "wild", "l1l2"), "n"]
@@ -563,6 +600,63 @@ class Data:
             ten = [d for d in SKEWED if self.rep.loc[(d, "trend", "HP"), "mean_true"] < 0]      # designs with a negative mean
             x = [1 - abs(self.rep.loc[(d, "trend", EST[p[1]]), "mean_err"]) / abs(self.rep.loc[(d, "trend", "HP"), "mean_err"]) for d in ten]
             v = {"min": np.min, "max": np.max, "median": np.median}[p[2]](x)
+        elif kind == "example":    # example:<column>:<mean|min|max|sd>: the series of the figure, results/repairs/example_series.csv
+            e = pd.read_csv(RES / "repairs" / "example_series.csv")[p[1]].dropna()
+            v = {"mean": e.mean(), "min": e.min(), "max": e.max(), "sd": e.std()}[p[2]]
+        elif kind == "levelsplit":  # levelsplit:<target>:<sys|sam|rmse|mean_err|mean_true>:<design>, or ...:<skewed|other|all>:<min|max|median>
+            groups = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER}
+            if p[3] in groups:
+                x = [self.levelsplit(d, p[1])[p[2]] for d in groups[p[3]]]
+                v = {"min": np.min, "max": np.max, "median": np.median}[p[4]](x)
+            else:
+                v = self.levelsplit(p[3], p[1])[p[2]]
+        elif kind == "hnsskew":    # hnsskew:<hns_free|hns_elb>:<column>: results/repairs/hns_skewness.csv
+            v = pd.read_csv(RES / "repairs" / "hns_skewness.csv").set_index("design").loc[p[1], p[2]]
+        elif kind == "usrob":      # usrob:<variant>:<seconds|n>, or usrob:<variant>:<statistic>:<column>: results/asymtest/us_unrate_robust.csv
+            u = pd.read_csv(RES / "asymtest" / "us_unrate_robust.csv")
+            u = u[u["variant"] == p[1]]
+            v = u[p[2]].iloc[0] if len(p) == 3 else u.set_index("stat").loc[p[2], p[3]]
+        elif kind == "usrobrange":  # usrobrange:<column>:<min|max>: over the three statistics and the three ways of filtering
+            u = pd.read_csv(RES / "asymtest" / "us_unrate_robust.csv")[p[1]]
+            v = u.min() if p[2] == "min" else u.max()
+        elif kind == "lendmeancount":  # lendmeancount:<scope>:<estimate>:below:<number>: designs whose mean ratio over the training runs is below it
+            a = self.lend_all[(self.lend_all["scope"] == SCOPE[p[1]]) & (self.lend_all["estimate"] == LEND[p[2]])]
+            v = int((a.groupby("design")["vs_hp"].mean().loc[list(SKEWED + OTHER)] < float(p[4])).sum())
+        elif kind == "rwt":        # rwt:<design>:<T>:<statistic>:<column>: two model cycles on a random-walk trend, results/asymtest/rwtrend_summary.csv
+            v = self.rwt.loc[(p[1], int(p[2]), p[3]), p[4]]
+        elif kind == "lin":        # lin:<design>:<all|out|sym|skw>:<column>: the linear filter fitted to the training series, results/learned/linear.csv
+            v = self.lin.loc[(p[1], LIN[p[2]]), p[3]]
+        elif kind == "linrange":   # linrange:<estimate>:<skewed|other|all>:<min|max>[:column]
+            group = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER}[p[2]]
+            x = [self.lin.loc[(d, LIN[p[1]]), p[4] if len(p) > 4 else "vs_hp"] for d in group]
+            v = min(x) if p[3] == "min" else max(x)
+        elif kind == "lincount":   # lincount:<estimate>:below:<number>, or lincount:<estimate>:net:<skewed|other|all>: designs where the net (mean of runs) is below the linear filter
+            if p[2] == "below":
+                v = int(sum(self.lin.loc[(d, LIN[p[1]]), "vs_hp"] < float(p[3]) for d in SKEWED + OTHER))
+            else:
+                group = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER}[p[3]]
+                v = int(sum(self.seeds.loc[(d, LRN[p[1]]), "vs_hp"] < self.lin.loc[(d, LIN[p[1]]), "vs_hp"] for d in group))
+        elif kind == "netlin":     # netlin:<estimate>:<skewed|other|all>:<min|max>: RMSE of the network (mean of runs) over that of the linear filter
+            group = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER}[p[2]]
+            x = [self.seeds.loc[(d, LRN[p[1]]), "vs_hp"] / self.lin.loc[(d, LIN[p[1]]), "vs_hp"] for d in group]
+            v = min(x) if p[3] == "min" else max(x)
+        elif kind == "seedmean":   # seedmean:<design>:<all|out|sym|skw>:<vs_hp|mean_err>: mean over the training runs
+            v = self.seeds.loc[(p[1], LRN[p[2]]), p[3]]
+        elif kind == "seedmeanrange":  # seedmeanrange:<estimate>:<skewed|other|all>:<min|max>[:column]
+            group = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER}[p[2]]
+            x = [self.seeds.loc[(d, LRN[p[1]]), p[4] if len(p) > 4 else "vs_hp"] for d in group]
+            v = min(x) if p[3] == "min" else max(x)
+        elif kind == "seedmeancount":  # seedmeancount:<estimate>:below:<number>: designs where the mean ratio to HP is below a number
+            v = int(sum(self.seeds.loc[(d, LRN[p[1]]), "vs_hp"] < float(p[3]) for d in SKEWED + OTHER))
+        elif kind == "rev":        # rev:<design>:<column>: skewness of the model cycle and of its changes, results/repairs/reversibility.csv
+            v = self.rev.loc[p[1], p[2]]
+        elif kind == "revrange":   # revrange:<column>:<skewed|other|all>:<min|max>, or revrange:<column>:<group>:maxabs
+            group = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER}[p[2]]
+            x = self.rev.loc[list(group), p[1]]
+            v = {"min": x.min(), "max": x.max(), "maxabs": x.abs().max()}[p[3]]
+        elif kind == "revcount":   # revcount:<number>: skewed designs where the eight-quarter change keeps less than that share of the skewness
+            x = self.rev.loc[list(SKEWED)]
+            v = int(((x["skew_d8"] / x["skew_cycle"]).abs() < float(p[1])).sum())
         elif kind == "levelshare":  # levelshare:<skewed|other|all>:<min|max|median>: squared mean error over MSE of HP, by design
             group = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER}[p[1]]
             x = [self.rep.loc[(d, "trend", "HP"), "level_share"] for d in group]
@@ -789,7 +883,16 @@ FULLLAB = {"kappa_k000": "$\\kappa=0$", "trend_rw_k000": "$\\kappa=0$, random-wa
            "kappa_k050": "$\\kappa=0.5$", "kappa_k100": "$\\kappa=1$"}
 # sets of model designs for the statements on the bootstrap for every series
 FULLSETS = {"skewed": SKEWED, "skewed9": tuple(d for d in SKEWED if d not in ("dns_pi2", "hns_elb")),
-            "symm": ("gi_occ", "gi_lin", "gs_free"), "models": SKEWED + OTHER}
+            "symm": ("gi_occ", "gi_lin", "gs_free"), "models": SKEWED + OTHER,
+            "extrasym": ("trend_linear_k000", "trend_breaks_k000", "length_r97_k000", "fat_tails_k000", "vol_break_k000",
+                         "ms_T200_p9_t00", "ms_k000", "skew_k000", "outlier_k000"),
+            "extrapow": ("trend_rw_k100", "ms_k100")}
+EXTRALAB = {"trend_linear_k000": "Straight-line trend", "trend_breaks_k000": "Broken-line trend",
+            "length_r97_k000": "Persistence of the cycle 0.97", "fat_tails_k000": "Student $t$ shocks, four degrees of freedom",
+            "vol_break_k000": "Variance of the shocks halves at mid-sample", "ms_T200_p9_t00": "Markov-switching cycle, symmetric, 200 quarters",
+            "ms_k000": "Trend growth switches between two states", "skew_k000": "Trend with rare permanent losses",
+            "outlier_k000": "One quarter with output 8 percent lower", "trend_rw_k100": "$\\kappa=1$, random-walk trend",
+            "ms_k100": "$\\kappa=1$, trend growth switches between two states"}
 
 
 def FULLBLOCKS(order, have):
@@ -846,11 +949,45 @@ def tables(D):
         rows = []
         for d in order:
             hp = D.rep.loc[(d, target, "HP")]
+            sp = D.levelsplit(d, target)
             rows.append([LABEL[d], f2(hp["mean_true"]), f2(hp["sd_true"]), f2(hp["skew_true"]), f"{100 * hp['pos_true']:.0f}"]
                         + [f2(D.mod.loc[(d, target, n), "rmse"]) for n in FOUR.values()]
-                        + [f2(hp["mean_err"]), f"{100 * hp['level_share']:.0f}"])
-        write_table(f"models_{target}", "Design & Mean & S.d. & Skew. & Positive & HP & BK & Hamilton & UC & Mean error & Level share",
-                    rows, "lrrrrrrrrrr")
+                        + [f2(hp["mean_err"]), f"{100 * hp['level_share']:.0f}", f"{100 * sp['sys']:.0f}"])
+        write_table(f"models_{target}", " & \\multicolumn{4}{c}{True cycle} & \\multicolumn{4}{c}{RMSE} & \\multicolumn{3}{c}{Hodrick-Prescott} \\\\\n"
+                    "\\cmidrule(lr){2-5}\\cmidrule(lr){6-9}\\cmidrule(lr){10-12}\n"
+                    "Design & Mean & S.d. & Skew. & Positive & HP & BK & Hamilton & UC & Mean error & Level share & Systematic",
+                    rows, "lrrrrrrrrrrr")
+        if target == "trend":     # the table of the text: the cycle against the path without shocks, and the model gap beside it
+            rows = []
+            for group in (SKEWED, OTHER):
+                for d in group:
+                    hp, g = D.rep.loc[(d, "trend", "HP")], D.rep.loc[(d, "gap", "HP")]
+                    a, b = D.levelsplit(d, "trend"), D.levelsplit(d, "gap")
+                    rows.append([LABEL[d], f2(hp["mean_true"]), f2(hp["sd_true"]), f2(hp["skew_true"])]
+                                + [f2(D.mod.loc[(d, "trend", n), "rmse"]) for n in FOUR.values()]
+                                + [f2(hp["mean_err"]), f"{100 * hp['level_share']:.0f}", f"{100 * a['sys']:.0f}",
+                                   f2(g["mean_true"]), f2(g["rmse"]), f"{100 * g['level_share']:.0f}", f"{100 * b['sys']:.0f}"])
+                rows.append("\\addlinespace\n")
+            write_table("models_text", " & \\multicolumn{3}{c}{True cycle} & \\multicolumn{4}{c}{RMSE} & \\multicolumn{3}{c}{Hodrick-Prescott} & \\multicolumn{4}{c}{Against the model gap: HP} \\\\\n"
+                        "\\cmidrule(lr){2-4}\\cmidrule(lr){5-8}\\cmidrule(lr){9-11}\\cmidrule(lr){12-15}\n"
+                        "Design & Mean & S.d. & Skew. & HP & BK & Hamilton & UC & Mean error & Level share & Systematic & Mean of gap & RMSE & Level share & Systematic",
+                        rows[:-1], "lrrrrrrrrrrrrrr")
+            # the absolute fit in the Hodrick-Prescott filter and in Hamilton's regression
+            rows = []
+            for group in (SKEWED, OTHER):
+                for d in group:
+                    x, h = D.rep.loc[(d, "trend")], D.hamfit.loc[d]
+                    rows.append([LABEL[d], f2(x.loc["HP", "mean_true"]), f2(x.loc["HP", "skew_true"]),
+                                 f2(x.loc["qHP50", "vs_hp"]), f2(x.loc["HP", "mean_err"]), f2(x.loc["qHP50", "mean_err"]),
+                                 f2(x.loc["HP", "skew_est"]), f2(x.loc["qHP50", "skew_est"]),
+                                 f2(h.loc["Ham-LAD", "rmse"] / h.loc["Ham-OLS", "rmse"]), f2(h.loc["Ham-OLS", "mean_err"]), f2(h.loc["Ham-LAD", "mean_err"]),
+                                 f2(h.loc["Ham-OLS", "skew_est"]), f2(h.loc["Ham-LAD", "skew_est"])])
+                rows.append("\\addlinespace\n")
+            write_table("fits", " & \\multicolumn{2}{c}{True cycle} & \\multicolumn{5}{c}{Hodrick-Prescott penalty} & \\multicolumn{5}{c}{Hamilton's regression} \\\\\n"
+                        "\\cmidrule(lr){2-3}\\cmidrule(lr){4-8}\\cmidrule(lr){9-13}\n"
+                        " & & & RMSE & \\multicolumn{2}{c}{Mean error} & \\multicolumn{2}{c}{Skewness} & RMSE & \\multicolumn{2}{c}{Mean error} & \\multicolumn{2}{c}{Skewness} \\\\\n"
+                        "Design & Mean & Skew. & Abs./sq. & Sq. & Abs. & Sq. & Abs. & Abs./sq. & Sq. & Abs. & Sq. & Abs.",
+                        rows[:-1], "lrrrrrrrrrrrr")
         # models: skewness and the quarters at the constraint
         rows = []
         for d in order:
@@ -1072,17 +1209,22 @@ def learned_tables(D):
         a, b = D.lend.loc[("four dates", d)], D.lend.loc[("last", d)]
         rows.append([LABEL[d]] + [f2(a.loc[LEND[k], "vs_hp_c"]) for k in ("all", "out")] + [""] * 3
                     + [f2(b.loc[LEND[k], "vs_hp_c"]) for k in ("all", "out", "lik", "q80", "UC")])
-    # the table of the text: the two networks, by training mix
+    # the table of the text: the two networks, by training mix, and a linear filter fitted to the same training series
     trows = []
     for group in (SKEWED, OTHER):
         for d in group:
-            x, e = D.lrn.loc[d], D.lend.loc[("four dates", d)]
-            trows.append([LABEL[d]] + [f2(x.loc[LRN[k], "vs_hp"]) for k in ("all", "out", "sym", "skw")]
-                        + [f2(x.loc[LRN[k], "mean_err"]) for k in ("HP", "all", "out")] + [f2(e.loc[LEND[k], "vs_hp"]) for k in ("all", "out")])
+            x, m = D.lrn.loc[d], D.seeds.loc[d]
+            e = D.lend_all[(D.lend_all["scope"] == "four dates") & (D.lend_all["design"] == d)].groupby("estimate")["vs_hp"].mean()
+            trows.append([LABEL[d]] + [f2(m.loc[LRN[k], "vs_hp"]) for k in ("all", "out", "sym", "skw")]
+                        + [f2(D.lin.loc[(d, LIN[k]), "vs_hp"]) for k in ("all", "out")]
+                        + [f2(x.loc["HP", "mean_err"])] + [f2(m.loc[LRN[k], "mean_err"]) for k in ("all", "out")]
+                        + [f2(D.lin.loc[(d, LIN["all"]), "mean_err"])] + [f2(e.loc[LEND[k]]) for k in ("all", "out")])
         trows.append("\\addlinespace\n")
-    write_table("learned_text", " & \\multicolumn{4}{c}{Interior: RMSE relative to HP, trained on} & \\multicolumn{3}{c}{Interior: mean error} & \\multicolumn{2}{c}{Last quarter} \\\\\n"
-                "\\cmidrule(lr){2-5}\\cmidrule(lr){6-8}\\cmidrule(lr){9-10}\n"
-                "Design & All & Others & Symmetric & Skewed & HP & All & Others & All & Others", trows[:-1], "lrrrrrrrrr")
+    write_table("learned_text", " & \\multicolumn{6}{c}{Interior: RMSE relative to HP} & \\multicolumn{4}{c}{Interior: mean error} & \\multicolumn{2}{c}{Last quarter} \\\\\n"
+                "\\cmidrule(lr){2-7}\\cmidrule(lr){8-11}\\cmidrule(lr){12-13}\n"
+                " & \\multicolumn{4}{c}{Network, trained on} & \\multicolumn{2}{c}{Linear, fitted to} & & \\multicolumn{2}{c}{Network} & Linear & \\multicolumn{2}{c}{Network} \\\\\n"
+                "\\cmidrule(lr){2-5}\\cmidrule(lr){6-7}\\cmidrule(lr){9-10}\\cmidrule(lr){12-13}\n"
+                "Design & All & Others & Symmetric & Skewed & All & Others & HP & All & Others & All & All & Others", trows[:-1], "lrrrrrrrrrrrr")
     write_table("learned_end", " & \\multicolumn{5}{c}{Four end dates} & \\multicolumn{5}{c}{Last quarter of the full sample, RMSE relative to HP} \\\\\n"
                 "\\cmidrule(lr){2-6}\\cmidrule(lr){7-11}\n"
                 " & \\multicolumn{2}{c}{RMSE relative to HP} & \\multicolumn{3}{c}{Mean error} & \\multicolumn{2}{c}{Learned} & & & \\\\\n"
@@ -1122,7 +1264,7 @@ def diag_tables(D):
 
     head = (" & & \\multicolumn{3}{c}{Residuals resampled} & \\multicolumn{3}{c}{Residuals at their dates} & "
             "\\multicolumn{3}{c}{At their dates, 120 quarters} \\\\\n\\cmidrule(lr){3-5}\\cmidrule(lr){6-8}\\cmidrule(lr){9-11}\n"
-            "Design & Skewness & Gap & Triples & Skew. & Gap & Triples & Skew. & Gap & Triples & Skew.")
+            "Design & Skewness & Fit diff. & Triples & Skew. & Fit diff. & Triples & Skew. & Fit diff. & Triples & Skew.")
     rows = []
     for d, lab in list(SIMLAB.items()) + [(d, LABEL[d]) for d in SKEWED + OTHER]:
         rows.append([lab, f2(D.asy.loc[(d, "skew_hp"), "true_skew"])] + cells(d, "reject") + cells(d, "reject_wild")
@@ -1132,7 +1274,7 @@ def diag_tables(D):
     write_table("diag", head, rows, "lrrrrrrrrrr")
 
     head = (" & & \\multicolumn{3}{c}{Residuals resampled} & \\multicolumn{3}{c}{Residuals at their dates} \\\\\n"
-            "\\cmidrule(lr){3-5}\\cmidrule(lr){6-8}\nInnovations of the cycle & $\\kappa$ & Gap & Triples & Skew. & Gap & Triples & Skew.")
+            "\\cmidrule(lr){3-5}\\cmidrule(lr){6-8}\nInnovations of the cycle & $\\kappa$ & Fit diff. & Triples & Skew. & Fit diff. & Triples & Skew.")
     rows = []
     for k in ("k000", "k100"):
         for kind, lab in ROBLAB.items():
@@ -1144,7 +1286,7 @@ def diag_tables(D):
     write_table("diag_robust", head, rows, "lrrrrrrr")
 
     head = (" & & & \\multicolumn{3}{c}{Residuals resampled} & \\multicolumn{3}{c}{Residuals at their dates} \\\\\n"
-            "\\cmidrule(lr){4-6}\\cmidrule(lr){7-9}\nTrend & $\\kappa$ & Skewness of growth & Gap & Triples & Skew. & Gap & Triples & Skew.")
+            "\\cmidrule(lr){4-6}\\cmidrule(lr){7-9}\nTrend & $\\kappa$ & Skewness of growth & Fit diff. & Triples & Skew. & Fit diff. & Triples & Skew.")
     rows = []
     for k in ("k000", "k100"):
         for kind, lab in PERMLAB.items():
@@ -1162,7 +1304,7 @@ def diag_tables(D):
     rows = []
     for smp in ("2019Q4", "2024Q4"):
         rows.append(f"\\multicolumn{{6}}{{l}}{{\\textit{{Sample to {smp}}}}} \\\\\n")
-        for st, lab in (("l1l2", "Gap between absolute and squared fit"), ("triples_hp", "Triples statistic of the HP cycle"),
+        for st, lab in (("l1l2", "Difference between absolute and squared fit"), ("triples_hp", "Triples statistic of the HP cycle"),
                         ("skew_hp", "Skewness of the HP cycle")):
             a, b = D.asyus.loc[(smp, "resampled", st)], D.asyus.loc[(smp, "wild", st)]
             rows.append([lab, f2(a["value"], 3), f2(a["p_two_sided"], 3), f2(a["p_deep_slumps"], 3), f2(b["p_two_sided"], 3),
@@ -1171,7 +1313,7 @@ def diag_tables(D):
             rows.append("\\addlinespace\n")
     write_table("diag_us", head, rows, "lrrrrr")
 
-    head = (" & & \\multicolumn{3}{c}{Gap} & \\multicolumn{3}{c}{Triples} & \\multicolumn{3}{c}{Skewness} \\\\\n"
+    head = (" & & \\multicolumn{3}{c}{Fit difference} & \\multicolumn{3}{c}{Triples} & \\multicolumn{3}{c}{Skewness} \\\\\n"
             "\\cmidrule(lr){3-5}\\cmidrule(lr){6-8}\\cmidrule(lr){9-11}\nSeries and sample & Quarters & Value & Two-sided & Deep & "
             "Value & Two-sided & Deep & Value & Two-sided & Deep")
     rows = []
@@ -1186,6 +1328,30 @@ def diag_tables(D):
             rows.append(r)
         rows.append("\\addlinespace\n")
     write_table("diag_us_other", head, rows[:-1], "lrrrrrrrrrr")
+    # the table of the text: GDP, unemployment (with two other ways of filtering it) and industrial production, wild bootstrap
+    f_rob = RES / "asymtest" / "us_unrate_robust.csv"
+    rob = pd.read_csv(f_rob).set_index(["variant", "stat"]) if f_rob.exists() else None
+    trows = []
+    for end in ("2019Q4", "2024Q4"):
+        r = [f"Real GDP, 1949Q1 to {end}", str(int(D.asyus.loc[(end, "wild", "l1l2"), "n"]))]
+        for st in ("l1l2", "triples_hp", "skew_hp"):
+            x = D.asyus.loc[(end, "wild", st)]
+            r += [f2(x["value"], 3), f2(x["p_two_sided"], 3), f2(x["p_deep_slumps"], 3)]
+        trows.append(r)
+    trows.append("\\addlinespace\n")
+    k = 0
+    for (ser, start), lab in names.items():
+        trows += rows[k:k + 2]
+        k += 3
+        if ser == "unrate" and rob is not None:
+            for var, vlab in (("level_100000", "\\quad to 2019Q4, smoothing parameter 100,000"), ("log_1600", "\\quad to 2019Q4, log of the rate")):
+                r = [vlab, str(int(rob.loc[(var, "l1l2"), "n"]))]
+                for st in ("l1l2", "triples_hp", "skew_hp"):
+                    x = rob.loc[(var, st)]
+                    r += [f2(x["value"], 3), f2(x["p_two_sided"], 3), f2(x["p_deep_slumps"], 3)]
+                trows.append(r)
+        trows.append("\\addlinespace\n")
+    write_table("diag_us_all", head, trows[:-1], "lrrrrrrrrrr")
 
     # the simulated designs and their parameters, from the code that draws them
     import inspect
@@ -1211,7 +1377,7 @@ def diag_tables(D):
 
     Ts = (120, 200, 240, 304)
     head = (" & " + " & ".join(f"\\multicolumn{{3}}{{c}}{{{T} quarters}}" for T in Ts) + " \\\\\n"
-            + "".join(f"\\cmidrule(lr){{{2 + 3 * i}-{4 + 3 * i}}}" for i in range(4)) + "\nDesign" + " & Gap & Triples & Skew." * 4)
+            + "".join(f"\\cmidrule(lr){{{2 + 3 * i}-{4 + 3 * i}}}" for i in range(4)) + "\nDesign" + " & Fit diff. & Triples & Skew." * 4)
     rows = []
     for col, title in (("reject_two_05", "A. Against symmetry, two-sided"), ("reject_low_05", "B. Against deep slumps, one-sided")):
         rows.append(f"\\multicolumn{{13}}{{l}}{{\\textit{{{title}}}}} \\\\\n")
@@ -1223,8 +1389,19 @@ def diag_tables(D):
             rows.append("\\addlinespace\n")
     write_table("diag_full_lengths", head, rows[:-1], "l" + "rrr" * 4)
 
+    # the designs of the extra run (qhp/fullboot.py extra): the experiments of the fast method with a bootstrap for every series
+    if set(FULLSETS["extrasym"] + FULLSETS["extrapow"]) <= have:
+        rows = []
+        for title, ds in (("Symmetric cycle", FULLSETS["extrasym"]), ("Fully asymmetric cycle", FULLSETS["extrapow"])):
+            rows.append(f"\\multicolumn{{13}}{{l}}{{\\textit{{{title}}}}} \\\\\n")
+            for d in ds:
+                rows.append([EXTRALAB[d]] + [f2(D.full.loc[(d, st, T), "reject_two_05"]) if (d, st, T) in D.full.index else ""
+                                             for T in Ts for st in FULLSTATS])
+            rows.append("\\addlinespace\n")
+        write_table("diag_full_extra", head, rows[:-1], "l" + "rrr" * 4)
+
     # the table of the text: the gap by length, and the other statistics beside it at full length
-    head = (" & & & \\multicolumn{4}{c}{Gap} & \\multicolumn{3}{c}{Other statistics, 304 quarters} \\\\\n"
+    head = (" & & & \\multicolumn{4}{c}{Fit difference} & \\multicolumn{3}{c}{Other statistics, 304 quarters} \\\\\n"
             "\\cmidrule(lr){4-7}\\cmidrule(lr){8-10}\nDesign & Series & True skew. & 120 & 200 & 304 & 304, one-sided & Triples & Skewness & Mean minus median")
     rows = []
     for title, ds in FULLBLOCKS(_FD, have):
@@ -1258,6 +1435,19 @@ def diag_tables(D):
                              f2(x["lik_always"]), f2(x["mode_always"])])
             rows.append("\\addlinespace\n")
         write_table("pretest_full", head, rows[:-1], "lrrrrrrr")
+        rows = []
+        for group in (SKEWED, OTHER):
+            for d in group:
+                r = [LABEL[d], f2(D.pref.loc[(d, "l1l2"), "q80_always"])]
+                for st in ("l1l2", "triples_hp", "skew_hp"):
+                    x = D.pref.loc[(d, st)]
+                    r += [f"{100 * x['reject']:.0f}", f2(x["q80_if"]), f"{x['q80_gain']:.2f} ({x['q80_gain_se']:.2f})".replace("-", "$-$")]
+                rows.append(r)
+            rows.append("\\addlinespace\n")
+        write_table("pretest_stats", " & & \\multicolumn{3}{c}{Fit difference} & \\multicolumn{3}{c}{Triples} & \\multicolumn{3}{c}{Skewness} \\\\\n"
+                    "\\cmidrule(lr){3-5}\\cmidrule(lr){6-8}\\cmidrule(lr){9-11}\n"
+                    "Design & Always & Rej. & On rej. & Against always & Rej. & On rej. & Against always & Rej. & On rej. & Against always",
+                    rows[:-1], "lrrrrrrrrrr")
 
     ks = (0.0, 0.25, 0.5, 0.75, 1.0)
     head = "Estimate & " + " & ".join(f"$\\kappa={k:g}$" for k in ks)
@@ -1352,8 +1542,8 @@ def extension_tables(D):
     sub = "Value & $p$ & $p^-$"
     write_table("countries", f" & \\multicolumn{{9}}{{c}}{{1961Q1 to 2019Q4}} & \\multicolumn{{9}}{{c}}{{1961Q1 to {D.g7_last}}} \\\\\n"
                 "\\cmidrule(lr){2-10}\\cmidrule(lr){11-19}\n"
-                " & \\multicolumn{3}{c}{Gap} & \\multicolumn{3}{c}{Triples} & \\multicolumn{3}{c}{Skewness}"
-                " & \\multicolumn{3}{c}{Gap} & \\multicolumn{3}{c}{Triples} & \\multicolumn{3}{c}{Skewness} \\\\\n"
+                " & \\multicolumn{3}{c}{Fit difference} & \\multicolumn{3}{c}{Triples} & \\multicolumn{3}{c}{Skewness}"
+                " & \\multicolumn{3}{c}{Fit difference} & \\multicolumn{3}{c}{Triples} & \\multicolumn{3}{c}{Skewness} \\\\\n"
                 "\\cmidrule(lr){2-4}\\cmidrule(lr){5-7}\\cmidrule(lr){8-10}\\cmidrule(lr){11-13}\\cmidrule(lr){14-16}\\cmidrule(lr){17-19}\n"
                 f"Country & {sub} & {sub} & {sub} & {sub} & {sub} & {sub}", rows, "l" + "r" * 18)
 
@@ -1414,6 +1604,41 @@ def figures(D):
     fig.legend(*ax.get_legend_handles_labels(), frameon=False, ncol=4, loc="upper center", handletextpad=0.3, columnspacing=1.2)
     fig.tight_layout(rect=(0, 0, 1, 0.94))
     fig.savefig(FIG / "repairs_by_design.pdf")
+    plt.close(fig)
+    # Figure: one series of the plucking model, the true cycle and three estimates
+    f = RES / "repairs" / "example_series.csv"
+    if f.exists():
+        e = pd.read_csv(f)
+        fig, axes = plt.subplots(2, 1, figsize=(6.5, 4.4), sharex=True, sharey=True)
+        yr = e["quarter"] / 4
+        for ax, cols in zip(axes, ((("hp", c1, "Hodrick-Prescott"), ("median", c3, "Absolute fit")), (("hamilton", c2, "Hamilton"),))):
+            ax.axhline(0, color=ink, lw=0.5)
+            ax.plot(yr, e["true"], color=ink, lw=1.0, ls=(0, (4, 2)), label="True cycle")
+            for col, colr, lab in cols:
+                ax.plot(yr, e[col], color=colr, lw=1.2, label=lab)
+            ax.set_ylabel("Percent")
+            ax.legend(frameon=False, ncol=3, loc="upper right", handlelength=2.2, columnspacing=1.4)
+        axes[1].set_xlabel("Years")
+        fig.tight_layout()
+        fig.savefig(FIG / "example_series.pdf")
+        plt.close(fig)
+    # Figure: rejection rates by sample length, the four designs with 500 series
+    Ts = sorted(set(D.full.index.get_level_values("T")))
+    fig, axes = plt.subplots(1, 4, figsize=(6.5, 2.5), sharey=True)
+    for ax, (d, title) in zip(axes, (("kappa_k050", "Calibrated, $\\kappa=0.5$"), ("kappa_k100", "Calibrated, $\\kappa=1$"),
+                                     ("dns_pi2", "Plucking model"), ("hns_elb", "Lower bound"))):
+        for st, colr, mk, lab in (("skew_hp", c3, "^", "Skewness"), ("triples_hp", c2, "s", "Triples"), ("l1l2", c1, "o", "Fit difference"),
+                                  ("medgap_hp", "#9a9a9a", "D", "Mean minus median")):
+            ax.plot(Ts, [D.full.loc[(d, st, T), "reject_two_05"] for T in Ts], color=colr, marker=mk, ms=3.5, lw=1.1, label=lab)
+        ax.axhline(0.05, color=ink, lw=0.5, ls=(0, (2, 2)))
+        ax.set_title(title, fontsize=9)
+        ax.set_xticks([T for T in Ts if T != 240])
+        ax.set_ylim(0, 1)
+        ax.set_xlabel("Quarters")
+    axes[0].set_ylabel("Rejection rate")
+    fig.legend(*axes[0].get_legend_handles_labels(), frameon=False, ncol=4, loc="upper center", handlelength=2.0, columnspacing=1.4)
+    fig.tight_layout(rect=(0, 0, 1, 0.9))
+    fig.savefig(FIG / "power_length.pdf")
     plt.close(fig)
 
 

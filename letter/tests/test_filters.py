@@ -1,4 +1,5 @@
 """Verification of the rebuilt filters. Run from letter/: python -m pytest tests -q"""
+import re
 import sys
 from pathlib import Path
 
@@ -1589,3 +1590,167 @@ def test_draft8_absolute_fit_and_the_level():
     assert float(D.value("hamfitdiff:LAD:mean_err:max")) > 0.4
     tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
     assert "none of the level" not in tex and "leaves the level where it was" not in tex and "The level stays where it was" not in tex
+
+
+def test_draft9_level_split_adds_up():
+    """The level share of the Hodrick-Prescott error is a part common to the series of a design plus a part that
+    differs by series, and the first is small wherever the cycle has no negative skewness."""
+    from paper.make_paper import Data, SKEWED, OTHER
+    D = Data()
+    rep = pd.read_csv(ROOT / "results" / "repairs" / "summary.csv").set_index(["design", "target", "filter"])
+    for d in SKEWED + OTHER:
+        for target in ("trend", "gap"):
+            s = D.levelsplit(d, target)
+            assert abs(s["sys"] + s["sam"] - rep.loc[(d, target, "HP"), "level_share"]) < 2e-3, (d, target)
+    assert max(D.levelsplit(d)["sys"] for d in OTHER) < 0.07
+    eight = [d for d in SKEWED if d not in ("hns_elb", "gs_elb", "gs_high")]
+    tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
+    assert len(eight) == 8 and "in the eight skewed designs of the plucking, wage-rigidity and wage-floor models" in tex
+    sys9 = {d: D.levelsplit(d)["sys"] for d in eight}
+    assert min(sys9, key=sys9.get) == "dns_pi4" and max(sys9, key=sys9.get) == "dns_pi2"      # the two ends named in the introduction
+    assert max(D.levelsplit(d)["sys"] for d in ("hns_elb", "gs_elb", "gs_high")) < min(sys9.values())
+    assert D.value("levelsplit:trend:sys:dns_pi2:pct") == f"{100 * sys9['dns_pi2']:.0f}"
+    # against the model's own gap the systematic part does not go away
+    assert np.median([D.levelsplit(d, "gap")["sys"] for d in SKEWED]) > 0.25
+
+
+def test_draft9_structure_of_the_text():
+    """Draft 9: three statements, eight tables and four figures in the text, the statistic renamed, the triples
+    test recommended, the claim on false alarms limited to linear processes."""
+    tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
+    main, app = tex.split("\\appendix")
+    assert main.count("\\begin{table}") == 8 and main.count("\\begin{figure}") == 4
+    intro = main[main.index("\\section{Introduction}"):main.index("\\paragraph{What is known and what is added.}")]
+    assert intro.count("\\item \\textit{") == 3
+    abstract = main[main.index("\\begin{abstract}"):main.index("\\end{abstract}")]
+    assert "For linear processes" in abstract and "is the one to use" in abstract and "triples test" in abstract
+    assert not re.search(r"\d", abstract.split("\\medskip")[0])                              # no numbers in the abstract
+    assert "hausman" not in tex and "A user who wants one test should take the triples test" in main
+    assert "No proof of validity is offered" in main
+    for lab in ("tab:shape", "tab:modelsend", "tab:repairs", "tab:rules", "tab:simdesigns", "tab:sim", "tab:usdiag"):
+        assert f"\\label{{{lab}}}" in app and f"\\label{{{lab}}}" not in main
+    assert "Supplementary appendix" in app and app.index("Supplementary appendix") < app.index("\\label{app:gap}")
+    for name in ("diag_full", "diag_full_lengths", "diag_us_all", "countries", "pretest_stats", "diag"):
+        assert "Gap" not in (ROOT / "paper" / "tables" / f"{name}.tex").read_text(encoding="utf-8"), name
+    body = main[main.index("\\section{Is the difference between the two fits enough to infer asymmetry?}"):]
+    assert not re.search(r"\b[Tt]he gap\b(?! of the Congressional)", body)
+    assert tex.count("\\gap{") == 3
+
+
+def test_draft9_tested_repair_against_repair_applied_always():
+    """The paired column of the table on testing before repairing is the difference of its two neighbours."""
+    f = pd.read_csv(ROOT / "results" / "repairs" / "pretest_full.csv").set_index(["design", "stat"])
+    for k in ("med", "q80"):
+        assert (f[f"{k}_gain"] - (f[f"{k}_if"] - f[f"{k}_always"])).abs().max() < 2e-4
+    # the hysteresis designs: testing first beats the quantile applied to every series by more than two standard errors
+    for d in ("gs_elb", "gs_high"):
+        assert f.loc[(d, "l1l2"), "q80_gain"] < -2 * f.loc[(d, "l1l2"), "q80_gain_se"]
+    # at the lower bound the test with more rejections sends more series to a repair that is wrong for them
+    assert f.loc[("hns_elb", "skew_hp"), "reject"] > f.loc[("hns_elb", "l1l2"), "reject"]
+    assert f.loc[("hns_elb", "skew_hp"), "q80_if"] > f.loc[("hns_elb", "l1l2"), "q80_if"] > 1.1
+
+
+def test_draft9_unemployment_filtered_in_other_ways():
+    """The first variant repeats the tracked run on the unemployment rate; the two others are what the text says."""
+    r = pd.read_csv(ROOT / "results" / "asymtest" / "us_unrate_robust.csv").set_index(["variant", "stat"])
+    o = pd.read_csv(ROOT / "results" / "asymtest" / "us_other.csv")
+    o = o[(o["series"] == "unrate") & (o["end"] == "2019Q4") & (o["null"] == "wild")].set_index("stat")
+    for st in ("l1l2", "triples_hp", "skew_hp"):
+        assert abs(r.loc[("level_1600", st), "value"] - o.loc[st, "value"]) < 2e-4
+        assert abs(r.loc[("level_1600", st), "p_two_sided"] - o.loc[st, "p_two_sided"]) < 1e-9
+        assert (r.xs(st, level="stat")["value"] < 0).all()
+        assert not (r.xs(st, level="stat")["p_two_sided"] <= 0.05).all()                    # "No statistic rejects at 5 percent in all three"
+    assert r["p_deep_slumps"].max() < 0.10
+    assert 30 < r["seconds"].min() and r["seconds"].max() < 600
+
+
+def test_draft9_lower_bound_twin():
+    """Without the bound, consumption is symmetric and output is positively skewed: the cost of changing prices."""
+    h = pd.read_csv(ROOT / "results" / "repairs" / "hns_skewness.csv").set_index("design")
+    assert abs(h.loc["hns_free", "skew_c"]) < 0.05 and h.loc["hns_free", "skew_y"] > 0.3 and h.loc["hns_free", "corr_cost_y"] > 0.9
+    assert h.loc["hns_elb", "skew_c"] < h.loc["hns_elb", "skew_y"] < 0
+
+
+def test_draft9_hamilton_in_each_design():
+    """Section 4.2 says "in each of the 17 designs" twice; the two counts behind it."""
+    from paper.make_paper import Data
+    D = Data()
+    assert D.value("modstat:ham_corr_below_hp:raw") == "17" and D.value("modstat:ham_worst:raw") == "17"
+
+
+def test_draft9_extra_designs_with_a_bootstrap_for_every_series():
+    """Appendix F and Section 6.3: nine symmetric designs and two with a fully asymmetric cycle, 125 series each
+    (qhp/fullboot.py extra). The sentences name cells; this says which cells they must be."""
+    from paper.make_paper import Data, FULLSETS, FULLSTATS
+    D = Data()
+    x = D.full[D.full.index.get_level_values("design").isin(FULLSETS["extrasym"])]
+    x = x[x.index.get_level_values("stat").isin(FULLSTATS)]
+    assert (x["n"] == 125).all() and len(x) == 102
+    r = x["reject_two_05"]
+    assert abs(r.mean() - 0.05) < 0.01                                    # "a mean of 0.050"
+    assert (r > 0.09).sum() <= 3                                          # "what chance gives when the true rate is 0.05"
+    assert r.idxmax() == ("ms_T200_p9_t00", "l1l2", 120)                  # "the highest is that of the fit difference on the last 120 quarters"
+    long_ = r[r.index.get_level_values("design") == "length_r97_k000"]    # "conservative, with rates between ... and ..."
+    assert long_.idxmin() == ("length_r97_k000", "triples_hp", 304) and long_.idxmax() == ("length_r97_k000", "l1l2", 240)
+    assert long_.max() <= 0.05
+    # the trend hides the cycle: some power behind a random walk, none behind a switching trend
+    for st in FULLSTATS:
+        assert D.full.loc[("trend_rw_k100", st, 304), "reject_two_05"] > 0.15
+        assert D.full.loc[("ms_k100", st, 304), "reject_two_05"] < 0.05
+        assert D.perm.loc[("ms_k100", st), "reject_wild"] < 0.06          # "the faster method says the same"
+    # asymmetry in the trend and one outlying quarter do not set the tests off
+    assert max(D.full.loc[("ms_k000", st, 304), "reject_two_05"] for st in FULLSTATS) < 0.09
+    assert D.full.loc[("outlier_k000", "skew_hp", 304), "reject_two_05"] < 0.15 < D.perm.loc[("outlier_k000", "skew_hp"), "reject_boot"]
+
+
+def test_draft9_changes_of_the_model_cycles():
+    """Section 5.2: the change of a model cycle over eight quarters keeps little of the skewness of its level."""
+    from paper.make_paper import Data, SKEWED
+    D = Data()
+    x = D.rev.loc[list(SKEWED)]
+    assert (x["n"] == 300).all()
+    share = (x["skew_d8"] / x["skew_cycle"]).abs()
+    assert (share < 0.25).sum() == 10 and share.idxmax() == "sgu_g96"     # "the exception is the wage-floor design with gamma = 0.96"
+    assert x["skew_cycle"].max() < -0.4 and x["skew_d8"].abs().max() < 0.35
+    # "the wage-floor designs are where the absolute fit moves Hamilton's cycle": the three largest changes of its mean error
+    ham = D.hamfit
+    move = {d: abs(ham.loc[(d, "Ham-LAD"), "mean_err"] - ham.loc[(d, "Ham-OLS"), "mean_err"]) for d in SKEWED}
+    assert set(sorted(move, key=move.get)[-3:]) == {"sgu_g99", "sgu_g98", "sgu_g96"}
+
+
+def test_draft9_network_against_a_linear_filter():
+    """Section 7 and Appendix D: a linear filter fitted to the training series of the network has most of the gain
+    over Hodrick-Prescott, and on a model that neither has seen the network is not ahead of it."""
+    from paper.make_paper import Data, SKEWED, OTHER, LIN, LRN
+    D = Data()
+    designs = SKEWED + OTHER
+    lin = {m: np.array([D.lin.loc[(d, LIN[m]), "vs_hp"] for d in designs]) for m in ("all", "out")}
+    net = {m: np.array([D.seeds.loc[(d, LRN[m]), "vs_hp"] for d in designs]) for m in ("all", "out")}
+    assert (D.lin["n"] == 200).all()
+    # "most of that gain does not need a network": the linear filter is below HP in most designs, and has more than half
+    # of the network's average gain
+    assert (lin["all"] < 1).sum() >= 14 and (1 - lin["all"].mean()) > 0.5 * (1 - net["all"].mean())
+    # seen models: the network is ahead in the skewed designs; unseen models: it is not ahead on average
+    assert (net["all"][:len(SKEWED)] < lin["all"][:len(SKEWED)]).sum() >= 9
+    assert abs((net["out"] / lin["out"]).mean() - 1) < 0.03 and (net["out"] < lin["out"]).sum() <= 10
+    # "both fail in the lower-bound model"
+    assert D.lin.loc[("hns_elb", LIN["out"]), "vs_hp"] > 1.1 and D.seeds.loc[("hns_elb", LRN["out"]), "vs_hp"] > 1.1
+    assert D.lin.loc[("hns_elb", LIN["out"]), "mean_err"] < -0.5
+    tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
+    assert "does no better than a linear filter fitted to the same series" in tex
+
+
+def test_draft9_two_model_cycles_on_a_random_walk_trend():
+    """Appendix F: on a random-walk trend power falls, the order of the three tests stays, and the repairs do about
+    what they do on the trend of the text (qhp/extras.py rwtrend)."""
+    from paper.make_paper import Data, FULLSTATS
+    D = Data()
+    for d in ("dns_pi2", "hns_elb"):
+        assert int(D.rwt.loc[(d, 304, "l1l2"), "n"]) == 125
+        rw = [D.rwt.loc[(d, 304, st), "reject_two_05"] for st in FULLSTATS]
+        base = [D.full.loc[(d, st, 304), "reject_two_05"] for st in FULLSTATS]
+        assert all(a < b for a, b in zip(rw, base))                       # "power falls"
+        assert rw[0] < rw[1] < rw[2] and base[0] < base[1] < base[2]      # "the order of the tests stays"
+        for col in ("med_always", "q80_always", "q80_if"):                # "about what they do on the trend of the text"
+            assert abs(D.rwt.loc[(d, 304, "l1l2"), col] - D.pref.loc[(d, "l1l2"), col]) < 0.06
+    assert D.rwt.loc[("dns_pi2", 304, "l1l2"), "q80_if"] < 0.9 and D.rwt.loc[("hns_elb", 304, "l1l2"), "q80_if"] > 1.05

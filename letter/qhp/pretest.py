@@ -96,6 +96,9 @@ def run_full(level=0.05):
                 row[f"{k}_if"] = y.mean() / hp.mean()
                 row[f"{k}_always_se"] = (x - hp).std(ddof=1) / np.sqrt(len(hp)) / hp.mean()
                 row[f"{k}_if_se"] = (y - hp).std(ddof=1) / np.sqrt(len(hp)) / hp.mean()
+                # the tested repair against the repair applied always, as a share of the RMSE of the filter, paired
+                row[f"{k}_gain"] = (y - x).mean() / hp.mean()
+                row[f"{k}_gain_se"] = (y - x).std(ddof=1) / np.sqrt(len(hp)) / hp.mean()
             rows.append(row)
     out = pd.DataFrame(rows)
     out.to_csv(RES / "repairs" / "pretest_full.csv", index=False, float_format="%.4f")

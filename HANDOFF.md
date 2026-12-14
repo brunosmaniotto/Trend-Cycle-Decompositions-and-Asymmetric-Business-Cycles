@@ -145,37 +145,51 @@ Waiting for Bruno or for others:
 
 ## Next step
 
-Draft 8 is being written on `letter/notes/fix-plan-draft-8.md` (second version), after Bruno's go on
-14 December with these choices: the fast (warp-speed) method out of the main text, main text of at
-most 35 pages with one or two tables per step, step 4 in three or four paragraphs and one table. The
-title is not settled (the PDF has "Business Cycle Filters and Asymmetric Cycles").
+Draft 9 is the fix pass on the hostile reading of draft 8 (`letter/notes/referee-pass-draft-8.md`),
+on the plan `letter/notes/fix-plan-draft-9.md`. Bruno said go on 14 December and took all six
+decisions as recommended: (D1) the centring is stated once as a property of the filters, and step 1
+reports what it costs by model; (D2) the path without shocks stays the definition of trend, argued by
+its use, with the scores against the model's own gap beside it; (D3) step 3 asks whether the
+difference between the two fits is enough to infer asymmetry, answers that it gives a valid test and
+not the best one, and recommends the triples test; (D4) step 4 stays three paragraphs and one table,
+with means over the three training runs and a linear filter beside the network; (D5) about 25 pages
+of text, 8 tables, 4 figures ("no worries if it is a bit longer"); (D6) Bruno asks for copies of Morley
+and Panovska (Macroeconomic Dynamics), Morley and Piger (2012) and the published Aiyar and Voigts.
 
-Done and committed: the reordering, the new introduction, abstract and conclusion, the table of the
-17 model designs, the definitions and standard errors, step 3 on the per-series bootstrap for eight
-designs (500 series each), the shape-against-level evidence with partial correlations, the cuts.
+What draft 9 has (items 23 onward of `letter/CHANGELOG.md`):
+- Three statements in the introduction. The statistic of step 3 is called the fit difference.
+- Table 2 (`tables/models_text`) with the level share split into a systematic part and the rest, and
+  with the model gap beside the main target. Table 3 (`tables/fits`) for the absolute fit in the
+  Hodrick-Prescott filter and in Hamilton's regression. Table 5 (`tables/pretest_stats`) for testing
+  before repairing with three tests and paired standard errors. One table for the US series.
+- Two new figures: one series with its true and estimated cycles, and power by length of sample.
+- A new module `letter/qhp/extras.py` with the small tracked runs of this pass: `example`,
+  `reversibility`, `unrate`, `hns`, `linear`, `rwtrend` (its docstring says what each writes).
+- Appendices in a new order, with a supplementary part at the end (tables against the model gap, the
+  trained classifier, the US estimates in real time).
+- Step 4 now has a linear filter beside the network, fitted to the same training series. It has most of
+  the network's gain over Hodrick-Prescott, and on a model that neither has seen the network is not
+  ahead of it. The abstract says so.
+- The recommendation of the triples test rests on one argument, that one quarter does not move it. The
+  skewness test rejects more often in six of the eleven skewed model designs.
+- Three open-point boxes remain (sources read, versions read, Appendix B).
 
-Still to do, in this order:
-1. Done: Hamilton's regression with squared, absolute and quantile fits on the 17 model designs
-   (`qhp/hamiltonfit.py`, paragraph in Section 5.2; item 17 of the change log).
-2. Done: the per-series bootstrap on the fourteen other model designs (125 series each), Section 6.2
-   and Table 9 on all 17 model designs, Section 6.4 on `tables/pretest_full` (items 18 to 21 of the
-   change log). Three open-point boxes remain.
-3. Running: `python -m qhp.fullboot extra 125 399 2 125` (started 14 December with two workers, log in
-   `results/asymtest/extra_run.log`; the same command with any number of workers resumes it). It gives
-   size on lines, fat tails, a variance break and an asymmetric trend under the per-series bootstrap,
-   for Appendix F. Next stage of the model designs: `python -m qhp.fullboot broad 250 399 6 125`, then
-   `python -m qhp.pretest full` and `paper/make_paper.py`. The test
-   `test_draft8_diagnostic_on_all_model_designs` names the designs that the text names, so it says
-   which sentences of Section 6.2 to reread when the numbers move.
-4. Done: a cold reader read draft 8 (commit `234a18b`). Report with our checks in
-   `letter/notes/referee-pass-draft-8.md`, plan in `letter/notes/fix-plan-draft-9.md`. Four slips of
-   draft 8 were corrected at once (item 22 of the change log). **No fix pass before Bruno's go**; the
-   plan has six decisions for him (D1 to D6).
-5. The extra run was restarted with six workers on 14 December at 1:56 pm ET. When its round is in,
-   the size statement of Appendix F can be written (this needs no decision).
+Runs: `python -m qhp.fullboot extra 125 399 6 125` finished its first round on 14 December (size on
+lines, fat tails, a variance break, an asymmetric trend, one outlying quarter; Appendix F). `python -m
+qhp.extras rwtrend 125 399 5` puts two model cycles on a random-walk trend with a bootstrap for every
+series (Appendix F). Next
+stage of the model designs, not started: `python -m qhp.fullboot broad 250 399 6 125`, then
+`python -m qhp.pretest full` and `paper/make_paper.py`. The tests with `draft8` and `draft9` in their
+names name the designs that the text names, so they say which sentences to reread when numbers move.
 
 Each run resumes where it stopped and rewrites `results/asymtest/full_summary.csv` at the end of a
 round, so run `paper/make_paper.py` before the tests or a build.
+
+After the commit of draft 9: a new cold reader on the PDF (fresh thread, read-only), the report with
+our own checks in `letter/notes/`, and a plan for Bruno. **No fix pass before his go.**
+
+Still open: the title (the PDF has "Business Cycle Filters and Asymmetric Cycles"); how the paper
+states Claude's part (Bruno deferred it); "we" with one author; the journal (not chosen).
 
 Papers: no open copy was found of Morley and Piger (2012) or Athreya (1987); neither is cited.
 
