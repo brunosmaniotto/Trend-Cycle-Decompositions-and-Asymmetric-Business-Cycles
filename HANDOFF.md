@@ -157,14 +157,16 @@ designs (500 series each), the shape-against-level evidence with partial correla
 Still to do, in this order:
 1. Done: Hamilton's regression with squared, absolute and quantile fits on the 17 model designs
    (`qhp/hamiltonfit.py`, paragraph in Section 5.2; item 17 of the change log).
-2. `python -m qhp.fullboot broad 125 399 6 125` (the fourteen other model designs, first 125 series),
-   then `python -m qhp.pretest full` and `paper/make_paper.py`. Then Section 6.2 and its table are
-   to cover the 17 model designs, Section 6.4 moves from `tables/pretest` (pooled critical value) to
-   `tables/pretest_full` (the p-value of each series, written once all 17 designs are in), and the
-   open-point box in Section 6.2 goes.
-3. `python -m qhp.fullboot extra 125 399 2 125` (started 14 December with two workers, log in
-   `results/asymtest/extra_run.log`): the same command with any number of workers resumes it (size on lines, fat tails, a variance break and an
-   asymmetric trend under the per-series bootstrap), for Appendix F. Then `broad 250`, `extra 250`.
+2. Done: the per-series bootstrap on the fourteen other model designs (125 series each), Section 6.2
+   and Table 9 on all 17 model designs, Section 6.4 on `tables/pretest_full` (items 18 to 21 of the
+   change log). Three open-point boxes remain.
+3. Running: `python -m qhp.fullboot extra 125 399 2 125` (started 14 December with two workers, log in
+   `results/asymtest/extra_run.log`; the same command with any number of workers resumes it). It gives
+   size on lines, fat tails, a variance break and an asymmetric trend under the per-series bootstrap,
+   for Appendix F. Next stage of the model designs: `python -m qhp.fullboot broad 250 399 6 125`, then
+   `python -m qhp.pretest full` and `paper/make_paper.py`. The test
+   `test_draft8_diagnostic_on_all_model_designs` names the designs that the text names, so it says
+   which sentences of Section 6.2 to reread when the numbers move.
 4. A new cold reader on draft 8, read-only, then the plan to Bruno.
 
 Each run resumes where it stopped and rewrites `results/asymtest/full_summary.csv` at the end of a

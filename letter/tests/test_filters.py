@@ -1519,3 +1519,57 @@ def test_draft8_hamilton_on_the_model_designs():
     cycles = [simulate(304, 1.0, "i2", np.random.default_rng(100 + i))[2] for i in range(200)]
     c, d = np.concatenate(cycles), np.concatenate([x[8:] - x[:-8] for x in cycles])
     assert skew(c) < -1.2 and abs(skew(d)) < 0.1
+
+
+def test_draft8_diagnostic_on_all_model_designs():
+    """Section 6.2 and 6.4 on the 17 model designs, each series with its own bootstrap: what the text says holds in
+    the summary of the run, the tables have every design, and the open point on the second run is gone."""
+    from qhp import fullboot as F
+    from paper.make_paper import Data, SKEWED, OTHER, FULLSETS
+    s = pd.read_csv(ROOT / "results" / "asymtest" / "full_summary.csv")
+    broad = s[s["group"] == "broad"]
+    assert set(broad["design"]) == set(F.BROAD) and broad["n"].nunique() == 1 and broad["n"].iloc[0] >= 125
+    assert set(SKEWED + OTHER) <= set(s["design"])
+    x = s.set_index(["design", "stat", "T"])
+    three = ["l1l2", "triples_hp", "skew_hp"]
+    # three model designs with a symmetric cycle: no test is set off, at any length
+    sym = s[s["design"].isin(FULLSETS["symm"]) & s["stat"].isin(three)]
+    assert sym["true_skew"].abs().max() < 0.05 and sym["reject_two_05"].max() < 0.09
+    # the eleven designs with negative skewness at 304 quarters
+    p = s[s["design"].isin(SKEWED) & (s["T"] == 304)].pivot(index="design", columns="stat", values="reject_two_05")
+    assert (p["l1l2"] < p["skew_hp"]).all()
+    ahead = set(p.index[p["l1l2"] >= p["triples_hp"]])
+    assert ahead == {"dns_pi3", "dns_pi4", "gs_elb", "gs_high"}
+    se = x.loc[[(d, "l1l2", 304) for d in ahead], "se_two_05"].max()
+    assert (p.loc[list(ahead), "l1l2"] - p.loc[list(ahead), "triples_hp"]).max() < 2 * se
+    nine = p.loc[list(FULLSETS["skewed9"]), "l1l2"]
+    assert nine.idxmin() == "dns_pi4" and nine.idxmax() == "af_av"
+    D = Data()
+    assert int(D.value("fullsetcount:skewed:l1l2:triples_hp:304:raw")) == int((p["l1l2"] < p["triples_hp"]).sum()) == 7
+    assert D.value("fullset:skewed9:l1l2:304:reject_two_05:max") == f"{nine.max():.2f}"
+    # the two designs that show what the test is a test of
+    assert abs(x.loc[("af_base", "l1l2", 304), "true_skew"]) < 0.05
+    assert x.loc[("af_base", "skew_hp", 304), "reject_two_05"] > 0.3 and x.loc[("af_base", "l1l2", 304), "reject_two_05"] > 0.1
+    assert x.loc[("hns_free", "l1l2", 304), "true_skew"] > 0.3
+    assert x.loc[("hns_free", "l1l2", 304), "reject_low_05"] < 0.05 < 0.1 < x.loc[("hns_free", "l1l2", 304), "reject_two_05"]
+    # testing before repairing on the same series
+    f = pd.read_csv(ROOT / "results" / "repairs" / "pretest_full.csv").set_index(["design", "stat"])
+    for d in SKEWED + OTHER:
+        row = f.loc[(d, "l1l2")]
+        assert row["n"] == x.loc[(d, "l1l2", 304), "n"] and abs(row["reject"] - x.loc[(d, "l1l2", 304), "reject_low_05"]) < 1e-3
+        assert row["q80_if"] <= max(1.0, row["q80_always"]) + 1e-9
+    # in the two hysteresis designs the tested quantile is below both the filter and the quantile applied always
+    for d in ("gs_elb", "gs_high"):
+        assert f.loc[(d, "l1l2"), "q80_if"] < min(1.0, f.loc[(d, "l1l2"), "q80_always"]) - 0.02
+    assert max(f.loc[(d, "l1l2"), "q80_if"] for d in OTHER) < 1.03 < 1.5 < max(f.loc[(d, "l1l2"), "q80_always"] for d in OTHER)
+    assert f.loc[("af_base", "l1l2"), "reject"] > 0.2 and f.loc[("hns_elb", "l1l2"), "q80_if"] > 1.1
+    # the tables and the text
+    tab = (ROOT / "paper" / "tables" / "diag_full.tex").read_text(encoding="utf-8")
+    assert sum(1 for line in tab.splitlines() if line.count("&") == 9 and "Design" not in line and "multicolumn" not in line) == 22
+    for title in ("Symmetric cycle, linear process", "Calibrated process, skewed cycle", "Model designs with negative skewness", "Other model designs"):
+        assert title in tab
+    pre = (ROOT / "paper" / "tables" / "pretest_full.tex").read_text(encoding="utf-8")
+    assert sum(1 for line in pre.splitlines() if line.count("&") == 7 and "Design" not in line and "multicolumn" not in line) == 17
+    tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
+    assert "\\input{tables/pretest_full}" in tex and "\\input{tables/pretest}" not in tex
+    assert "The full bootstrap covers eight designs" not in tex and tex.count("\\gap{") == 3       # three open points remain

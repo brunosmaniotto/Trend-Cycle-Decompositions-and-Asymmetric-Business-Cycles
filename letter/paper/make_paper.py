@@ -406,6 +406,16 @@ class Data:
         elif kind == "fulldiff":   # fulldiff:<statistic>:<other statistic>:<mean|max>: the second minus the first, same cells
             x = self.full[self.full["group"] == "power"]["reject_two_05"].unstack("stat")
             v = (x[p[2]] - x[p[1]]).mean() if p[3] == "mean" else (x[p[2]] - x[p[1]]).max()
+        elif kind == "fullset":    # fullset:<skewed|skewed9|symm|models>:<statistic or all>:<T or all>:<column>:<min|max>: over model designs
+            x = self.full[self.full.index.get_level_values("design").isin(FULLSETS[p[1]])]
+            x = x[x.index.get_level_values("stat").isin(FULLSTATS if p[2] == "all" else [p[2]])]
+            if p[3] != "all":
+                x = x[x.index.get_level_values("T") == int(p[3])]
+            v = x[p[4]].min() if p[5] == "min" else x[p[4]].max()
+        elif kind == "fullsetcount":  # fullsetcount:<set>:<statistic>:<other statistic>:<T>: designs where the first rejects less than the second
+            x = self.full[self.full.index.get_level_values("design").isin(FULLSETS[p[1]])]
+            x = x[x.index.get_level_values("T") == int(p[4])]["reject_two_05"].unstack("stat")
+            v = int((x[p[2]] < x[p[3]]).sum())
         elif kind == "fulljoint":  # fulljoint:<design>:<T>:<either|gap_only>: the gap and the triples statistic together, own p-values
             n = int(self.full.loc[(p[1], "l1l2", int(p[2])), "n"])
             files = sorted((RES / "asymtest" / "full").glob(f"full_{p[1]}_B*.csv.gz"))
@@ -773,6 +783,20 @@ def minus(s):
 FULLSTATS = ["l1l2", "triples_hp", "skew_hp"]
 FULLLAB = {"kappa_k000": "$\\kappa=0$", "trend_rw_k000": "$\\kappa=0$, random-walk trend", "vol_garch_k000": "$\\kappa=0$, GARCH shocks",
            "kappa_k050": "$\\kappa=0.5$", "kappa_k100": "$\\kappa=1$"}
+# sets of model designs for the statements on the bootstrap for every series
+FULLSETS = {"skewed": SKEWED, "skewed9": tuple(d for d in SKEWED if d not in ("dns_pi2", "hns_elb")),
+            "symm": ("gi_occ", "gi_lin", "gs_free"), "models": SKEWED + OTHER}
+
+
+def FULLBLOCKS(order, have):
+    """The blocks of the tables with a bootstrap for every series: title and designs, those that the run has reached."""
+    size = [d for d in order[:4] if d in have]
+    blocks = [("Symmetric cycle, linear process", size), ("Calibrated process, skewed cycle", [d for d in ("kappa_k050", "kappa_k100") if d in have]),
+              ("Model designs with negative skewness", [d for d in SKEWED if d in have]),
+              ("Other model designs", [d for d in OTHER if d in have and d not in size])]
+    return [b for b in blocks if b[1]]
+
+
 BENCH = {"hp": "HP", "lin": "linear smoother", "lik": "particle, likelihood-chosen", "sym": "particle, assumed 0",
          "full": "particle, assumed 1", "q80": "qHP80"}
 
@@ -1187,29 +1211,27 @@ def diag_tables(D):
     rows = []
     for col, title in (("reject_two_05", "A. Against symmetry, two-sided"), ("reject_low_05", "B. Against deep slumps, one-sided")):
         rows.append(f"\\multicolumn{{13}}{{l}}{{\\textit{{{title}}}}} \\\\\n")
-        for grp in ("size", "power"):
-            ds = [d for d in dict.fromkeys(D.full[D.full["group"] == grp].index.get_level_values("design"))]
-            from qhp.fullboot import DESIGNS as _FD
-            for d in sorted(ds, key=_FD.index):
+        from qhp.fullboot import DESIGNS as _FD
+        have = set(D.full.index.get_level_values("design"))
+        for ds in FULLBLOCKS(_FD, have):
+            for d in ds[1]:
                 rows.append([FULLLAB.get(d) or LABEL[d]] + [f2(D.full.loc[(d, st, T), col]) for T in Ts for st in FULLSTATS])
             rows.append("\\addlinespace\n")
     write_table("diag_full_lengths", head, rows[:-1], "l" + "rrr" * 4)
 
     # the table of the text: the gap by length, and the other statistics beside it at full length
-    head = (" & & \\multicolumn{4}{c}{Gap} & \\multicolumn{3}{c}{Other statistics, 304 quarters} \\\\\n"
-            "\\cmidrule(lr){3-6}\\cmidrule(lr){7-9}\nDesign & True skew. & 120 & 200 & 304 & 304, one-sided & Triples & Skewness & Mean minus median")
+    head = (" & & & \\multicolumn{4}{c}{Gap} & \\multicolumn{3}{c}{Other statistics, 304 quarters} \\\\\n"
+            "\\cmidrule(lr){4-7}\\cmidrule(lr){8-10}\nDesign & Series & True skew. & 120 & 200 & 304 & 304, one-sided & Triples & Skewness & Mean minus median")
     rows = []
-    for grp, title in (("size", "Symmetric cycle"), ("power", "Skewed cycle"), ("broad", "The other model designs")):
-        ds = [d for d in dict.fromkeys(D.full[D.full["group"] == grp].index.get_level_values("design"))]
-        if not ds:
-            continue
-        rows.append(f"\\multicolumn{{9}}{{l}}{{\\textit{{{title}}}}} \\\\\n")
-        for d in sorted(ds, key=_FD.index):
+    for title, ds in FULLBLOCKS(_FD, have):
+        rows.append(f"\\multicolumn{{10}}{{l}}{{\\textit{{{title}}}}} \\\\\n")
+        for d in ds:
             g = lambda st, T, col="reject_two_05": f2(D.full.loc[(d, st, T), col])                  # noqa: E731
-            rows.append([FULLLAB.get(d) or LABEL[d], f2(D.full.loc[(d, "l1l2", 304), "true_skew"]), g("l1l2", 120), g("l1l2", 200), g("l1l2", 304),
+            rows.append([FULLLAB.get(d) or LABEL[d], str(int(D.full.loc[(d, "l1l2", 304), "n"])), f2(D.full.loc[(d, "l1l2", 304), "true_skew"]),
+                         g("l1l2", 120), g("l1l2", 200), g("l1l2", 304),
                          g("l1l2", 304, "reject_low_05"), g("triples_hp", 304), g("skew_hp", 304), g("medgap_hp", 304)])
         rows.append("\\addlinespace\n")
-    write_table("diag_full", head, rows[:-1], "lrrrrrrrr")
+    write_table("diag_full", head, rows[:-1], "lrrrrrrrrr")
 
     head = (" & & \\multicolumn{2}{c}{Median trend} & \\multicolumn{2}{c}{Quantile 0.8} & \\multicolumn{2}{c}{Rules} \\\\\n"
             "\\cmidrule(lr){3-4}\\cmidrule(lr){5-6}\\cmidrule(lr){7-8}\nDesign & Rejections & Always & On rejection & Always & On rejection & Likelihood & Mode")

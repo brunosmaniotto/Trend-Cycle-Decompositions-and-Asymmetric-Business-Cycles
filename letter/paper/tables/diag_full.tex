@@ -1,19 +1,37 @@
-\begin{tabular}{lrrrrrrrr}
+\begin{tabular}{lrrrrrrrrr}
 \toprule
- & & \multicolumn{4}{c}{Gap} & \multicolumn{3}{c}{Other statistics, 304 quarters} \\
-\cmidrule(lr){3-6}\cmidrule(lr){7-9}
-Design & True skew. & 120 & 200 & 304 & 304, one-sided & Triples & Skewness & Mean minus median\\
+ & & & \multicolumn{4}{c}{Gap} & \multicolumn{3}{c}{Other statistics, 304 quarters} \\
+\cmidrule(lr){4-7}\cmidrule(lr){8-10}
+Design & Series & True skew. & 120 & 200 & 304 & 304, one-sided & Triples & Skewness & Mean minus median\\
 \midrule
-\multicolumn{9}{l}{\textit{Symmetric cycle}} \\
-$\kappa=0$ & $-$0.02 & 0.04 & 0.04 & 0.04 & 0.04 & 0.03 & 0.04 & 0.05 \\
-$\kappa=0$, random-walk trend & $-$0.02 & 0.05 & 0.06 & 0.05 & 0.05 & 0.05 & 0.04 & 0.04 \\
-Statistical, linear & $-$0.02 & 0.05 & 0.05 & 0.04 & 0.04 & 0.04 & 0.05 & 0.04 \\
-$\kappa=0$, GARCH shocks & 0.02 & 0.06 & 0.05 & 0.04 & 0.04 & 0.06 & 0.06 & 0.06 \\
+\multicolumn{10}{l}{\textit{Symmetric cycle, linear process}} \\
+$\kappa=0$ & 500 & $-$0.02 & 0.04 & 0.04 & 0.04 & 0.04 & 0.03 & 0.04 & 0.05 \\
+$\kappa=0$, random-walk trend & 500 & $-$0.02 & 0.05 & 0.06 & 0.05 & 0.05 & 0.05 & 0.04 & 0.04 \\
+Statistical, linear & 500 & $-$0.02 & 0.05 & 0.05 & 0.04 & 0.04 & 0.04 & 0.05 & 0.04 \\
+$\kappa=0$, GARCH shocks & 500 & 0.02 & 0.06 & 0.05 & 0.04 & 0.04 & 0.06 & 0.06 & 0.06 \\
 \addlinespace
-\multicolumn{9}{l}{\textit{Skewed cycle}} \\
-$\kappa=0.5$ & $-$0.70 & 0.13 & 0.23 & 0.32 & 0.45 & 0.50 & 0.40 & 0.34 \\
-$\kappa=1$ & $-$1.59 & 0.35 & 0.54 & 0.70 & 0.81 & 0.72 & 0.65 & 0.55 \\
-Plucking, inflation 2 & $-$1.22 & 0.28 & 0.46 & 0.63 & 0.74 & 0.73 & 0.88 & 0.60 \\
-Lower bound & $-$0.44 & 0.11 & 0.18 & 0.21 & 0.32 & 0.35 & 0.46 & 0.20 \\
+\multicolumn{10}{l}{\textit{Calibrated process, skewed cycle}} \\
+$\kappa=0.5$ & 500 & $-$0.70 & 0.13 & 0.23 & 0.32 & 0.45 & 0.50 & 0.40 & 0.34 \\
+$\kappa=1$ & 500 & $-$1.59 & 0.35 & 0.54 & 0.70 & 0.81 & 0.72 & 0.65 & 0.55 \\
+\addlinespace
+\multicolumn{10}{l}{\textit{Model designs with negative skewness}} \\
+Plucking, inflation 2 & 500 & $-$1.22 & 0.28 & 0.46 & 0.63 & 0.74 & 0.73 & 0.88 & 0.60 \\
+Plucking, inflation 3 & 125 & $-$0.73 & 0.10 & 0.16 & 0.28 & 0.37 & 0.26 & 0.46 & 0.25 \\
+Plucking, inflation 4 & 125 & $-$0.67 & 0.09 & 0.16 & 0.23 & 0.35 & 0.23 & 0.37 & 0.18 \\
+Wage rigidity, demand shocks & 125 & $-$1.39 & 0.65 & 0.86 & 0.98 & 0.99 & 1.00 & 1.00 & 0.98 \\
+Lower bound & 500 & $-$0.44 & 0.11 & 0.18 & 0.21 & 0.32 & 0.35 & 0.46 & 0.20 \\
+Wage floor, $\gamma=0.99$ & 125 & $-$0.67 & 0.10 & 0.18 & 0.24 & 0.39 & 0.40 & 0.29 & 0.33 \\
+Wage floor, $\gamma=0.98$ & 125 & $-$0.86 & 0.38 & 0.50 & 0.64 & 0.74 & 0.81 & 0.66 & 0.70 \\
+Wage floor, $\gamma=0.96$ & 125 & $-$0.86 & 0.61 & 0.81 & 0.94 & 0.98 & 0.99 & 0.95 & 0.90 \\
+Hysteresis & 125 & $-$0.87 & 0.11 & 0.15 & 0.27 & 0.40 & 0.25 & 0.63 & 0.16 \\
+Hysteresis, strong & 125 & $-$1.66 & 0.26 & 0.35 & 0.49 & 0.64 & 0.42 & 0.90 & 0.32 \\
+Statistical plucking & 125 & $-$1.23 & 0.21 & 0.27 & 0.42 & 0.58 & 0.51 & 0.45 & 0.32 \\
+\addlinespace
+\multicolumn{10}{l}{\textit{Other model designs}} \\
+Wage rigidity, paper's shocks & 125 & $-$0.01 & 0.10 & 0.10 & 0.19 & 0.29 & 0.35 & 0.50 & 0.22 \\
+Lower bound, no bound & 125 & 0.41 & 0.12 & 0.14 & 0.18 & 0.02 & 0.35 & 0.36 & 0.20 \\
+Collateral constraint & 125 & 0.00 & 0.01 & 0.02 & 0.04 & 0.05 & 0.02 & 0.06 & 0.05 \\
+Collateral, linear & 125 & 0.02 & 0.02 & 0.03 & 0.04 & 0.06 & 0.04 & 0.06 & 0.06 \\
+Hysteresis, no bound & 125 & $-$0.01 & 0.06 & 0.07 & 0.05 & 0.04 & 0.02 & 0.05 & 0.04 \\
 \bottomrule
 \end{tabular}

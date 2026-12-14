@@ -1340,3 +1340,36 @@ steps. Nothing was deleted from the repository; what left the text is listed in 
     the conclusion, and a sentence that Baxter-King has no fit term and that for the unobserved-components
     model another fit is another model.
 
+
+## Draft 8, third part: the diagnostic on all 17 model designs (2026-12-14)
+
+18. **The per-series bootstrap now covers the 17 model designs** (S3.1, S3.4). The run
+    `python -m qhp.fullboot broad 125 399 6 125` ended on 14 December (125 series, 399 artificial series
+    each, four lengths, for the fourteen model designs that the first run did not have). Block files in
+    `results/asymtest/full/`, summary in `results/asymtest/full_summary.csv` (group `broad`).
+    - Three model designs with a symmetric cycle (collateral constraint, its linear counterpart,
+      hysteresis without the bound): the three statistics reject in 0.008 to 0.072 of series over the
+      four lengths (standard error about 0.02).
+    - Nine other designs with negative skewness, 304 quarters: the gap rejects in 0.23 (plucking at 4
+      percent inflation) to 0.98 (wage rigidity with demand shocks) of series, one-sided 0.35 to 0.99.
+    - Ranking over the eleven designs with negative skewness: the gap is below the skewness test in all
+      eleven and below the triples test in 7. In the two hysteresis designs and the plucking model at 3
+      and 4 percent inflation it is level with or ahead of the triples test, within two standard errors.
+    - Wage rigidity with the paper's shocks: true skewness -0.01, rejections 0.19 (gap), 0.35 (triples),
+      0.50 (skewness). The same was in Appendix F with the fast method; it is now in Section 6.2 as the
+      design that shows the null is about the filtered series.
+    - Lower bound without the bound (skewness +0.41): 0.18 two-sided, 0.02 against deep slumps.
+19. **Table 9** (`tables/diag_full`) has 22 designs in four blocks and a column with the number of
+    series (500 or 125). The appendix table by length has the same designs. New keys `fullset:` and
+    `fullsetcount:` (sets `skewed`, `skewed9`, `symm`, `models`).
+20. **Section 6.4 uses the p-value of each series** (`python -m qhp.pretest full`,
+    `results/repairs/pretest_full.csv`, `tables/pretest_full`, keys `pref:`, `prefrange:`). A quantile of
+    0.8 applied on a rejection ranges from 0.76 to 1.14 of the RMSE of the Hodrick-Prescott filter
+    (0.67 to 1.70 applied always); the largest loss in the six designs without negative skewness falls
+    from 70 to 2 percent; the lower-bound model still loses 14 percent. New in the text: in the two
+    hysteresis designs the tested quantile is below both alternatives (0.92 against 1.01, 0.84 against
+    0.87). The run with the pooled critical value (`pretest.csv`) is kept for one sentence of
+    Appendix F, which says that the two methods agree.
+21. Statement 6 of the introduction and the conclusion give the range over the eleven designs. The
+    open-point box of Section 6.2 is gone; three boxes remain (sources read, versions read, Appendix B).
+    One new test (`test_draft8_diagnostic_on_all_model_designs`).
