@@ -48,6 +48,7 @@ paper.tex, looks the value up in the result files, and writes numbers.tex. An un
     asyus:<sample>:<null>:<statistic>:<column>         results/asymtest/us.csv (null: resampled, wild)
     uso:<series>:<start>:<end>:<null>:<statistic>:<column>  results/asymtest/us_other.csv (unrate, indpro)
     bench:<k000..k100>:<hp|lin|oracle|lik|sym|full|q80>:<rmse|mean_err|vs_hp>, bench:<k>:pick, bench:<k>:n, bench:minpick   results/benchmark_*.csv
+    pre:<design>:<statistic>:<column>, prerange:<statistic>:<column>:<skewed|other|all>:<min|max>   results/repairs/pretest.csv
     tail:<normal|t4|t6>:<resampled|inplace>, tailacf:<design>:<lag>   results/asymtest/tail_check.csv
     zero:<design>                                      results/sim/raw_<design>.csv: RMSE of an estimate of zero
     asychk:<sim|pub>:<design>:<statistic>:<full|warp>  results/asymtest/check_full_bootstrap_<sim|pub>.csv
@@ -224,6 +225,7 @@ class Data:
         self.perm = pd.read_csv(RES / "asymtest" / "permanent_summary.csv").set_index(["design", "stat"])
         self._pair, self._se = {}, {}
         self.asyus = pd.read_csv(RES / "asymtest" / "us.csv").set_index(["sample_end", "null", "stat"])
+        self.pre = pd.read_csv(RES / "repairs" / "pretest.csv").set_index(["design", "stat"])
         self.tail = pd.read_csv(RES / "asymtest" / "tail_check.csv").set_index(["check", "design", "item"])
         self.bench = pd.read_csv(RES / "benchmark_summary.csv").set_index(["kappa", "method"])
         _br = pd.read_csv(RES / "benchmark_raw.csv")
@@ -335,6 +337,12 @@ class Data:
         elif kind == "asypair":
             x = self.pair(p[1])
             v = {"median": np.median, "min": np.min, "max": np.max}[p[2]](x)
+        elif kind == "pre":        # pre:<design>:<statistic>:<column>
+            v = self.pre.loc[(p[1], p[2]), p[3]]
+        elif kind == "prerange":   # prerange:<statistic>:<column>:<skewed|other|all>:<min|max>
+            group = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER}[p[3]]
+            x = [self.pre.loc[(d, p[1]), p[2]] for d in group]
+            v = min(x) if p[4] == "min" else max(x)
         elif kind == "tail":       # tail:<normal|t4|t6>:<resampled|inplace>: skewness test on independent draws
             v = self.tail.loc[("independent draws", p[1], {"resampled": "resampled", "inplace": "in place"}[p[2]]), "value"]
         elif kind == "tailacf":    # tailacf:<design>:<lag>: autocorrelation of the squared residuals of the sieve
@@ -907,6 +915,17 @@ def diag_tables(D):
             rows.append(r)
         rows.append("\\addlinespace\n")
     write_table("diag_us_other", head, rows[:-1], "lrrrrrrrrrr")
+
+    head = (" & & \\multicolumn{2}{c}{Median trend} & \\multicolumn{2}{c}{Quantile 0.8} & \\multicolumn{2}{c}{Rules} \\\\\n"
+            "\\cmidrule(lr){3-4}\\cmidrule(lr){5-6}\\cmidrule(lr){7-8}\nDesign & Rejections & Always & On rejection & Always & On rejection & Likelihood & Mode")
+    rows = []
+    for group in (SKEWED, OTHER):
+        for d in group:
+            x = D.pre.loc[(d, "l1l2")]
+            rows.append([LABEL[d], f"{100 * x['reject']:.0f}", f2(x["med_always"]), f2(x["med_if"]), f2(x["q80_always"]), f2(x["q80_if"]),
+                         f2(x["lik_always"]), f2(x["mode_always"])])
+        rows.append("\\addlinespace\n")
+    write_table("pretest", head, rows[:-1], "lrrrrrrr")
 
     ks = (0.0, 0.25, 0.5, 0.75, 1.0)
     head = "Estimate & " + " & ".join(f"$\\kappa={k:g}$" for k in ks)

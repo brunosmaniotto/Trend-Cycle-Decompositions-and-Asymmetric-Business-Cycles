@@ -1277,3 +1277,31 @@ def test_roughness_matching_from_a_guess():
     calls.clear()
     FL.match_roughness_near(y, 0.5, lam * 1.3, filt=counted)
     assert len(calls) <= 6
+
+
+def test_testing_before_repairing():
+    """Section 9.4: the join of the diagnostic run and the repairs run by series, and the statements of the text."""
+    from qhp import pretest as PT
+    from paper.make_paper import OTHER, SKEWED
+    t = pd.read_csv(ROOT / "results" / "repairs" / "pretest.csv").set_index(["design", "stat"])
+    assert len(t) == 17 * 3 and (t["n"] == 300).all()
+    g = t.xs("l1l2", level="stat")
+    # one design recomputed from the two tracked runs
+    rej = PT.decisions("sgu_g98", "l1l2")
+    assert abs(rej.mean() - g.loc["sgu_g98", "reject"]) < 1e-4
+    r = pd.read_csv(ROOT / "results" / "repairs" / "raw_sgu_g98.csv.gz")
+    r = r[r["target"] == "trend"].pivot(index="rep", columns="filter", values="rmse").loc[rej.index]
+    assert abs(np.where(rej, r["qHP80"], r["HP"]).mean() / r["HP"].mean() - g.loc["sgu_g98", "q80_if"]) < 1e-4
+    # the same series in the two runs: the diagnostic's rejection rate here is the one of its own summary
+    s = pd.read_csv(ROOT / "results" / "asymtest" / "summary.csv")
+    s = s[(s["design"] == "sgu_g98") & (s["T"] == 304) & (s["stat"] == "l1l2")]
+    assert abs(float(s["reject_low_wild"].iloc[0]) - g.loc["sgu_g98", "reject"]) < 1e-3
+    other, skewed = g.loc[list(OTHER)], g.loc[list(SKEWED)]
+    # the median: the test changes little; the quantile: the loss without skewness falls to about 1 percent
+    assert (g["med_if"] - g["med_always"]).abs().max() < 0.03 and g["med_if"].max() < 1.005
+    assert other["q80_always"].max() > 1.5 and other["q80_if"].max() < 1.02
+    assert other["q80_if"].max() < other["lik_always"].max()
+    assert (skewed["lik_always"] < skewed["q80_if"]).sum() >= 8
+    # the lower bound: the test rejects, the mean is positive, the tested quantile loses
+    assert g.loc["hns_elb", "reject"] > 0.3 and g.loc["hns_elb", "q80_if"] > 1.1
+    assert g.loc["sgu_g96", "reject"] > 0.9 and abs(g.loc["sgu_g96", "q80_if"] - g.loc["sgu_g96", "q80_always"]) < 0.01

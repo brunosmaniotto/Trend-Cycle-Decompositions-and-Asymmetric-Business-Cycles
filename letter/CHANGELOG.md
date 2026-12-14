@@ -1126,3 +1126,20 @@ Tests: five new (`unemployment_and_industrial_production`,
 
 Waiting: the published article of Aiyar and Voigts (2025) and the online
 appendix of Garga and Singh (plan C2, C3).
+
+## Fix pass on draft 7, second part (2026-12-13, night)
+
+10. **Testing before repairing** (plan A5). `qhp/pretest.py` joins the run of
+    the diagnostic and the run of the repairs by series (no new simulation)
+    and writes `results/repairs/pretest.csv`. New subsection 9.4 and table.
+    For the median trend the test changes little. For a quantile of 0.8 it
+    cuts the largest loss in the six designs without negative skewness from
+    66 percent to about 1 percent and keeps part of the gain elsewhere; it
+    does not protect in the lower-bound model (17 percent worse than HP).
+    One sentence on it in the introduction. Test `testing_before_repairing`.
+
+Not run after this part: the whole test suite (the new test passes on its
+own; the suite passed, 64 tests, before this part). Still open in the plan:
+A2 (Section 8.2 from the full bootstrap, which is running), A6, D2, D4, D5,
+D6, the second "our reading" sentence (Section 10.1), E2 for the published
+designs, C2 and C3.
