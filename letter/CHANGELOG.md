@@ -1569,3 +1569,13 @@ if it is a bit longer"; D6 is his: he asks for copies of three papers).
       has Hamilton, the unobserved-components model and the absolute fit; `us` has the four filters and
       the two L1 versions.
     The PDF has 51 pages (67 in draft 9), the text 27.
+
+39. The second 125 series of the fourteen model designs with a bootstrap for every series are in
+    (14 December 2026, evening), so each of those designs now has 250 series and a standard error of
+    at most 0.032 for a rejection rate. What moved: the fit difference rejects less often than the
+    triples test in 10 of the eleven skewed designs (7 with 125 series) and less often than the
+    skewness test in 10 (it was 11; the exception, the wage-floor design at 0.98, is 0.672 against
+    0.664). The sentence of Section 6.3 that named four designs in which it was level with the triples
+    test is replaced. Means over the eleven designs at 304 quarters: skewness 0.64, triples 0.55, fit
+    difference 0.49. The file `results/repairs/pretest_full.csv` is still on the first 125 series; the
+    paper no longer uses it.

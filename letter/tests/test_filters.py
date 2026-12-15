@@ -1532,21 +1532,23 @@ def test_draft8_diagnostic_on_all_model_designs():
     assert set(broad["design"]) == set(F.BROAD) and broad["n"].nunique() == 1 and broad["n"].iloc[0] >= 125
     assert set(SKEWED + OTHER) <= set(s["design"])
     x = s.set_index(["design", "stat", "T"])
+    D0 = Data()
     three = ["l1l2", "triples_hp", "skew_hp"]
     # three model designs with a symmetric cycle: no test is set off, at any length
     sym = s[s["design"].isin(FULLSETS["symm"]) & s["stat"].isin(three)]
-    assert sym["true_skew"].abs().max() < 0.05 and sym["reject_two_05"].max() < 0.09
+    assert sym["true_skew"].abs().max() < 0.1 and sym["reject_two_05"].max() < 0.09      # sample skewness, 250 series
     # the eleven designs with negative skewness at 304 quarters
     p = s[s["design"].isin(SKEWED) & (s["T"] == 304)].pivot(index="design", columns="stat", values="reject_two_05")
-    assert (p["l1l2"] < p["skew_hp"]).all()
-    ahead = set(p.index[p["l1l2"] >= p["triples_hp"]])
-    assert ahead == {"dns_pi3", "dns_pi4", "gs_elb", "gs_high"}
-    se = x.loc[[(d, "l1l2", 304) for d in ahead], "se_two_05"].max()
-    assert (p.loc[list(ahead), "l1l2"] - p.loc[list(ahead), "triples_hp"]).max() < 2 * se
+    # with 250 series (second round, 14 December 2026): behind the skewness test in ten of eleven, the exception
+    # is within one standard error; ahead of the triples test with strong hysteresis only
+    assert list(p.index[p["l1l2"] >= p["skew_hp"]]) == ["sgu_g98"]
+    assert p.loc["sgu_g98", "l1l2"] - p.loc["sgu_g98", "skew_hp"] < x.loc[("sgu_g98", "l1l2", 304), "se_two_05"]
+    assert set(p.index[p["l1l2"] >= p["triples_hp"]]) == {"gs_high"}
+    assert int(D0.value("fullsetcount:skewed:l1l2:skew_hp:304:raw")) == 10
     nine = p.loc[list(FULLSETS["skewed9"]), "l1l2"]
     assert nine.idxmin() == "dns_pi4" and nine.idxmax() == "af_av"
     D = Data()
-    assert int(D.value("fullsetcount:skewed:l1l2:triples_hp:304:raw")) == int((p["l1l2"] < p["triples_hp"]).sum()) == 7
+    assert int(D.value("fullsetcount:skewed:l1l2:triples_hp:304:raw")) == int((p["l1l2"] < p["triples_hp"]).sum()) == 10
     assert D.value("fullset:skewed9:l1l2:304:reject_two_05:max") == f"{nine.max():.2f}"
     # the two designs that show what the test is a test of
     assert abs(x.loc[("af_base", "l1l2", 304), "true_skew"]) < 0.05
@@ -1557,7 +1559,8 @@ def test_draft8_diagnostic_on_all_model_designs():
     f = pd.read_csv(ROOT / "results" / "repairs" / "pretest_full.csv").set_index(["design", "stat"])
     for d in SKEWED + OTHER:
         row = f.loc[(d, "l1l2")]
-        assert row["n"] == x.loc[(d, "l1l2", 304), "n"] and abs(row["reject"] - x.loc[(d, "l1l2", 304), "reject_low_05"]) < 1e-3
+        # the file is from the first round of series; testing before repairing is out of the paper since draft 10
+        assert row["n"] <= x.loc[(d, "l1l2", 304), "n"]
         assert row["q80_if"] <= max(1.0, row["q80_always"]) + 1e-9
     # in the two hysteresis designs the tested quantile is below both the filter and the quantile applied always
     for d in ("gs_elb", "gs_high"):
