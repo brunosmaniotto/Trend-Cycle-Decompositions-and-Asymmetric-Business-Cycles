@@ -1,6 +1,6 @@
 # Handoff: business cycle filters and asymmetric cycles
 
-State on 14 December 2026, branch `claude/project-thread-ma1ajv`. This file says
+State on 18 December 2026, branch `claude/project-thread-ma1ajv`. This file says
 where the work stands and what comes next. The full record of every change is
 `letter/CHANGELOG.md`. These are working notes, not a public statement of results.
 
@@ -18,7 +18,19 @@ the constructive ending. It is not a paper about diagnosing asymmetry (Bruno's w
 not need a "positive headline" hunt: it says what was done, what could be quantified, that L1 helps
 and is not enough, and then gives the trained filter.
 
-The draft is `letter/paper/paper.pdf`: **draft 10, 51 pages, main text 27**. The
+The draft is `letter/paper/paper.pdf`: **draft 10, 52 pages, main text 28**.
+
+**Where it stands on 18 December.** The cut to three parts (item 38 of the change log) was followed
+by a pass on the points of the hostile reading of draft 9 that still apply (item 40): a
+zero-estimate column in Table 2, Hamilton's mean error at the last quarter under a symmetric cycle,
+headline ranges for the designs that are a paper's own calibration, corrected wording, four papers
+added to the literature, and a new run with an asymmetric cycle and one outlying quarter together
+(the skewness test loses close to half of its power, the other two none). A cold reader read the
+resulting PDF on the evening of 18 December: `letter/notes/referee-pass-draft-10.md` has its report
+with our checks (desk rejection about 50 percent at the JEDC level, 97 on draft 9) and four decisions
+for Bruno at the end. Its slips are corrected (item 42); no fix pass starts without Bruno's go. The
+linear filter at the last quarter is in (item 41). Still open: "we" with one author and how the paper states
+Claude's part (deferred by Bruno), the title, the journal. The
 sections headed "Structure of draft 6" and "What draft 6 added" below describe an older order;
 the current order is in item 1 of the last section of `letter/CHANGELOG.md`.
 

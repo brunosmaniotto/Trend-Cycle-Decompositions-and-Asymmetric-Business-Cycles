@@ -1625,3 +1625,31 @@ sentence or a correction inside one of the three parts.
       two bibliography entries with pages 871 to 886 were checked against Crossref and are right.
     - **Not done.** "We" with one author and the statement of Claude's part (deferred by Bruno);
       the title; the nine symmetric extra designs are still at 125 series.
+
+41. The linear filter at the last quarter (`python -m qhp.extras linear_end 800 300 3`, about an hour;
+    `results/learned/linear_end.csv`). Least squares on the training windows of the one-sided
+    network, scored on its test series at the four end dates. It is below the Hodrick-Prescott
+    filter in 17 of 17 designs fitted to all models and in 15 with the model of the design left out
+    (the network: 15 and 13), with standard errors of at most 0.033. The network is below the
+    linear filter in 12 designs in both cases, the plucking and wage-floor designs among them.
+    Table 7 has four columns for the last quarter and both mean errors of the linear filter;
+    Section 7.2 no longer says that no linear filter was fitted there.
+
+## Hostile pass on draft 10 (2026-12-18)
+
+42. A reader who had seen nothing of the project read the PDF of commit `e10c1a8` as a hostile
+    referee. Its report, with what we found when we checked each point, is
+    `notes/referee-pass-draft-10.md`. Judgement: desk rejection at the JEDC level about 50 percent
+    (97 on draft 9), then reject 50, major revision 45, minor 5; the same tier of journals as
+    before. Its two fatal points are that no single contribution stands out after the paper's own
+    caveats and that Part 3 lacks two benchmarks (HP plus a fitted constant, ratios with the mean
+    error removed). Its main advice, to drop Part 3 and build the paper on the tests, is against the
+    scope Bruno set and is recorded only. Slips corrected at once: a doubled backslash that printed
+    "kappa" on page 16; "helps most where the filtered cycle is most skewed" (not what Table 3
+    shows); "in the direction of that gap" (the mean moves, the distance quarter by quarter does
+    not); the linear filter's mean error in Table 7 (the table had one fit and the text the other);
+    three citations to tables that do not print the numbers; "the ten designs" (ten of the skewed
+    ones); three near-ties with the triples test named; "over the sample" in the conclusion; the
+    count for the last quarter with the model left out in the introduction; a note that one column
+    of the table on other trends is the first 500 series. No fix pass beyond these until Bruno says
+    go; the four decisions for him are at the end of the notes file.

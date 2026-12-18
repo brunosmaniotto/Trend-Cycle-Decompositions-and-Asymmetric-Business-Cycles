@@ -244,6 +244,7 @@ class Data:
         self.rev = pd.read_csv(f).set_index("design") if f.exists() else None
         f = RES / "learned" / "linear.csv"
         self.lin = pd.read_csv(f).set_index(["design", "estimate"]) if f.exists() else None
+        self.linend = pd.read_csv(RES / "learned" / "linear_end.csv").set_index(["design", "estimate"])   # qhp.extras linear_end
         f = RES / "asymtest" / "rwtrend_summary.csv"
         self.rwt = pd.read_csv(f).set_index(["design", "T", "stat"]) if f.exists() else None
         self.hamfit = pd.read_csv(RES / "repairs" / "hamilton_summary.csv")
@@ -643,6 +644,9 @@ class Data:
         elif kind == "usrobrange":  # usrobrange:<column>:<min|max>: over the three statistics and the three ways of filtering
             u = pd.read_csv(RES / "asymtest" / "us_unrate_robust.csv")[p[1]]
             v = u.min() if p[2] == "min" else u.max()
+        elif kind == "lendmean":   # lendmean:<design>:<scope>:<estimate>:<column>: mean over the training runs of the one-sided network
+            a = self.lend_all[(self.lend_all["scope"] == SCOPE[p[2]]) & (self.lend_all["estimate"] == LEND[p[3]]) & (self.lend_all["design"] == p[1])]
+            v = a[p[4]].mean()
         elif kind == "lendmeancount":  # lendmeancount:<scope>:<estimate>:below:<number>: designs whose mean ratio over the training runs is below it
             a = self.lend_all[(self.lend_all["scope"] == SCOPE[p[1]]) & (self.lend_all["estimate"] == LEND[p[2]])]
             v = int((a.groupby("design")["vs_hp"].mean().loc[list(SKEWED + OTHER)] < float(p[4])).sum())
@@ -650,6 +654,18 @@ class Data:
             v = self.rwt.loc[(p[1], int(p[2]), p[3]), p[4]]
         elif kind == "lin":        # lin:<design>:<all|out|sym|skw>:<column>: the linear filter fitted to the training series, results/learned/linear.csv
             v = self.lin.loc[(p[1], LIN[p[2]]), p[3]]
+        elif kind == "linend":     # linend:<design>:<all|out>:<column>: the linear filter for the last quarter, results/learned/linear_end.csv
+            v = self.linend.loc[(p[1], LIN[p[2]]), p[3]]
+        elif kind == "linendcount":  # linendcount:<all|out>:below:<number>, or linendcount:<all|out>:net: designs where the one-sided
+            #                          network (mean of runs, four end dates) is below the linear filter; linendcount:<all|out>:semax
+            x = pd.Series({d: self.linend.loc[(d, LIN[p[1]]), "vs_hp"] for d in SKEWED + OTHER})
+            if p[2] == "below":
+                v = int((x < float(p[3])).sum())
+            elif p[2] == "semax":
+                v = float(self.linend[self.linend.index.get_level_values("estimate") != "HP"]["vs_hp_se"].max())
+            else:
+                a = self.lend_all[(self.lend_all["scope"] == "four dates") & (self.lend_all["estimate"] == LEND[p[1]])]
+                v = int((a.groupby("design")["vs_hp"].mean().loc[list(SKEWED + OTHER)] < x).sum())
         elif kind == "linrange":   # linrange:<estimate>:<skewed|other|all>:<min|max>[:column]
             group = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER}[p[2]]
             x = [self.lin.loc[(d, LIN[p[1]]), p[4] if len(p) > 4 else "vs_hp"] for d in group]
@@ -1230,13 +1246,14 @@ def learned_tables(D):
             trows.append([LABEL[d]] + [f2(m.loc[LRN[k], "vs_hp"]) for k in ("all", "out", "sym", "skw")]
                         + [f2(D.lin.loc[(d, LIN[k]), "vs_hp"]) for k in ("all", "out")]
                         + [f2(x.loc["HP", "mean_err"])] + [f2(m.loc[LRN[k], "mean_err"]) for k in ("all", "out")]
-                        + [f2(D.lin.loc[(d, LIN["all"]), "mean_err"])] + [f2(e.loc[LEND[k]]) for k in ("all", "out")])
+                        + [f2(D.lin.loc[(d, LIN[k]), "mean_err"]) for k in ("all", "out")] + [f2(e.loc[LEND[k]]) for k in ("all", "out")]
+                        + [f2(D.linend.loc[(d, LIN[k]), "vs_hp"]) for k in ("all", "out")])
         trows.append("\\addlinespace\n")
-    write_table("learned_text", " & \\multicolumn{6}{c}{Interior: RMSE relative to HP} & \\multicolumn{4}{c}{Interior: mean error} & \\multicolumn{2}{c}{Last quarter} \\\\\n"
-                "\\cmidrule(lr){2-7}\\cmidrule(lr){8-11}\\cmidrule(lr){12-13}\n"
-                " & \\multicolumn{4}{c}{Network, trained on} & \\multicolumn{2}{c}{Linear, fitted to} & & \\multicolumn{2}{c}{Network} & Linear & \\multicolumn{2}{c}{Network} \\\\\n"
-                "\\cmidrule(lr){2-5}\\cmidrule(lr){6-7}\\cmidrule(lr){9-10}\\cmidrule(lr){12-13}\n"
-                "Design & All & Others & Symmetric & Skewed & All & Others & HP & All & Others & All & All & Others", trows[:-1], "lrrrrrrrrrrrr")
+    write_table("learned_text", " & \\multicolumn{6}{c}{Interior: RMSE relative to HP} & \\multicolumn{5}{c}{Interior: mean error} & \\multicolumn{4}{c}{Last quarter: RMSE relative to HP} \\\\\n"
+                "\\cmidrule(lr){2-7}\\cmidrule(lr){8-12}\\cmidrule(lr){13-16}\n"
+                " & \\multicolumn{4}{c}{Network, trained on} & \\multicolumn{2}{c}{Linear, fitted to} & & \\multicolumn{2}{c}{Network} & \\multicolumn{2}{c}{Linear} & \\multicolumn{2}{c}{Network} & \\multicolumn{2}{c}{Linear} \\\\\n"
+                "\\cmidrule(lr){2-5}\\cmidrule(lr){6-7}\\cmidrule(lr){9-10}\\cmidrule(lr){11-12}\\cmidrule(lr){13-14}\\cmidrule(lr){15-16}\n"
+                "Design & All & Others & Symmetric & Skewed & All & Others & HP & All & Others & All & Others & All & Others & All & Others", trows[:-1], "l" + "r" * 15)
     write_table("learned_end", " & \\multicolumn{5}{c}{Four end dates} & \\multicolumn{5}{c}{Last quarter of the full sample, RMSE relative to HP} \\\\\n"
                 "\\cmidrule(lr){2-6}\\cmidrule(lr){7-11}\n"
                 " & \\multicolumn{2}{c}{RMSE relative to HP} & \\multicolumn{3}{c}{Mean error} & \\multicolumn{2}{c}{Learned} & & & \\\\\n"

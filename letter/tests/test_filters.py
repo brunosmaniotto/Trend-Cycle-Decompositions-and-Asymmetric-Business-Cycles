@@ -1875,3 +1875,41 @@ def test_draft10_asymmetric_cycle_with_one_outlying_quarter():
     tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
     assert "do not rank the three" not in tex and "The ranking of the three therefore depends on the sample" in tex
     assert "Asymmetric cycle and one quarter" in (ROOT / "paper" / "tables" / "diag_full_extra.tex").read_text(encoding="utf-8")
+
+
+def test_draft10_linear_filter_at_the_last_quarter_and_slips_of_the_cold_read():
+    """Section 7.2 (qhp.extras linear_end) and the small corrections after the cold read of 18 December 2026."""
+    from paper.make_paper import Data, SKEWED, OTHER, LIN, LEND
+    D = Data()
+    designs = list(SKEWED + OTHER)
+    lin = {k: pd.Series({d: D.linend.loc[(d, LIN[k]), "vs_hp"] for d in designs}) for k in ("all", "out")}
+    a = D.lend_all[D.lend_all["scope"] == "four dates"]
+    net = {k: a[a["estimate"] == LEND[k]].groupby("design")["vs_hp"].mean().loc[designs] for k in ("all", "out")}
+    assert int((lin["all"] < 1).sum()) == 17 and int((lin["out"] < 1).sum()) == 15
+    assert int((net["all"] < 1).sum()) == 15 and int((net["out"] < 1).sum()) == 13
+    assert int((net["all"] < lin["all"]).sum()) == 12 and int((net["out"] < lin["out"]).sum()) == 12
+    # "the network adds to it in the plucking and wage-floor designs"
+    for d in ("dns_pi2", "dns_pi3", "dns_pi4", "sgu_g99", "sgu_g98", "sgu_g96"):
+        assert net["out"][d] < lin["out"][d] and net["all"][d] < lin["all"][d]
+    # same test series and the same HP errors as the one-sided network
+    hp = D.lend_all[(D.lend_all["scope"] == "four dates") & (D.lend_all["estimate"] == "HP")].set_index("design")["rmse"]
+    for d in ("dns_pi2", "hns_elb", "kn_clark"):
+        assert abs(D.linend.loc[(d, "HP"), "rmse"] - hp[d]) < 1e-3
+    tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
+    assert "No linear filter was fitted for the last quarter" not in tex and "\\\\kappa" not in tex
+    assert "helps most where the filtered cycle is most skewed" not in tex
+    # the three near-ties between the fit difference and the triples test that the text names
+    for d in ("dns_pi3", "dns_pi4", "gs_elb"):
+        x, y = D.full.loc[(d, "l1l2", 304)], D.full.loc[(d, "triples_hp", 304)]
+        assert 0 < y["reject_two_05"] - x["reject_two_05"] < x["se_two_05"]
+    others = [d for d in SKEWED if d not in ("dns_pi3", "dns_pi4", "gs_elb", "gs_high")]
+    assert all(D.full.loc[(d, "triples_hp", 304), "reject_two_05"] - D.full.loc[(d, "l1l2", 304), "reject_two_05"]
+               > D.full.loc[(d, "l1l2", 304), "se_two_05"] for d in others)
+    # US output: the absolute fit moves the mean towards the CBO gap and not the distance to it
+    u = D.us.loc["2019Q4"]
+    assert u.loc["CBO", "mean"] < u.loc["qHP50", "mean"] < u.loc["HP", "mean"] and abs(u.loc["qHP50", "rmse_cbo"] - u.loc["HP", "rmse_cbo"]) < 0.01
+    # the column Paper of the table on other trends is the first 500 series of the main run
+    assert D.mt.loc[("dns_pi2", "i2", "trend", "HP"), "n"] == 500
+    r = pd.read_csv(ROOT / "results" / "models" / "raw_dns_pi2.csv")
+    r = r[(r["filter"] == "HP") & (r["target"] == "trend")].sort_values("rep")
+    assert abs(r["skew_est"].iloc[:500].mean() - D.mt.loc[("dns_pi2", "i2", "trend", "HP"), "skew_est"]) < 5e-4
