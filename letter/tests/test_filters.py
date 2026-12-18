@@ -1804,3 +1804,49 @@ def test_draft10_statements_on_the_trained_filter_and_the_three_statistics():
     move = {st: abs(D.asyus.loc[("2024Q4", "wild", st), "value"] / D.asyus.loc[("2019Q4", "wild", st), "value"] - 1)
             for st in ("skew_hp", "triples_hp", "l1l2")}
     assert move["l1l2"] < 0.15 < move["triples_hp"] < move["skew_hp"]
+
+
+def test_draft10_second_pass_benchmarks_and_wording():
+    """Draft 10 after the hostile pass on draft 9: the zero estimate, Hamilton's last quarter under a symmetric
+    cycle, the ranges for a paper's own calibrations, and the sentences that were overstated."""
+    from paper.make_paper import Data, SKEWED, OTHER, FOUR
+    PAPER, RES = ROOT / "paper", ROOT / "results"
+    from qhp.dgp import Calibration
+    D = Data()
+    designs = SKEWED + OTHER
+    tex = (PAPER / "paper.tex").read_text(encoding="utf-8")
+    # a zero estimate: the root mean square of the true cycle, by series
+    for d in ("dns_pi2", "sgu_g99", "kn_clark"):
+        r = pd.read_csv(RES / "models" / f"raw_{d}.csv")
+        r = r[(r["filter"] == "HP") & (r["target"] == "trend")]
+        assert abs(D.modzero(d, "trend") - np.sqrt(r["sd_true"] ** 2 + r["mean_true"] ** 2).mean()) < 1e-12
+    rm = D.mod["rmse"]
+    above = {(t, f): [d for d in designs if rm.loc[(d, t, FOUR[f])] > D.modzero(d, t)] for t in ("trend", "gap") for f in ("HP", "BK", "Ham", "UC")}
+    assert above[("trend", "HP")] == above[("trend", "BK")] == above[("trend", "UC")] == []           # "below it in all 17 designs"
+    assert set(designs) - set(above[("trend", "Ham")]) == {"sgu_g99", "sgu_g98", "sgu_g96"}            # "all but the three wage-floor designs"
+    assert set(above[("gap", "HP")]) == {"dns_pi2", "dns_pi3", "dns_pi4", "af_base"}                  # "the three of the plucking model and ..."
+    assert D.value("modzerocount:trend:Ham:all:raw") == "14" and D.value("modzerocount:gap:HP:all:raw") == "4"
+    assert "an estimate of zero in every quarter" in tex and "Zero" in (PAPER / "tables" / "models_text.tex").read_text(encoding="utf-8")
+    # the skewed designs at a paper's own calibration, and the gain of the absolute fit in them and in the variants
+    assert D.skewedpaper() == ("dns_pi2", "hns_elb", "sgu_g99", "gs_elb", "kn_pluck")
+    gain = {d: 1 - D.rep.loc[(d, "trend", "qHP50"), "vs_hp"] for d in SKEWED}
+    assert 0.015 < min(gain[d] for d in D.skewedpaper()) and max(gain[d] for d in D.skewedpaper()) < 0.075
+    assert max(gain, key=gain.get) == "af_av" and "af_av" not in D.skewedpaper() and "up to \\N{range:trend:q50:skewed:min:gain} percent in the variants" in tex
+    # Hamilton's mean error at the last quarter with a symmetric cycle: there on a trend whose growth moves, absent otherwise
+    eb = D.sim["end_bias"]
+    assert eb.loc[("kappa_k000", "Hamilton")] < -0.6 and eb.loc[("trend_breaks_k000", "Hamilton")] < -0.6
+    assert abs(eb.loc[("trend_rw_k000", "Hamilton")]) < 0.1 and abs(eb.loc[("trend_linear_k000", "Hamilton")]) < 0.1
+    assert abs(eb.loc[("kappa_k000", "HP")]) < 0.15
+    # the trend of the calibrated process as the text states it
+    c = Calibration()
+    assert D.value("cal:growth_sd_end") == f"{c.sigma_zeta * np.sqrt(304):.2f}" and "\\N{cal:g0} percent a quarter" in tex
+    # wording
+    for gone in ("alarms are at the nominal rate", "close to symmetric whatever the truth", "symmetric whatever the cycle", "with large shocks",
+                 "Six other countries", "lower by up to \\N{range:trend:q50:skewed:min:gain} percent when"):
+        assert gone not in tex, gone
+    for there in ("close to the nominal 5 percent", "they are detections", "\\citet{morley_piger2012}", "\\citet{morley_panovska2020}",
+                  "\\citet{beaudry_koop1993}", "\\citet{jensen_etal2020}", "gouletcoulombe2025", "a paper's own calibration"):
+        assert there in tex, there
+    bib = (PAPER / "references.bib").read_text(encoding="utf-8")
+    for key in ("morley_panovska2020", "jensen_etal2020", "beaudry_koop1993", "gouletcoulombe2025", "guimaraes2022"):
+        assert bib.count("{" + key + ",") == 1, key

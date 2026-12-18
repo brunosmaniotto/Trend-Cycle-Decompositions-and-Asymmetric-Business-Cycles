@@ -919,6 +919,9 @@ EXTRALAB = {"trend_linear_k000": "Straight-line trend", "trend_breaks_k000": "Br
             "ms_k100": "$\\kappa=1$, trend growth switches between two states"}
 
 
+OUTLIERLAB = {"outlier_k050": "$\\kappa=0.5$", "outlier_k100": "$\\kappa=1$"}
+
+
 def FULLBLOCKS(order, have):
     """The blocks of the tables with a bootstrap for every series: title and designs, those that the run has reached."""
     size = [d for d in order[:4] if d in have]
@@ -1401,10 +1404,13 @@ def diag_tables(D):
     # the designs of the extra run (qhp/fullboot.py extra): the experiments of the fast method with a bootstrap for every series
     if set(FULLSETS["extrasym"] + FULLSETS["extrapow"]) <= have:
         rows = []
-        for title, ds in (("Symmetric cycle", FULLSETS["extrasym"]), ("Fully asymmetric cycle", FULLSETS["extrapow"])):
+        blocks = [("Symmetric cycle", FULLSETS["extrasym"]), ("Fully asymmetric cycle", FULLSETS["extrapow"])]
+        if set(OUTLIERLAB) <= have:      # the run of 18 December 2026 (qhp/fullboot.py outlier)
+            blocks.append(("Asymmetric cycle and one quarter with output 8 percent lower", tuple(OUTLIERLAB)))
+        for title, ds in blocks:
             rows.append(f"\\multicolumn{{13}}{{l}}{{\\textit{{{title}}}}} \\\\\n")
             for d in ds:
-                rows.append([EXTRALAB[d]] + [f2(D.full.loc[(d, st, T), "reject_two_05"]) if (d, st, T) in D.full.index else ""
+                rows.append([EXTRALAB.get(d) or OUTLIERLAB[d]] + [f2(D.full.loc[(d, st, T), "reject_two_05"]) if (d, st, T) in D.full.index else ""
                                              for T in Ts for st in FULLSTATS])
             rows.append("\\addlinespace\n")
         write_table("diag_full_extra", head, rows[:-1], "l" + "rrr" * 4)
