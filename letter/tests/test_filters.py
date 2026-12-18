@@ -1850,3 +1850,28 @@ def test_draft10_second_pass_benchmarks_and_wording():
     bib = (PAPER / "references.bib").read_text(encoding="utf-8")
     for key in ("morley_panovska2020", "jensen_etal2020", "beaudry_koop1993", "gouletcoulombe2025", "guimaraes2022"):
         assert bib.count("{" + key + ",") == 1, key
+
+
+def test_draft10_asymmetric_cycle_with_one_outlying_quarter():
+    """Section 6.3: the run of 18 December 2026 (qhp.fullboot outlier), an asymmetric cycle with one quarter 8 percent lower."""
+    from paper.make_paper import Data
+    from qhp import fullboot as F, permanent as PM
+    D = Data()
+    r = lambda d, st: D.full.loc[(d, st, 304), "reject_two_05"]
+    for k in ("k050", "k100"):
+        out, base = "outlier_" + k, "kappa_" + k
+        assert D.full.loc[(out, "l1l2", 304), "n"] == 250 and D.full.loc[(out, "l1l2", 304), "se_two_05"] < 0.035
+        # "takes close to half of the power of the skewness test"
+        assert 0.5 < r(out, "skew_hp") / r(base, "skew_hp") < 0.65
+        # "it takes none from the other two", and with the quarter the skewness test has the least power of the three
+        assert r(out, "triples_hp") > r(base, "triples_hp") - 0.03 and r(out, "l1l2") > r(base, "l1l2") - 0.03
+        assert r(out, "skew_hp") < min(r(out, "triples_hp"), r(out, "l1l2")) - 0.1
+    assert r("outlier_k050", "triples_hp") - r("kappa_k050", "triples_hp") > 0.1          # "the triples test gains"
+    # the series: the calibrated cycle with one quarter lower by 8, and a skewness that the quarter adds to
+    y, c = F.series("outlier_k100", 0)
+    assert len(y) == len(c) == 304 and PM.WITH_OUTLIER == F.OUTLIER
+    assert c.min() < -7.5 and (c < -7.5).sum() <= 3                      # the outlying quarter is in the true cycle
+    assert D.full.loc[("outlier_k100", "l1l2", 304), "true_skew"] < D.full.loc[("kappa_k100", "l1l2", 304), "true_skew"] < -1
+    tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
+    assert "do not rank the three" not in tex and "The ranking of the three therefore depends on the sample" in tex
+    assert "Asymmetric cycle and one quarter" in (ROOT / "paper" / "tables" / "diag_full_extra.tex").read_text(encoding="utf-8")

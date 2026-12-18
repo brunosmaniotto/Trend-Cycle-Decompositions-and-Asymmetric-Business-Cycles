@@ -1579,3 +1579,49 @@ if it is a bit longer"; D6 is his: he asks for copies of three papers).
     test is replaced. Means over the eleven designs at 304 quarters: skewness 0.64, triples 0.55, fit
     difference 0.49. The file `results/repairs/pretest_full.csv` is still on the first 125 series; the
     paper no longer uses it.
+
+## Draft 10, the referee's remaining points (2026-12-18)
+
+Bruno answered "Yes, continue" to going on with the points of the hostile pass on draft 9 that
+still apply after the cut to three parts. Nothing here adds a section; each item is a column, a
+sentence or a correction inside one of the three parts.
+
+40. What changed, by the point of `notes/referee-pass-draft-9.md` that it answers.
+    - **A benchmark that puts the errors in proportion.** Table 2 has a column for an estimate of
+      zero in every quarter, for both targets (`modzero`, `modzerocount` keys of
+      `paper/make_paper.py`, from `results/models/raw_<design>.csv`). The Hodrick-Prescott,
+      Baxter-King and unobserved-components filters are below it in all 17 designs; Hamilton's
+      filter is above it in 14, all but the three wage-floor designs. Against the gap that the
+      model defines the Hodrick-Prescott filter is above it in 4 designs (the three of the plucking
+      model, whose gap hardly moves, and the wage-rigidity model with the paper's shocks).
+    - **Hamilton's filter at the last quarter with a symmetric cycle.** Section 4.3 gives its mean
+      error there from `results/sim/summary.csv` (column `end_bias`): -0.76 on the trend of the
+      calibrated process and -0.72 on a broken line, against -0.10 for the Hodrick-Prescott filter;
+      -0.02 on a random walk and -0.06 on a straight line.
+    - **Headline numbers by status of the design.** The gain of the absolute fit and the rejection
+      ranges of the tests are given for the five skewed designs that are a paper's own calibration
+      (`skewedpaper` in the `range` and `fullset` keys) beside the range over all eleven. The 15
+      percent gain is our variant of the wage-rigidity model and is said to be one.
+    - **The trend of the calibrated process** is stated in the text (`cal` keys).
+    - **Wording.** "At the nominal rate" for the size of the tests, Hamilton's cycle "close to
+      symmetric whatever the truth", "large shocks" for the random-walk trend, the rejections in
+      the wage-rigidity model with the paper's shocks (false alarms against the deviation from the
+      path without shocks, detections against the model's gap, whose skewness is -1.17), "as it
+      must be" for the mean error (true up to the quarters at the ends that the score leaves out).
+    - **An asymmetric cycle and one outlying quarter together** (the reader's F5 and C20). New
+      designs `outlier_k050` and `outlier_k100` in `qhp/permanent.py` and a group `outlier` in
+      `qhp/fullboot.py`, appended so that no seed of an earlier design moves; 250 series each, 399
+      artificial series for every series. At 304 quarters the skewness test rejects in 0.23 and
+      0.37 of series, against 0.40 and 0.65 without the quarter; the triples test in 0.67 and 0.75
+      (0.50 and 0.72 without); the fit difference in 0.36 and 0.70 (0.32 and 0.70). Section 6.3
+      now says that the ranking of the three depends on the sample, in place of the sentence that
+      no design had the two together. The rates are a third block of Table `tab:diagextra`.
+    - **Literature.** Morley and Piger (2012), Morley and Panovska (2020), Beaudry and Koop (1993)
+      and Jensen et al. (2020) in the introduction; Goulet Coulombe (2025) and Guimaraes (2022) in
+      Section 7. How each was read is in `notes/sources-read.md`; no number from them is quoted.
+    - **Smaller points.** The subsection on the G7 is no longer headed "Six other countries"; the
+      note of the US table says what 2020 does to the unobserved-components cycle; the note of the
+      table on other trends says that the last-quarter ranges of Section 4.3 are not in it. The
+      two bibliography entries with pages 871 to 886 were checked against Crossref and are right.
+    - **Not done.** "We" with one author and the statement of Claude's part (deferred by Bruno);
+      the title; the nine symmetric extra designs are still at 125 series.

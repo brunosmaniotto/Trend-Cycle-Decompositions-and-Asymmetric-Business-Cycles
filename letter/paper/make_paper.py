@@ -906,7 +906,7 @@ FULLSTATS = ["l1l2", "triples_hp", "skew_hp"]
 FULLLAB = {"kappa_k000": "$\\kappa=0$", "trend_rw_k000": "$\\kappa=0$, random-walk trend", "vol_garch_k000": "$\\kappa=0$, GARCH shocks",
            "kappa_k050": "$\\kappa=0.5$", "kappa_k100": "$\\kappa=1$"}
 # sets of model designs for the statements on the bootstrap for every series
-FULLSETS = {"skewed": SKEWED, "skewed9": tuple(d for d in SKEWED if d not in ("dns_pi2", "hns_elb")),
+FULLSETS = {"outlier": ("outlier_k050", "outlier_k100"), "skewed": SKEWED, "skewed9": tuple(d for d in SKEWED if d not in ("dns_pi2", "hns_elb")),
             "symm": ("gi_occ", "gi_lin", "gs_free"), "models": SKEWED + OTHER,
             "extrasym": ("trend_linear_k000", "trend_breaks_k000", "length_r97_k000", "fat_tails_k000", "vol_break_k000",
                          "ms_T200_p9_t00", "ms_k000", "skew_k000", "outlier_k000"),
