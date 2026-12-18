@@ -33,10 +33,11 @@ rwtrend        The tests of symmetry, the absolute fit and testing before repair
     python -m qhp.extras reversibility [series per design] [workers]
     python -m qhp.extras unrate [B]
     python -m qhp.extras linear [n_train per family] [n_test per design] [workers]
+    python -m qhp.extras linear_end [n_train per family] [n_test per design] [workers]
 
 Writes results/repairs/example_series.csv, results/repairs/hns_skewness.csv, results/repairs/reversibility.csv,
 results/asymtest/us_unrate_robust.csv, results/asymtest/rwtrend_raw.csv.gz and rwtrend_summary.csv, and
-results/learned/linear.csv.
+results/learned/linear.csv and linear_end.csv.
 """
 from __future__ import annotations
 
@@ -265,8 +266,53 @@ def linear(n_train=800, n_test=200, workers=3):
     return out
 
 
+def linear_end(n_train=800, n_test=300, workers=3):
+    """Least squares on the training windows of the one-sided network of qhp.learnedrealtime, on all models and
+    with the model of the test design left out, scored at the last quarter of the four cut samples."""
+    from . import learned as L
+    from . import learnedrealtime as E
+    L._init()
+    with Pool(workers, initializer=L._init) as pool:
+        train = {f: pool.map(E.train_series, [(f, i) for i in range(n_train)], chunksize=10) for f in L.FAMILIES}
+        tests = [r for x in pool.map(E.test_series, [(d, r) for d in L._D for r in range(n_test)], chunksize=5) for r in x]
+    coef = {}
+    for without in (None,) + tuple(L.FAMILIES):
+        rows = [(X, t) for fam in L.FAMILIES if fam != without for _, X, t in train[fam]]
+        X = np.vstack([a for a, _ in rows]).astype(float)
+        Y = np.concatenate([b for _, b in rows]).astype(float)
+        mu, sd = X.mean(0), X.std(0)
+        Z = np.column_stack([np.ones(len(Y)), (X - mu) / sd])
+        coef[without] = (mu, sd, np.linalg.solve(Z.T @ Z + 1e-6 * len(Y) * np.eye(Z.shape[1]), Z.T @ Y))
+        print(without, len(Y), flush=True)
+
+    def predict(key, x):
+        mu, sd, b = coef[key]
+        return float(b[0] + ((x.astype(float) - mu) / sd) @ b[1:])
+
+    rows = []
+    for did, r, n, x, sc, hp, c, _ in tests:
+        fam = L._D[did]["model"]
+        for name, e in (("HP", hp), ("linear, all", predict(None, x) * sc), ("linear, family left out", predict(fam, x) * sc)):
+            rows.append(dict(design=did, rep=r, end=n, estimate=name, err=e - c))
+    raw = pd.DataFrame(rows)
+    out = []
+    for did, g in raw.groupby("design", sort=False):
+        hp = g[g["estimate"] == "HP"].set_index(["rep", "end"])["err"]
+        for name, x in g.groupby("estimate", sort=False):
+            e = x.set_index(["rep", "end"])["err"]
+            ratio, se = E._ratio(e, hp.reindex(e.index))
+            out.append(dict(design=did, scope="four dates", estimate=name, n=len(x), rmse=np.sqrt((e ** 2).mean()), vs_hp=ratio,
+                            vs_hp_se=se, mean_err=e.mean()))
+    out = pd.DataFrame(out)
+    out.to_csv(L.OUT / "linear_end.csv", index=False, float_format="%.4f")
+    return out
+
+
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["example"]:
+    if sys.argv[1:2] == ["linear_end"]:
+        r = linear_end(*[int(x) for x in sys.argv[2:]])
+        print(r.pivot(index="design", columns="estimate", values="vs_hp").round(3).to_string())
+    elif sys.argv[1:2] == ["example"]:
         print(example().describe().round(2).to_string())
     elif sys.argv[1:2] == ["reversibility"]:
         a = [int(x) for x in sys.argv[2:]]

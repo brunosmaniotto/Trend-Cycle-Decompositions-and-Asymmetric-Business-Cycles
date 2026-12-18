@@ -1445,7 +1445,8 @@ def test_draft8_bootstrap_as_described():
     assert "(1 + (np.abs(x - x.mean()) >= abs(v - x.mean())).sum()) / (x.size + 1)" in src
     assert "(1 + (x <= v).sum()) / (x.size + 1)" in src
     # the designs of the run keep their positions, which are part of the seeds
-    assert F.DESIGNS[:8] == F.FIRST and F.DESIGNS[8:22] == F.BROAD and F.DESIGNS[22:] == F.EXTRA
+    assert F.DESIGNS[:8] == F.FIRST and F.DESIGNS[8:22] == F.BROAD and F.DESIGNS[22:33] == F.EXTRA
+    assert F.DESIGNS[33:] == F.OUTLIER == ("outlier_k050", "outlier_k100")     # appended on 18 December 2026
     assert F.DESIGNS.index("kn_pluck") == 21 and F.DESIGNS.index("trend_linear_k000") == 22
 
 

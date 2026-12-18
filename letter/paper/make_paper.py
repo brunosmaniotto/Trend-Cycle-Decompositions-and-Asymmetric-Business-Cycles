@@ -360,6 +360,21 @@ class Data:
         idx = [i for i in f.index if i[1] == stat and i in w.index]
         return (w.loc[idx] - f.loc[idx]).dropna()
 
+    def skewedpaper(self):
+        """The skewed designs that are a paper's own calibration (not a variant of ours)."""
+        st = design_table(self)
+        return tuple(d for d in SKEWED if st[d].lower().startswith("paper"))
+
+    def modzero(self, design, target):
+        """RMSE of an estimate of zero in every quarter: the mean over series of the root mean square of the true cycle."""
+        if not hasattr(self, "_modzero"):
+            self._modzero = {}
+        if (design, target) not in self._modzero:
+            r = pd.read_csv(RES / "models" / f"raw_{design}.csv")
+            r = r[(r["filter"] == "HP") & (r["target"] == target)]
+            self._modzero[(design, target)] = float(np.sqrt(r["sd_true"] ** 2 + r["mean_true"] ** 2).mean())
+        return self._modzero[(design, target)]
+
     def value(self, key):
         p = key.split(":")
         kind = p[0]
@@ -430,8 +445,8 @@ class Data:
         elif kind == "fulldiff":   # fulldiff:<statistic>:<other statistic>:<mean|max>: the second minus the first, same cells
             x = self.full[self.full["group"] == "power"]["reject_two_05"].unstack("stat")
             v = (x[p[2]] - x[p[1]]).mean() if p[3] == "mean" else (x[p[2]] - x[p[1]]).max()
-        elif kind == "fullset":    # fullset:<skewed|skewed9|symm|models>:<statistic or all>:<T or all>:<column>:<min|max>: over model designs
-            x = self.full[self.full.index.get_level_values("design").isin(FULLSETS[p[1]])]
+        elif kind == "fullset":    # fullset:<skewed|skewedpaper|skewed9|symm|models>:<statistic or all>:<T or all>:<column>:<min|max>: over model designs
+            x = self.full[self.full.index.get_level_values("design").isin(self.skewedpaper() if p[1] == "skewedpaper" else FULLSETS[p[1]])]
             x = x[x.index.get_level_values("stat").isin(FULLSTATS if p[2] == "all" else [p[2]])]
             if p[3] != "all":
                 x = x[x.index.get_level_values("T") == int(p[3])]
@@ -491,6 +506,11 @@ class Data:
             v = self.tail.loc[("independent draws", p[1], {"resampled": "resampled", "inplace": "in place"}[p[2]]), "value"]
         elif kind == "tailacf":    # tailacf:<design>:<lag>: autocorrelation of the squared residuals of the sieve
             v = self.tail.loc[("squared residuals", p[1], f"lag {p[2]}"), "value"]
+        elif kind == "modzero":    # modzero:<design>:<trend|gap>: RMSE of an estimate of zero in a model design
+            v = self.modzero(p[1], p[2])
+        elif kind == "modzerocount":  # modzerocount:<trend|gap>:<HP|BK|Ham|UC>:<skewed|other|all>: designs where the filter has a larger RMSE than zero
+            group = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER}[p[3]]
+            v = int(sum(self.mod.loc[(d, p[1], FOUR[p[2]]), "rmse"] > self.modzero(d, p[1]) for d in group))
         elif kind == "zero":       # zero:<design>: RMSE of an estimate of zero in every quarter, the root mean square of the true cycle
             r = pd.read_csv(RES / "sim" / f"raw_{p[1]}.csv")
             r = r[r["filter"] == "HP"]
@@ -592,8 +612,12 @@ class Data:
             v = (x <= float(p[5])).sum() if p[5] != "neg" else (x < 0).sum()
         elif kind == "g7n":
             v = self.g7.loc[(self.g7_last if p[1] == "last" else p[1], "USA", "wild", "l1l2"), "n"]
-        elif kind == "range":      # range:<target>:<estimate>:<skewed|other|all>:<min|max>
-            group = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER}[p[3]]
+        elif kind == "cal":        # cal:<g0|sigma_zeta|growth_sd_end>: the trend of the calibrated process (qhp.dgp.Calibration)
+            from qhp.dgp import Calibration
+            c = Calibration()
+            v = {"g0": c.g0, "sigma_zeta": c.sigma_zeta, "growth_sd_end": c.sigma_zeta * np.sqrt(304)}[p[1]]
+        elif kind == "range":      # range:<target>:<estimate>:<skewed|skewedpaper|other|all>:<min|max>
+            group = {"skewed": SKEWED, "skewedpaper": self.skewedpaper(), "other": OTHER, "all": SKEWED + OTHER}[p[3]]
             x = [self.rep.loc[(d, p[1], EST[p[2]]), p[5] if len(p) > 5 else "vs_hp"] for d in group]
             v = min(x) if p[4] == "min" else max(x)
         elif kind == "meancut":    # meancut:<estimate>:<min|max|median>: share of the mean error of HP that an estimate removes,
@@ -964,14 +988,14 @@ def tables(D):
                     hp, g = D.rep.loc[(d, "trend", "HP")], D.rep.loc[(d, "gap", "HP")]
                     a, b = D.levelsplit(d, "trend"), D.levelsplit(d, "gap")
                     rows.append([LABEL[d], f2(hp["mean_true"]), f2(hp["sd_true"]), f2(hp["skew_true"])]
-                                + [f2(D.mod.loc[(d, "trend", n), "rmse"]) for n in FOUR.values()]
+                                + [f2(D.mod.loc[(d, "trend", n), "rmse"]) for n in FOUR.values()] + [f2(D.modzero(d, "trend"))]
                                 + [f2(hp["mean_err"]), f"{100 * hp['level_share']:.0f}", f"{100 * a['sys']:.0f}",
-                                   f2(g["mean_true"]), f2(g["rmse"]), f"{100 * g['level_share']:.0f}", f"{100 * b['sys']:.0f}"])
+                                   f2(g["mean_true"]), f2(g["rmse"]), f2(D.modzero(d, "gap")), f"{100 * g['level_share']:.0f}", f"{100 * b['sys']:.0f}"])
                 rows.append("\\addlinespace\n")
-            write_table("models_text", " & \\multicolumn{3}{c}{True cycle} & \\multicolumn{4}{c}{RMSE} & \\multicolumn{3}{c}{Hodrick-Prescott} & \\multicolumn{4}{c}{Against the model gap: HP} \\\\\n"
-                        "\\cmidrule(lr){2-4}\\cmidrule(lr){5-8}\\cmidrule(lr){9-11}\\cmidrule(lr){12-15}\n"
-                        "Design & Mean & S.d. & Skew. & HP & BK & Hamilton & UC & Mean error & Level share & Systematic & Mean of gap & RMSE & Level share & Systematic",
-                        rows[:-1], "lrrrrrrrrrrrrrr")
+            write_table("models_text", " & \\multicolumn{3}{c}{True cycle} & \\multicolumn{5}{c}{RMSE} & \\multicolumn{3}{c}{Hodrick-Prescott} & \\multicolumn{5}{c}{Against the model gap: HP} \\\\\n"
+                        "\\cmidrule(lr){2-4}\\cmidrule(lr){5-9}\\cmidrule(lr){10-12}\\cmidrule(lr){13-17}\n"
+                        "Design & Mean & S.d. & Skew. & HP & BK & Hamilton & UC & Zero & Mean error & Level share & Systematic & Mean of gap & RMSE & Zero & Level share & Systematic",
+                        rows[:-1], "lrrrrrrrrrrrrrrrr")
             # the absolute fit in the Hodrick-Prescott filter and in Hamilton's regression
             rows = []
             for group in (SKEWED, OTHER):

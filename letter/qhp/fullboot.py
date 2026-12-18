@@ -49,7 +49,10 @@ BROAD = ("dns_pi3", "dns_pi4", "af_base", "af_av", "sgu_g99", "sgu_g98", "sgu_g9
 # with a fully asymmetric cycle behind a volatile trend
 EXTRA = ("trend_linear_k000", "trend_breaks_k000", "length_r97_k000", "fat_tails_k000", "vol_break_k000", "ms_T200_p9_t00",
          "ms_k000", "skew_k000", "outlier_k000", "trend_rw_k100", "ms_k100")
-DESIGNS = FIRST + BROAD + EXTRA  # the position in this list is part of the seed of a series: append only
+# a fourth run: an asymmetric cycle and one quarter 8 percent lower in the same series, the case in which the
+# three statistics are expected to part (python -m qhp.fullboot outlier ...)
+OUTLIER = PM.WITH_OUTLIER
+DESIGNS = FIRST + BROAD + EXTRA + OUTLIER  # the position in this list is part of the seed of a series: append only
 LENGTHS = (120, 200, 240, 304)
 KEEP = ("l1l2", "triples_hp", "skew_hp", "medgap_hp")
 LEVELS = (0.05, 0.10)
@@ -76,7 +79,7 @@ def series(design, rep):
     if design in A.ROBUST:
         out = A.robust_series(design, rep)
         return out[0], out[1]
-    if design in PM.DESIGNS:
+    if design in PM.DESIGNS + PM.WITH_OUTLIER:
         out = PM.series(design, rep)
         return out[0], out[1]
     kind, d = {x["id"]: (k, x) for k, x in A.all_designs()}[design]
@@ -130,7 +133,7 @@ def summarise(B=399):
     """Rejection rates by design, length and statistic, with binomial standard errors. A round of blocks that
     some design of its run has not finished is left out, so that the designs of a run have the same series."""
     files = []
-    for group in (FIRST, BROAD, EXTRA):  # only the rounds that every design of the run has finished
+    for group in (FIRST, BROAD, EXTRA, OUTLIER):  # only the rounds that every design of the run has finished
         have = {d: {f.name.rsplit("_", 1)[1] for f in OUT.glob(f"full_{d}_B{B}_*.csv.gz")} for d in group}
         for tag in sorted(set.intersection(*have.values())):
             files += [OUT / f"full_{d}_B{B}_{tag}" for d in group]
@@ -141,7 +144,7 @@ def summarise(B=399):
     for (design, T, stat), g in df.groupby(["design", "T", "stat"], sort=False):
         ok = g["p_two"].notna()
         n = int(ok.sum())
-        row = dict(design=design, group="size" if design in SIZE else "power" if design in POWER else "extra" if design in EXTRA else "broad", T=T, stat=stat, n=n, B=B,
+        row = dict(design=design, group="size" if design in SIZE else "power" if design in POWER else "extra" if design in EXTRA else "outlier" if design in OUTLIER else "broad", T=T, stat=stat, n=n, B=B,
                    true_skew=g["true_skew"].mean(), true_mean=g["true_mean"].mean(), mean_stat=g["value"].mean())
         for lv in LEVELS:
             tag = f"{int(round(100 * lv)):02d}"
@@ -168,5 +171,7 @@ if __name__ == "__main__":
             designs, a = BROAD, a[1:]
         elif a[:1] == ["extra"]:
             designs, a = EXTRA, a[1:]
+        elif a[:1] == ["outlier"]:
+            designs, a = OUTLIER, a[1:]
         run(int(a[0]) if len(a) > 0 else 1000, int(a[1]) if len(a) > 1 else 399,
             int(a[2]) if len(a) > 2 else 6, int(a[3]) if len(a) > 3 else 125, designs)

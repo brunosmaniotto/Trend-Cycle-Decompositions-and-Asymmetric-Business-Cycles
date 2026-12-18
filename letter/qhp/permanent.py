@@ -40,6 +40,8 @@ from .asymtest import OUT, SEED, _single_thread, sieve_fit, sieve_null, sieve_nu
 from .dgp import Calibration
 
 DESIGNS = ("ms_k000", "skew_k000", "ms_k100", "skew_k100", "outlier_k000")
+# an asymmetric cycle and one outlying quarter in the same series: not in the run of this module, used by qhp.fullboot
+WITH_OUTLIER = ("outlier_k050", "outlier_k100")
 STREAM = dict(ms=0, skew=1, outlier=2)
 KEEP = ("l1l2", "triples_hp", "skew_hp", "medgap_hp")
 MS = dict(expansion=1.16, recession=-0.36, stay_expansion=0.90, stay_recession=0.75)
