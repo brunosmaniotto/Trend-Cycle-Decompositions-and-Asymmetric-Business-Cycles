@@ -28,10 +28,10 @@ and ratios with the mean error removed: a linear filter does about as well as th
 that neither has seen, and the constant has about half of the gain where the cycle is skewed. The
 paper recommends one test, the triples test with the wild bootstrap, states the null as the symmetry
 of the filtered cycle, and reports the fit difference for what it measures. The eleven designs
-outside the null of the bootstrap have 250 series each (the tests reject too often with fat-tailed
-shocks in short samples, which the text now says), and the run goes on to 500
-(`python -m qhp.fullboot extra 500 399 6 125`, about an hour and a half for a round of 125 on six
-cores; the paper reads the number of series from the result file). The text was cut from 28 to 24
+outside the null of the bootstrap have 500 series each (`python -m qhp.fullboot extra 500 399 6 125`,
+about an hour and a half for a round of 125 on six cores). The tests reject above the nominal rate,
+at 7 to 9 percent, with fat-tailed shocks and with one outlying quarter in a symmetric cycle, and
+the text says so. The text was cut from 28 to 24
 pages and the appendices from 20 to 13; the target was 22 and 12. A cold reader read draft 11 on 18 December and recommends rejection at JEDC or JAE
 (`letter/notes/referee-pass-draft-11.md`: its points, our checks, eight slips corrected at once, and
 the plan for the next fix pass, which waits for Bruno). Still open: "we" with one author and how the

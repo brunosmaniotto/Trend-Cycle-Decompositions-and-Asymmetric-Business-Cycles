@@ -1005,7 +1005,7 @@ FULLSETS = {"outlier": ("outlier_k050", "outlier_k100"), "skewed": SKEWED, "skew
             "symm": ("gi_occ", "gi_lin", "gs_free"), "models": SKEWED + OTHER,
             "extrasym": ("trend_linear_k000", "trend_breaks_k000", "length_r97_k000", "fat_tails_k000", "vol_break_k000",
                          "ms_T200_p9_t00", "ms_k000", "skew_k000", "outlier_k000"),
-            "extrapow": ("trend_rw_k100", "ms_k100"), "fattails": ("fat_tails_k000",), "r97": ("length_r97_k000",), "volbreak": ("vol_break_k000",),
+            "extrapow": ("trend_rw_k100", "ms_k100"), "fattails": ("fat_tails_k000",), "r97": ("length_r97_k000",), "volbreak": ("vol_break_k000",), "outlier0": ("outlier_k000",),
             "asymtrend": ("ms_k000", "skew_k000")}
 EXTRALAB = {"trend_linear_k000": "Straight-line trend", "trend_breaks_k000": "Broken-line trend",
             "length_r97_k000": "Persistence of the cycle 0.97", "fat_tails_k000": "Student $t$ shocks, four degrees of freedom",

@@ -1747,3 +1747,14 @@ parts of the paper stay as they are. No section, no framing and no model was add
     one; Psaradakis and V\'avra (2019) already rank a bootstrap triples test first, which the draft
     did not say when it recommended that test; the eight designs of a sentence of the introduction;
     and both halves of what Hodrick (2020) finds. No number changed.
+
+52. **The eleven designs outside the null of the bootstrap at 500 series (19 December).** The run of
+    item 47 finished (`python -m qhp.fullboot extra 500 399 6 125`). Over the nine symmetric designs,
+    three statistics and four lengths the mean rejection rate is 0.053 and the largest 0.086. With a
+    standard error of 0.010 for a rate, 14 of the 102 are more than two standard errors above 0.05:
+    6 with Student t shocks (0.07 to 0.08, one of them at 304 quarters), 6 with a symmetric cycle and
+    one quarter 8 percent lower (skewness and triples, 0.07 to 0.09 at 200 quarters and more), and one
+    each with a straight-line and a broken-line trend. The paper said that only fat tails in short
+    samples were an exception. It now says that the tests reject above the nominal rate with fat-tailed
+    shocks or one outlying quarter (abstract, introduction, Section 6.3, conclusion, Appendix E), and
+    the paragraph that recommends the triples test says that its size is not exact with such a quarter.

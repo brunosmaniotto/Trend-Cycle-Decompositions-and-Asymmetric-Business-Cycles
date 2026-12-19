@@ -1712,12 +1712,14 @@ def test_draft9_extra_designs_with_a_bootstrap_for_every_series():
     assert x["n"].nunique() == 1 and x["n"].iloc[0] >= 250 and len(x) == 102
     r = x["reject_two_05"]
     assert abs(r.mean() - 0.05) < 0.01                                    # the mean that the text gives is close to 0.05
-    # "the tests reject too often in short samples" with fat tails: the cells above two standard errors are mostly there
+    # the cells above two standard errors are mostly those with fat tails and with one outlying quarter, which the text names
     above = x[r > 0.05 + 2 * np.sqrt(0.05 * 0.95 / x["n"])]
     fat = above[above.index.get_level_values("design") == "fat_tails_k000"]
+    out = above[above.index.get_level_values("design") == "outlier_k000"]
     assert D.value("fullsetabove2se:extrasym:raw") == str(len(above)) and D.value("fullsetabove2se:fattails:raw") == str(len(fat))
-    assert len(fat) >= 3 and len(fat) > len(above) / 2 and set(fat.index.get_level_values("T")) <= {120, 200}
-    assert r.idxmax()[0] == "fat_tails_k000" and r.max() < 0.11
+    assert D.value("fullsetabove2se:outlier0:raw") == str(len(out))
+    assert len(fat) >= 3 and len(out) >= 3 and len(fat) + len(out) >= 0.8 * len(above) and r.max() < 0.10
+    assert "l1l2" not in set(out.index.get_level_values("stat"))        # "the skewness and the triples test" in that design
     # resampling is worse there: the wild bootstrap reduces the effect of fat tails and does not remove it
     assert D.rob.loc[("fat_tails_k000", "skew_hp"), "reject_boot"] > D.rob.loc[("fat_tails_k000", "skew_hp"), "reject_wild"]
     # the trend hides the cycle: some power behind a random walk, none behind a switching trend
@@ -1850,7 +1852,7 @@ def test_draft10_second_pass_benchmarks_and_wording():
     for gone in ("alarms are at the nominal rate", "close to symmetric whatever the truth", "symmetric whatever the cycle", "with large shocks",
                  "Six other countries", "lower by up to \\N{range:trend:q50:skewed:min:gain} percent when"):
         assert gone not in tex, gone
-    for there in ("at close to the nominal rate", "fat-tailed shocks in short samples", "they are detections", "\\citet{morley_piger2012}", "\\citet{morley_panovska2020}",
+    for there in ("at close to the nominal rate", "above it with fat-tailed shocks or one outlying quarter", "they are detections", "\\citet{morley_piger2012}", "\\citet{morley_panovska2020}",
                   "\\citet{beaudry_koop1993}", "\\citet{jensen_etal2020}", "gouletcoulombe2025", "a paper's own calibration"):
         assert there in tex, there
     bib = (PAPER / "references.bib").read_text(encoding="utf-8")
