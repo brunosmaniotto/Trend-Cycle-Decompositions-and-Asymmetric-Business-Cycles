@@ -179,3 +179,28 @@ cutting Parts 2 and 3 down is not followed.
 
 For Bruno to decide: the journal tier, given this verdict; and whether he can get the published
 Aiyar and Voigts article, which we have read only in its working paper and abstract.
+
+## What the fix pass did (draft 12, 19 December 2026)
+
+Bruno said go on 19 December. Items 53 to 59 of `CHANGELOG.md`.
+
+| Point | What was done |
+| --- | --- |
+| F1 | Not answered by a new result, as planned. The introduction now says of each part what is known: the level is not most of the error, the recommended test is the one of Psaradakis and V\'avra (2019), and what Part 2 adds is the statistic, the bootstrap for a series with a trend and the evaluation on models with a known cycle. The reader's advice to cut Parts 2 and 3 down was not followed (scope). |
+| F2 | Item 53. The models were not confirmed with their authors and no code of theirs was run. |
+| R1, R2 | Item 54. The plucking designs against the model gap have a clause, not a paragraph. |
+| R3 | Item 55. |
+| R4 | Item 52 (the 500 series). |
+| R5, R6 | Item 56. |
+| R7 | The choices not varied are listed; how often roots are shrunk was not counted (it would need a run). |
+| R8 | Item 56 and the sentence on the one-sided p-values. The samples still end at different dates, now with the reason. |
+| R9 | Table 3 says that Baxter-King was run. The smoothing parameter is still not varied, and the discarded fits of the unobserved-components model are not counted. |
+| R10 | The third limit of the absolute fit is now "not established at the last quarter", with the standard error. |
+| R11, R12 | Item 57. Standard errors are still within a training run, which Section 7.4 says. |
+| R13 | Items 56 and 59. The published Aiyar and Voigts article is still read only in its abstract; the sentence on what they propose is now about the working paper. Hodrick (2020) is read in its abstract only. |
+| R14 | Item 58. |
+| R15 | Reworded; no new seeds were run. |
+| R16 | Not answered (scope). |
+| Polish | Most of the 30. Not done: one name for the trend with an absolute fit throughout (P6), a table of the counting units (P7), the figures (P11), the bibliography details (P30), and "we" with one author (deferred by Bruno). |
+
+The text is longer for it: 45 pages, about 26 of text, where draft 11 had 44 and 25.

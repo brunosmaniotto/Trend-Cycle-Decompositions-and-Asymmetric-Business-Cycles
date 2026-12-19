@@ -1766,7 +1766,7 @@ def test_draft9_network_against_a_linear_filter():
     assert D.lin.loc[("hns_elb", LIN["out"]), "vs_hp"] > 1.1 and D.seeds.loc[("hns_elb", LRN["out"]), "vs_hp"] > 1.1
     assert D.lin.loc[("hns_elb", LIN["out"]), "mean_err"] < -0.5
     tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
-    assert "On a model that neither has seen the two are level" in tex
+    assert "On a model that neither has seen the two do equally well" in tex
 
 
 def test_draft9_two_model_cycles_on_a_random_walk_trend():
@@ -1852,7 +1852,7 @@ def test_draft10_second_pass_benchmarks_and_wording():
     for gone in ("alarms are at the nominal rate", "close to symmetric whatever the truth", "symmetric whatever the cycle", "with large shocks",
                  "Six other countries", "lower by up to \\N{range:trend:q50:skewed:min:gain} percent when"):
         assert gone not in tex, gone
-    for there in ("at close to the nominal rate", "above it with fat-tailed shocks or one outlying quarter", "they are detections", "\\citet{morley_piger2012}", "\\citet{morley_panovska2020}",
+    for there in ("at close to the nominal rate", "above it with fat-tailed shocks or one outlying quarter", "Under the null as stated these rejections are correct", "\\citet{morley_piger2012}", "\\citet{morley_panovska2020}",
                   "\\citet{beaudry_koop1993}", "\\citet{jensen_etal2020}", "gouletcoulombe2025", "a paper's own calibration"):
         assert there in tex, there
     bib = (PAPER / "references.bib").read_text(encoding="utf-8")
@@ -1973,7 +1973,7 @@ def test_draft11_two_benchmarks_for_the_trained_filter():
     rows = [line for line in tab.splitlines() if line.startswith("Plucking, inflation 2")]
     assert len(rows) == 2 and all(r.count("&") == 15 for r in rows)
     tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
-    assert "On a model that neither has seen the two are level" in tex and "so the failure there is one of level only" in tex
+    assert "On a model that neither has seen the two do equally well" in tex and "so the failure there is one of level only" in tex
 
 
 def test_draft11_small_points_of_the_cold_read():
@@ -2004,3 +2004,61 @@ def test_draft11_small_points_of_the_cold_read():
     # the eleven designs outside the null of the bootstrap have the same number of series, 250 or more
     x = D.full[D.full.index.get_level_values("design").isin(FULLSETS["extrasym"] + FULLSETS["extrapow"])]
     assert x["n"].nunique() == 1 and x["n"].iloc[0] >= 250
+
+
+def test_draft12_points_of_the_cold_read_of_draft11():
+    """Draft 12: what the cold reader of draft 11 found wrong or missing, and what the text now says about it."""
+    from paper.make_paper import Data, SKEWED, OTHER, OWN4, LABEL
+    D = Data()
+    A = list(SKEWED + OTHER)
+    tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
+    main = tex.split("\\appendix")[0]
+    # the level is the larger part of the error of HP in three designs only, and the text names them
+    share = pd.Series({d: D.rep.loc[(d, "trend", "HP"), "level_share"] for d in A})
+    assert set(share[share > 0.5].index) == {"dns_pi2", "sgu_g99", "gs_high"} and D.value("levelshare:all:abovehalf:raw") == "3"
+    assert "the plucking model at 2 percent inflation, the baseline wage-floor model and the design with strong hysteresis" in main
+    assert "mostly an error of level" not in tex
+    # with the level removed the error is of the same order where the cycle is symmetric
+    lo, hi = float(D.value("hpresid:all:min")), float(D.value("hpresid:all:max"))
+    slo, shi = float(D.value("hpresid:symm:min")), float(D.value("hpresid:symm:max"))
+    assert 0.4 < lo <= slo <= shi <= hi < 0.9
+    # the model gap is a second target in eleven designs; the other six repeat the first
+    assert set(A) - set(D.second(A)) == {"hns_elb", "hns_free", "gi_occ", "gi_lin", "kn_pluck", "kn_clark"}
+    assert D.value("secondtarget:all:raw") == "11" and D.value("secondtarget:skewed:raw") == "9"
+    # the models: no "published models" in the text, the three departures are in the introduction
+    assert "published models" not in tex and "seven models rebuilt from published papers" in tex
+    assert "Three of them reproduce those numbers only at a parameter value that differs from the printed one" in main
+    assert set(OWN4) == {"dns_pi2", "af_base", "sgu_g99", "kn_pluck"}
+    # counts of Table 7 are taken at its two decimals, so that the table gives them
+    tab = (ROOT / "paper" / "tables" / "learned_text.tex").read_text(encoding="utf-8")
+    rows = [[c.strip() for c in line.rstrip("\\ ").split("&")] for line in tab.splitlines() if line.count("&") == 15 and line.split("&")[0].strip() in LABEL.values()]
+    assert len(rows) == 34
+    num = lambda c: float(c.replace("$", "").replace("−", "-"))
+    a = rows[:17]
+    assert D.value("trcount:net:interior:out:below:raw") == str(sum(num(r[2]) < 1 for r in a))
+    assert D.value("trcount:net:interior:out:above:raw") == str(sum(num(r[2]) > 1 for r in a)) == "5"
+    assert D.value("trcount:hpc:interior:out:below:raw") == str(sum(num(r[8]) < 1 for r in a))
+    assert D.value("trcount:net:interior:out:lin:raw") == str(sum(num(r[2]) < num(r[6]) for r in a))
+    assert D.value("trcount:net:interior:out:lin:gt:raw") == str(sum(num(r[2]) > num(r[6]) for r in a))
+    assert D.value("trlevel:interior:out:raw") == str(sum(abs(num(r[15])) > abs(num(r[13])) for r in a)) == "8"
+    worse = {r[0] for r in a if abs(num(r[15])) > abs(num(r[13]))}
+    assert {LABEL[d] for d in ("gs_elb", "gs_high", "gs_free", "gi_lin", "kn_clark", "hns_elb")} <= worse   # "the hysteresis designs and three symmetric ones"
+    assert "fails at the lower bound" in tex and "fails on one" not in tex
+    # the mean minus the median of the HP cycle does nearly what the fit difference does
+    x = D.full.xs(304, level="T")["reject_two_05"].unstack("stat").loc[list(SKEWED)]
+    assert 0 < x["l1l2"].mean() - x["medgap_hp"].mean() < 0.06
+    # the wild bootstrap costs the skewness test power and not the triples test; resampling over-rejects with fat tails
+    assert D.rob.loc[("plain_k100", "skew_hp"), "reject_boot"] - D.rob.loc[("plain_k100", "skew_hp"), "reject_wild"] > 0.15
+    assert D.rob.loc[("plain_k100", "triples_hp"), "reject_wild"] >= D.rob.loc[("plain_k100", "triples_hp"), "reject_boot"]
+    assert D.rob.loc[("fat_tails_k000", "skew_hp"), "reject_boot"] > 0.10
+    # one null: in the wage-rigidity model with the paper's shocks the HP cycle is skewed and the true cycle is not
+    assert D.mod.loc[("af_base", "trend", "HP"), "skew_est"] < -0.3 and abs(D.full.loc[("af_base", "l1l2", 304), "true_skew"]) < 0.1
+    assert "rejections of a true null" not in tex and "sufficient for it and not necessary" in main
+    # the appendix table of the shape has the correlations and the change of the cycle, which the text quotes
+    sh = (ROOT / "paper" / "tables" / "models_shape_trend.tex").read_text(encoding="utf-8")
+    assert "Correlation" in sh and "At the constraint" not in sh
+    assert all(line.count("&") == 13 for line in sh.splitlines() if line.startswith("Plucking, inflation 2"))
+    # the two papers with theory for stationary series are cited, and the paragraph on the training is in the appendix
+    assert "\\citet{bai_ng2005}" in main and "\\citet{psaradakis_vavra2022}" in main
+    assert "\\paragraph{The trained filter.}" in tex.split("\\appendix")[1] and "256 and 128 units" in tex
+

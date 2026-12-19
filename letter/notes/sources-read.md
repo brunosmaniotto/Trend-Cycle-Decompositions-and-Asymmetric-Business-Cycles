@@ -86,3 +86,24 @@ paraphrase of a web page made by the fetch tool was seen.
   of ours cite could not be opened again on this day. A reader with access to the journal should check the body.
 - The fetch tool keeps copies of the files it opens in the folder of the session, outside the repository. Nothing was
   added to the repository.
+
+## Added on 19 December 2026 (draft 12, after the cold reading of draft 11)
+
+Read by a subagent through open copies; nothing was downloaded into the repository.
+
+- Bai and Ng (2005), JBES 23(1): the published article on an author's page, main text of Sections 1 to 5,
+  proofs not read. Limiting normal distribution of the sample skewness of a serially correlated
+  stationary series, with a long-run variance estimated by a kernel; the same for least-squares
+  residuals with stationary regressors. Nothing on detrended or filtered series.
+- Psaradakis and V\'avra (2022), JBES 40(4): the full main text of the working paper (National Bank of
+  Slovakia 7/2020) and the introduction, Theorem 1 and Sections 4 to 6 of the accepted manuscript,
+  proofs not read. Asymptotic normality of the triples statistic for strictly stationary weakly
+  dependent series, inference by subsampling. Its introduction attributes to Psaradakis and V\'avra
+  (2019) the finding that a bootstrap triples test did best among twenty tests, which is what the
+  paper now says of that article. It notes that Verbrugge (1997) and Razzak (2001) applied the triples
+  test to business cycles.
+- Hodrick (2020), NBER Working Paper 26750: abstract only (the full text was not open to the fetch).
+  In basic time-series models Hamilton's filter dominates, and in the more complex models the
+  Hodrick-Prescott and Baxter-King filters do. The paper cites it for that and no more.
+- Verbrugge (1997), Razzak (2001) and Koenker, Ng and Portnoy (1994) are cited again in a clause each;
+  how they were read is in the first section of this file.

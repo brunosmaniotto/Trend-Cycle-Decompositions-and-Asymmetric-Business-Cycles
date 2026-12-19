@@ -145,6 +145,7 @@ LRN = {"HP": "HP", "med": "median trend", "lik": "likelihood rule", "mode": "mod
 SCOPE = {"four": "four dates", "last": "last"}
 HPC = {"all": "HP plus constant, all", "out": "HP plus constant, family left out"}
 OWN7 = ("dns_pi2", "af_base", "hns_elb", "sgu_g99", "gi_occ", "gs_elb", "kn_pluck")    # one design for each model: the calibration of its paper
+OWN4 = ("dns_pi2", "af_base", "sgu_g99", "kn_pluck")   # the models whose numbers are reproduced with no parameter that departs from the paper
 LIN = {"HP": "HP", "all": "linear, all", "out": "linear, family left out", "sym": "linear, symmetric designs", "skw": "linear, skewed designs"}
 LEND = {"HP": "HP", "all": "learned, all", "out": "learned, family left out", "UC": "UC", "med": "qHP50", "q80": "qHP80",
         "lik": "likelihood rule, upper", "mode": "mode rule, upper"}
@@ -394,6 +395,11 @@ class Data:
             return pd.Series({d: self.seeds.loc[(d, LRN[scope]), "vs_hp"] for d in ds})
         a = self.lend_all[(self.lend_all["scope"] == "four dates") & (self.lend_all["estimate"] == LEND[scope])]
         return a.groupby("design")[col].mean().loc[ds]
+
+    def second(self, group):
+        """The designs of a group whose model defines a gap that is not the first target (deviation from the path without shocks)."""
+        a = lambda d, t: self.rep.loc[(d, t, "HP"), ["rmse", "mean_true", "sd_true"]].to_numpy(float)
+        return tuple(d for d in group if (d, "gap", "HP") in self.rep.index and not np.allclose(a(d, "gap"), a(d, "trend")))
 
     def modzero(self, design, target):
         """RMSE of an estimate of zero in every quarter: the mean over series of the root mean square of the true cycle."""
@@ -671,7 +677,7 @@ class Data:
             e = pd.read_csv(RES / "repairs" / "example_series.csv")[p[1]].dropna()
             v = {"mean": e.mean(), "min": e.min(), "max": e.max(), "sd": e.std()}[p[2]]
         elif kind == "levelsplit":  # levelsplit:<target>:<sys|sam|rmse|mean_err|mean_true>:<design>, or ...:<skewed|other|all>:<min|max|median>
-            groups = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER}
+            groups = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER, "skewed2": self.second(SKEWED)}
             if p[3] in groups:
                 x = [self.levelsplit(d, p[1])[p[2]] for d in groups[p[3]]]
                 v = {"min": np.min, "max": np.max, "median": np.median}[p[4]](x)
@@ -718,7 +724,7 @@ class Data:
         elif kind == "hpcse":      # hpcse:<interior|end>: largest standard error of the ratio to HP of HP plus a constant
             x = self.hpc.xs(p[1], level="part")
             v = x[x.index.get_level_values("estimate") != "HP"]["vs_hp_se"].max()
-        elif kind in ("trcount", "trrange", "trown"):
+        elif kind in ("trcount", "trrange", "trown", "trprinted"):
             # trcount:<net|lin|hpc>:<interior|end>:<all|out>:<below|belowc|lin|hpc>: designs where the filter is below HP (below), below
             #   HP with the mean error removed (belowc), below the linear filter (lin) or below HP plus a constant (hpc)
             # trown: the same count over the seven models at the calibration of their papers
@@ -728,9 +734,11 @@ class Data:
                 group = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER, "own": OWN7}[p[4]]
                 v = x.loc[list(group)].min() if p[5] == "min" else x.loc[list(group)].max()
             else:
-                y = 1.0 if p[4] in ("below", "belowc") else self.trained(p[4], p[2], p[3])
-                z = x < y
-                v = int(z.loc[list(OWN7)].sum()) if kind == "trown" else int(z.sum())
+                # counts are taken at the two decimals that the table prints, so that a reader can check them; a tie is on neither side
+                y = 1.0 if p[4] in ("below", "belowc", "above") else self.trained(p[4], p[2], p[3]).round(2)
+                x = x.round(2)
+                z = (x > y) if (p[4] == "above" or p[-1] == "gt") else (x < y)
+                v = int(z.loc[list(OWN7)].sum()) if kind == "trown" else int(z.loc[list(OWN4)].sum()) if kind == "trprinted" else int(z.sum())
         elif kind == "linrange":   # linrange:<estimate>:<skewed|other|all>:<min|max>[:column]
             group = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER}[p[2]]
             x = [self.lin.loc[(d, LIN[p[1]]), p[4] if len(p) > 4 else "vs_hp"] for d in group]
@@ -765,7 +773,25 @@ class Data:
         elif kind == "levelshare":  # levelshare:<skewed|other|all>:<min|max|median>: squared mean error over MSE of HP, by design
             group = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER}[p[1]]
             x = [self.rep.loc[(d, "trend", "HP"), "level_share"] for d in group]
-            v = {"min": np.min, "max": np.max, "median": np.median}[p[2]](x)
+            v = int(sum(z > 0.5 for z in x)) if p[2] == "abovehalf" else {"min": np.min, "max": np.max, "median": np.median}[p[2]](x)
+        elif kind == "hpresid":    # hpresid:<skewed|other|all|symm>:<min|max>, or hpresid:<design>: s.d. of the error of HP with the mean error
+            #                        of each series removed, over the s.d. of the true cycle (deviation from trend)
+            groups = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER, "symm": ("gi_occ", "gi_lin", "gs_free", "kn_clark")}
+            f = lambda d: self.rep.loc[(d, "trend", "HP"), "sd_err"] / self.rep.loc[(d, "trend", "HP"), "sd_true"]
+            v = f(p[1]) if p[1] not in groups else {"min": min, "max": max}[p[2]](f(d) for d in groups[p[1]])
+        elif kind == "secondtarget":  # secondtarget:<skewed|all>: designs whose model defines a gap that differs from the first target
+            v = len(self.second(SKEWED if p[1] == "skewed" else SKEWED + OTHER))
+        elif kind == "trlevel":    # trlevel:<interior|end>:<all|out>: designs where the mean error of the network is larger in absolute
+            #                        value than that of HP, at the two decimals of the table
+            n = 0
+            for d in SKEWED + OTHER:
+                if p[1] == "interior":
+                    hp, net = self.lrn.loc[(d, "HP"), "mean_err"], self.seeds.loc[(d, LRN[p[2]]), "mean_err"]
+                else:
+                    a = self.lend_all[(self.lend_all["scope"] == "four dates") & (self.lend_all["design"] == d)].groupby("estimate")["mean_err"].mean()
+                    hp, net = a.loc["HP"], a.loc[LEND[p[2]]]
+                n += abs(round(net, 2)) > abs(round(hp, 2))
+            v = int(n)
         elif kind == "designstatus":  # designstatus:<paper|variant|no>: number of model designs of each kind
             st = design_table(self)
             v = sum(x.lower().startswith(p[1]) for x in st.values())
@@ -1117,9 +1143,9 @@ def tables(D):
             x = D.mod.loc[(d, target)]
             rows.append([LABEL[d], f2(x.loc["HP", "skew_true"])] + [f2(x.loc[n, "skew_est"]) for n in FOUR.values()]
                         + [f"{100 * x.loc['HP', 'pos_true']:.0f}"] + [f"{100 * x.loc[n, 'pos_est']:.0f}" for n in FOUR.values()]
-                        + [f2(x.loc["HP", "bound_true"]), f2(x.loc["HP", "bound_err"])])
-        write_table(f"models_shape_{target}", " & \\multicolumn{5}{c}{Skewness} & \\multicolumn{5}{c}{Positive} & \\multicolumn{2}{c}{At the constraint} \\\\\n\\cmidrule(lr){2-6}\\cmidrule(lr){7-11}\\cmidrule(lr){12-13}\nDesign & True & HP & BK & Ham. & UC & True & HP & BK & Ham. & UC & Cycle & HP error",
-                    rows, "lrrrrrrrrrrrr")
+                        + [f2(x.loc["HP", "corr"]), f2(x.loc["Hamilton", "corr"]), f2(D.rev.loc[d, "skew_d8"])])
+        write_table(f"models_shape_{target}", " & \\multicolumn{5}{c}{Skewness} & \\multicolumn{5}{c}{Positive} & \\multicolumn{2}{c}{Correlation} & Change \\\\\n\\cmidrule(lr){2-6}\\cmidrule(lr){7-11}\\cmidrule(lr){12-13}\nDesign & True & HP & BK & Ham. & UC & True & HP & BK & Ham. & UC & HP & Ham. & Skew.",
+                    rows, "lrrrrrrrrrrrrr")
         # repairs
         rows = []
         for d in order:

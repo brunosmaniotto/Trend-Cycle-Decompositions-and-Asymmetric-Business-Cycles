@@ -1758,3 +1758,59 @@ parts of the paper stay as they are. No section, no framing and no model was add
     samples were an exception. It now says that the tests reject above the nominal rate with fat-tailed
     shocks or one outlying quarter (abstract, introduction, Section 6.3, conclusion, Appendix E), and
     the paragraph that recommends the triples test says that its size is not exact with such a quarter.
+
+## Draft 12 (19 December 2026): the fix pass on the cold reading of draft 11
+
+Bruno said go on the plan of `notes/referee-pass-draft-11.md`. No section, table or run was added.
+
+53. **The models are called what they are.** "Seven published models" is gone from the abstract, the
+    title of Section 3.2, the caption of Table 1 and Section 7. The introduction says that three of the
+    seven reproduce their paper's numbers only at a parameter that differs from the printed one and
+    that none is confirmed with its authors. Section 3.2 names the four that are reproduced without
+    such a departure (the two plucking models, wage rigidity, the wage floor) and says that the level
+    numbers of the introduction are theirs. Section 7.2 gives the count of the network over these four
+    (key `trprinted`, set `OWN4`). Nothing was sent to the authors.
+54. **Level and shape.** The level is the larger part of the mean squared error of Hodrick-Prescott in
+    3 of the 17 designs, which the introduction, Section 4.1 and the conclusion now say. With the mean
+    error of each series removed the error has between 0.50 and 0.83 of the standard deviation of the
+    true cycle, and 0.72 to 0.74 in the four designs with a symmetric cycle (key `hpresid`): most of
+    the error is what a smoothing parameter of 1,600 does to any persistent cycle. The summary against
+    the model gap is over the 11 designs that have a second target (9 of them skewed; keys
+    `secondtarget`, group `skewed2`), and the text says that the other six repeat the first target.
+55. **One null.** The null of the tests is the symmetry of the filtered cycle. The bootstrap imposes a
+    condition that is sufficient for it. Section 6.4 no longer calls the rejections in the wage-rigidity
+    model "rejections of a true null": the Hodrick-Prescott cycle of that model has a skewness of
+    -0.40 where the true cycle has 0.02, so under the null as stated they are correct.
+56. **The test section.** A paragraph on the mean minus the median of the Hodrick-Prescott cycle, which
+    Table 5 printed and the text did not mention: it rejects in 0.46 of series on average over the
+    eleven skewed designs where the fit difference rejects in 0.49, without a second trend. The
+    paragraph that recommends the triples test says that part of its ranking is the bootstrap (the
+    skewness test rejects in 0.81 of series with resampled residuals and 0.61 with the wild bootstrap
+    in the calibrated design with kappa = 1) and why the wild bootstrap is kept. The choices that the
+    experiments do not vary are listed. Bai and Ng (2005) and Psaradakis and V\'avra (2022) are cited
+    for the theory that exists for stationary series, after reading them (`notes/sources-read.md`).
+    Power for the G7 samples is quoted at 240 quarters. "Should recover that" is gone.
+57. **The trained filter.** The abstract says that it fails at the lower bound. Counts of Table 7 are
+    taken at the two decimals that the table prints, with ties on neither side (the network is ahead
+    of the linear filter in 8 designs and behind in 7 with the model left out, where draft 11 said 9;
+    the constant is below Hodrick-Prescott in 10 designs and 4 calibrations at the last quarter,
+    where draft 11 said 11 and 5). The mean error of the network is larger in absolute value than
+    that of Hodrick-Prescott in 8 of 17 designs with the model left out (key `trlevel`), which the
+    text now says. The gain of 15 percent on the symmetric linear designs is named as what fitting to
+    the persistence and the trend buys, against which the other gains are to be read. A paragraph in
+    Appendix B gives the training (layers of 256 and 128 units, Adam, 12 passes, how the training
+    series are drawn).
+58. **Numbers that no table printed.** The correlations of the Hodrick-Prescott and Hamilton cycles
+    with the true cycle and the skewness of the eight-quarter change of the true cycle are columns of
+    Table 10, in place of the two columns at the constraint, which the text never used. The three
+    sentences on Hamilton's mean error at the last quarter with a symmetric cycle are cut. The
+    skewness of the model gap of the wage-rigidity model went with the rewrite of Section 6.4. Two
+    resampled p-values stay in the text, marked as not in the table. Appendix D still gives ranges
+    and refers to the files for the results by design.
+59. **Small points.** Verbrugge (1997), Razzak (2001) and Koenker, Ng and Portnoy
+    are cited again. The first page says "This version". "More powerful filter", "the two are level",
+    "It has three limits", "What separates the two is one quarter" and "filtered in levels" are
+    reworded. Step 5 of the bootstrap defines S, and the footnote says how roots are shrunk. Table 3
+    says that the Baxter-King filter was run and is not shown, and which random walk it uses. The note
+    on the mean error of 0.54 no longer asserts sampling error without a reason. Appendix F opens with
+    its sentence, before its tables.

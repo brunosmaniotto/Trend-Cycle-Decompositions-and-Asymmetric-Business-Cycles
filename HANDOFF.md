@@ -18,33 +18,32 @@ the constructive ending. It is not a paper about diagnosing asymmetry (Bruno's w
 not need a "positive headline" hunt: it says what was done, what could be quantified, that L1 helps
 and is not enough, and then gives the trained filter.
 
-The draft is `letter/paper/paper.pdf`: **draft 11, 44 pages, main text 24, appendices 13**.
+The draft is `letter/paper/paper.pdf`: **draft 12, 45 pages, main text about 26, appendices 13**.
 
-**Where it stands on 19 December.** Draft 11 is the fix pass on the cold reading of draft 10
-(`letter/notes/referee-pass-draft-10.md`, whose last section says what was done with each point;
-items 43 to 50 of the change log). Bruno said go on its four decisions on 18 December. Part 3 has two
-more benchmarks in Table 7, the Hodrick-Prescott cycle plus a constant fitted to the training series
-and ratios with the mean error removed: a linear filter does about as well as the network on models
-that neither has seen, and the constant has about half of the gain where the cycle is skewed. The
-paper recommends one test, the triples test with the wild bootstrap, states the null as the symmetry
-of the filtered cycle, and reports the fit difference for what it measures. The eleven designs
-outside the null of the bootstrap have 500 series each (`python -m qhp.fullboot extra 500 399 6 125`,
-about an hour and a half for a round of 125 on six cores). The tests reject above the nominal rate,
-at 7 to 9 percent, with fat-tailed shocks and with one outlying quarter in a symmetric cycle, and
-the text says so. The text was cut from 28 to 24
-pages and the appendices from 20 to 13; the target was 22 and 12. A cold reader read draft 11 on 18 December and recommends rejection at JEDC or JAE
-(`letter/notes/referee-pass-draft-11.md`: its points, our checks, eight slips corrected at once, and
-the plan for the next fix pass, which waits for Bruno). Still open: "we" with one author and how the
-paper states Claude's part (deferred by Bruno), the title, the journal. The sections headed
-"Structure of draft 6" and "What draft 6 added" below describe an older order; the current order is
-in the last sections of `letter/CHANGELOG.md`.
+**Where it stands on 19 December.** Draft 12 is the fix pass on the cold reading of draft 11
+(`letter/notes/referee-pass-draft-11.md`: the report, our checks, and what was done with each point;
+items 51 to 59 of the change log). That reader recommended rejection at JEDC or JAE: no part with a
+new result at that level, and models that are reconstructions. The structure of three parts stayed
+(scope of 14 December). What changed: the models are "rebuilt from published papers", with the three
+departures in the introduction; the level is said to be the larger part of the error in 3 of 17
+designs only; the tests have one null, the symmetry of the filtered cycle; the paper says that the
+triples test is the one Psaradakis and Vavra (2019) already rank first, that the wild bootstrap
+costs the skewness test power, and that the mean minus the median of the Hodrick-Prescott cycle does
+nearly what the fit difference does; counts of Table 7 are at its two decimals; the eleven designs
+outside the null of the bootstrap have 500 series each, and the tests reject above the nominal rate
+with fat tails and with one outlying quarter. Next: a cold reader on draft 12, then its points to
+Bruno before any further fix pass. Still open: the journal tier, the published Aiyar and Voigts
+article (read only in its working paper and abstract), "we" with one author and how the paper states
+Claude's part (deferred by Bruno), the title. The sections headed "Structure of draft 6" and "What
+draft 6 added" below describe an older order; the current order is in the last sections of
+`letter/CHANGELOG.md`.
 
 ## How to build and test
 
 From `letter/`, Python 3.13, `pip install -r requirements.txt`, TeX Live for the PDF.
 
 ```bash
-python -m pytest tests -q                      # 92 tests, about two minutes
+python -m pytest tests -q                      # 93 tests, about two minutes
 PYTHONPATH=. python paper/make_paper.py        # numbers.tex, tables, figures
 cd paper && pdflatex paper && bibtex paper && pdflatex paper && pdflatex paper
 ```
