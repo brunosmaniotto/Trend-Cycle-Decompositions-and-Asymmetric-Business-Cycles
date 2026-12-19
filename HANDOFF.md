@@ -18,7 +18,7 @@ the constructive ending. It is not a paper about diagnosing asymmetry (Bruno's w
 not need a "positive headline" hunt: it says what was done, what could be quantified, that L1 helps
 and is not enough, and then gives the trained filter.
 
-The draft is `letter/paper/paper.pdf`: **draft 14, 50 pages, main text about 30**. Draft 14 is the fix pass on the cold reading of draft 13 (`letter/notes/referee-pass-draft-13.md`, last section; items 65 to 72 of the change log): one null with a column in the tables, the bootstrap of the cycle on the unemployment rate and industrial production, baseline designs of our versions of the models, a first page that says the paper is a measurement. The length was not brought down, and the notes say why.
+The draft is `letter/paper/paper.pdf`: **draft 14, 50 pages, main text about 30**. Draft 14 is the fix pass on the cold reading of draft 13 (`letter/notes/referee-pass-draft-13.md`, last section; items 65 to 72 of the change log): one null with a column in the tables, the bootstrap of the cycle on the unemployment rate and industrial production, baseline designs of our versions of the models, a first page that says the paper is a measurement. The length was not brought down, and the notes say why. A fourth cold reader has read draft 14 (`letter/notes/referee-pass-draft-14.md`): no fatal numerical error, reject at JEDC as it stands, slips corrected, and a plan of seven items with four decisions that wait for Bruno.
 
 **Where it stands on 19 December.** Draft 12 is the fix pass on the cold reading of draft 11
 (`letter/notes/referee-pass-draft-11.md`: the report, our checks, and what was done with each point;

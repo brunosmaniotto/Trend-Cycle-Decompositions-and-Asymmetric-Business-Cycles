@@ -1960,3 +1960,18 @@ Bruno said go on the plan of `notes/referee-pass-draft-11.md`. No section, table
     the shorter samples, which do not all contain the quarter, its skewness test rejects in 0.12,
     0.14 and 0.10 of series against 0.05, 0.08 and 0.08. The text of draft 13 gave the rates at 304
     alone. Section 6.3 now gives both, and a test pins them.
+
+## Cold reading of draft 14 (19 December 2026)
+
+74. **A fourth reader: no fatal numerical error, reject at JEDC as it stands, slips corrected.**
+    The report, our checks and the plan are in `notes/referee-pass-draft-14.md`. One slip
+    mattered: the text said that the bootstrap of the cycle "gives the same answer" for the
+    unemployment rate as the wild bootstrap in the three ways of filtering, and Table 6 shows that
+    its skewness test rejects in all three (0.008, 0.012, 0.045). Corrected. Also corrected: the
+    distance between the two sets of artificial series is printed at three decimals (0.014); six
+    of the seven models are checked against numbers of their papers, not seven; the linear
+    statistical model is said to be counted among the simulated designs where the null holds; the
+    eight designs of the introduction are said to include a variant of ours; one sentence without
+    a referent; "resampled residuals" and "Cycle" in a table header; the note of Table 3 gives the
+    difference in skewness between its 500 series and the 1,000 of Tables 4 and 10 (key
+    `mtdiff:<design>:se:<column>`). 50 pages, 97 tests.

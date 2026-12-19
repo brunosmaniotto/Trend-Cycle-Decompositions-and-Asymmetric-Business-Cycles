@@ -864,7 +864,9 @@ class Data:
             raw = pd.read_csv(RES / "models" / f"raw_{p[1]}.csv").query("target == 'trend' and filter == 'HP'")
             n = int(self.mt.loc[(p[1], "i2", "trend", "HP"), "n"])
             assert abs(raw[raw["rep"] < n]["rmse"].mean() - self.mt.loc[(p[1], "i2", "trend", "HP"), "rmse"]) < 1e-3
-            v = raw["rmse"].std(ddof=1) * np.sqrt(1.0 / n - 1.0 / len(raw))
+            col = p[3] if len(p) > 3 else "rmse"      # mtdiff:<design>:se:<column> for another column, the skewness of the cycle
+            assert abs(raw[raw["rep"] < n][col].mean() - self.mt.loc[(p[1], "i2", "trend", "HP"), col]) < 1e-3
+            v = raw[col].std(ddof=1) * np.sqrt(1.0 / n - 1.0 / len(raw))
         elif kind == "usocyc":     # usocyc:<series>:<start>:<end>:<variant>:<statistic>[:column]: results/asymtest/us_other_cycle_bootstrap.csv
             x = pd.read_csv(RES / "asymtest" / "us_other_cycle_bootstrap.csv").set_index(["series", "start", "end", "variant", "stat"])
             v = x.loc[(p[1], p[2], p[3], p[4], p[5]), p[6] if len(p) > 6 else "p_two_sided"]
@@ -1679,7 +1681,7 @@ def diag_tables(D):
                 rows.append([EXTRALAB.get(d) or OUTLIERLAB[d], null(d)] + [f2(D.full.loc[(d, st, T), "reject_two_05"]) if (d, st, T) in D.full.index else ""
                                              for T in Ts for st in FULLSTATS] + cyc2(d))
             rows.append("\\addlinespace\n")
-        h2 = (" & & " + " & ".join(f"\\multicolumn{{3}}{{c}}{{{T} quarters}}" for T in Ts) + " & \\multicolumn{2}{c}{Cycle, 304} \\\\\n"
+        h2 = (" & & " + " & ".join(f"\\multicolumn{{3}}{{c}}{{{T} quarters}}" for T in Ts) + " & \\multicolumn{2}{c}{Bootstrap of the cycle, 304} \\\\\n"
               + "".join(f"\\cmidrule(lr){{{3 + 3 * i}-{5 + 3 * i}}}" for i in range(4)) + "\\cmidrule(lr){15-16}\nDesign & Null & "
               + " & ".join("Fit diff. & Triples & Skew." for _ in Ts) + " & Triples & Skew.")
         write_table("diag_full_extra", h2,
