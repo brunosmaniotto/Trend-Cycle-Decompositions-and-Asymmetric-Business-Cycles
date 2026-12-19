@@ -1573,8 +1573,8 @@ def test_draft8_diagnostic_on_all_model_designs():
     assert f.loc[("af_base", "l1l2"), "reject"] > 0.2 and f.loc[("hns_elb", "l1l2"), "q80_if"] > 1.1
     # the tables and the text
     tab = (ROOT / "paper" / "tables" / "diag_full.tex").read_text(encoding="utf-8")
-    assert sum(1 for line in tab.splitlines() if line.count("&") == 11 and "Design" not in line and "multicolumn" not in line) == 22
-    for title in ("Symmetric cycle, linear process", "Calibrated process, skewed cycle", "Model designs with negative skewness", "Other model designs"):
+    assert sum(1 for line in tab.splitlines() if line.count("&") == 12 and "Design" not in line and "multicolumn" not in line) == 22
+    for title in ("Symmetric cycle, calibrated process and linear statistical model", "Calibrated process, skewed cycle", "Model designs with negative skewness", "Other model designs"):
         assert title in tab
     pre = (ROOT / "paper" / "tables" / "pretest_full.tex").read_text(encoding="utf-8")
     assert sum(1 for line in pre.splitlines() if line.count("&") == 7 and "Design" not in line and "multicolumn" not in line) == 17
@@ -1612,7 +1612,8 @@ def test_draft9_level_split_adds_up():
     assert max(D.levelsplit(d)["sys"] for d in OTHER) < 0.07
     eight = [d for d in SKEWED if d not in ("hns_elb", "gs_elb", "gs_high")]
     tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
-    assert len(eight) == 8 and "in the eight skewed designs of the two plucking models, the wage-rigidity model and the wage-floor model" in tex
+    assert len(eight) == 8 and "which are the skewed designs of the four models that are built at the parameters their papers print" in tex
+    assert "in the eleven designs with a skewed cycle, and at most" in tex            # the whole range first, since draft 14
     sys9 = {d: D.levelsplit(d)["sys"] for d in eight}
     assert min(sys9, key=sys9.get) == "dns_pi4" and max(sys9, key=sys9.get) == "dns_pi2"      # the two ends named in the introduction
     assert max(D.levelsplit(d)["sys"] for d in ("hns_elb", "gs_elb", "gs_high")) < min(sys9.values())
@@ -1640,7 +1641,7 @@ def test_draft10_structure_of_the_text():
     assert "filtered cycle" in abstract and "linear filter" in abstract                       # the null, and what a linear filter does
     assert not re.search(r"\d", abstract.split("\\medskip")[0])                              # no numbers in the abstract
     assert len(abstract.split("\\medskip")[0].split()) < 250
-    assert "hausman" not in tex and "We have no proof that either version is valid" in main and tex.count("valid") == 1
+    assert "hausman" not in tex and "We have no proof that either of the first two is valid" in main and tex.count("valid") == 1
     assert "it is the one that we recommend" in main and "reported for what it measures" in main   # one test is recommended since draft 11
     for lab in ("tab:shape", "tab:modelsend", "tab:repairs", "tab:simdesigns", "tab:sim", "tab:us", "tab:g7", "tab:diagextra"):
         assert f"\\label{{{lab}}}" in app and f"\\label{{{lab}}}" not in main
@@ -1842,7 +1843,7 @@ def test_draft10_second_pass_benchmarks_and_wording():
     gain = {d: 1 - D.rep.loc[(d, "trend", "qHP50"), "vs_hp"] for d in SKEWED}
     assert 0.015 < min(gain[d] for d in D.skewedpaper()) and max(gain[d] for d in D.skewedpaper()) < 0.075
     assert max(gain, key=gain.get) == "af_av" and "af_av" not in D.skewedpaper()
-    assert "At the calibration of the five papers with a skewed cycle the gain is between" in tex
+    assert "In the five baseline designs with a skewed cycle the gain is between" in tex
     # Hamilton's mean error at the last quarter with a symmetric cycle: there on a trend whose growth moves, absent otherwise
     eb = D.sim["end_bias"]
     assert eb.loc[("kappa_k000", "Hamilton")] < -0.6 and eb.loc[("trend_breaks_k000", "Hamilton")] < -0.6
@@ -1855,7 +1856,7 @@ def test_draft10_second_pass_benchmarks_and_wording():
     for gone in ("alarms are at the nominal rate", "close to symmetric whatever the truth", "symmetric whatever the cycle", "with large shocks",
                  "Six other countries", "lower by up to \\N{range:trend:q50:skewed:min:gain} percent when"):
         assert gone not in tex, gone
-    for there in ("at close to the nominal rate", "above it with fat-tailed shocks,", "Under the null as stated these rejections are correct", "\\citet{morley_piger2012}", "\\citet{morley_panovska2020}",
+    for there in ("at close to the nominal rate", "above it with fat-tailed shocks", "Under the null as stated these rejections are correct", "\\citet{morley_piger2012}", "\\citet{morley_panovska2020}",
                   "\\citet{beaudry_koop1993}", "\\citet{jensen_etal2020}", "gouletcoulombe2025", "a paper's own calibration"):
         assert there in tex, there
     bib = (PAPER / "references.bib").read_text(encoding="utf-8")
@@ -2056,7 +2057,7 @@ def test_draft12_points_of_the_cold_read_of_draft11():
     assert D.rob.loc[("fat_tails_k000", "skew_hp"), "reject_boot"] > 0.10
     # one null: in the wage-rigidity model with the paper's shocks the HP cycle is skewed and the true cycle is not
     assert D.mod.loc[("af_base", "trend", "HP"), "skew_est"] < -0.3 and abs(D.full.loc[("af_base", "l1l2", 304), "true_skew"]) < 0.1
-    assert "rejections of a true null" not in tex and "sufficient for it and not necessary" in main
+    assert "rejections of a true null" not in tex and "sufficient for it and not necessary" not in tex   # one null since draft 14
     # the appendix table of the shape has the correlations and the change of the cycle, which the text quotes
     sh = (ROOT / "paper" / "tables" / "models_shape_trend.tex").read_text(encoding="utf-8")
     assert "Correlation" in sh and "At the constraint" not in sh
@@ -2114,7 +2115,8 @@ def test_draft13_text_pass_on_the_cold_read_of_draft12():
     inside = SIZE + ("trend_linear_k000", "length_r97_k000", "fat_tails_k000", "vol_break_k000")
     outside = ("trend_breaks_k000", "ms_T200_p9_t00", "ms_k000", "skew_k000", "outlier_k000")
     assert set(inside) | set(outside) == set(SIZE) | set(FULLSETS["extrasym"]) and len(inside) == 8 and len(outside) == 5
-    assert "Eight are inside it" in main and "Five are outside it" in main and "four inside the condition and five outside it" in main
+    # since draft 14 the designs are sorted by whether the null holds and not by the condition of the bootstrap
+    assert "Eight are inside it" not in tex and "inside the condition" not in tex and "outside the condition" not in tex
     # a rate of 0.07 or more is two standard errors above 0.05 with 500 series
     assert D.value("minabove2se:fat_tails_k000") == "0.07" and int(D.full.loc[("fat_tails_k000", "l1l2", 304), "n"]) == 500
     # the outlying quarter is no longer charged to size
@@ -2188,17 +2190,97 @@ def test_draft13_existing_bootstrap_beside_ours():
     assert r[("t4", "resampled", "skew")] < 0.05 < r[("t4", "wild", "skew")] < 0.07 and abs(r[("normal", "resampled", "skew")] - 0.05) < 0.01
     assert "tail:t4" not in tex and "fails all the same" not in tex and "With fat tails the failure is not one of resampling as such" in tex
     # the text
-    assert "is not run beside it" not in tex and "\\paragraph{The existing bootstrap beside ours.}" in main
+    assert "is not run beside it" not in tex and "\\paragraph{The bootstrap of the cycle beside the wild bootstrap.}" in main
     assert "\\paragraph{The bootstrap of the cycle.}" in tex.split("\\appendix")[1]
     assert "what this part adds to the existing tests is small" in main
     # slips found by the cold reader of draft 13: three rates print as 0.07 and are not two standard errors above 0.05;
     # the fit difference is not said to be "not a function of the cycle alone"; the summary gives both sides
     assert D.value("fullsetprint2se:extrasym:raw") == "3" and D.value("fullsetabove2se:extrasym:raw") == "14"
     assert "not a function of the cycle alone" not in tex and "makes artificial cycles and no series to filter" in main
-    assert "the existing bootstrap has more power and holds its size with fat tails" in main and "We read this as an effect of resampling" not in tex
+    assert "the bootstrap of the cycle has more power and holds its size with fat tails" in main and "We read this as an effect of resampling" not in tex
     assert float(D.value("resampdiff:max")) <= 0.02 and "rows with $\\kappa = 1$ give power" not in tex
     assert "which does as well under an existing bootstrap of the cycle" in main.split("\\end{abstract}")[0]
     # US output: the triples test rejects on the sample to 2024Q4 with the wild bootstrap alone
     assert float(D.value("uscyc:2024Q4:triples_hp:p_two_sided:3")) > 0.10 > 0.05 > float(D.value("asyus:2024Q4:wild:triples_hp:p_two_sided:3"))
     tab = (ROOT / "paper" / "tables" / "diag_full.tex").read_text(encoding="utf-8")
     assert "Bootstrap of the cycle" in tab and "0.81" in [c.strip() for line in tab.splitlines() if "kappa=1" in line for c in line.rstrip("\\ ").split("&")]
+
+
+def test_draft14_one_null_names_and_the_existing_bootstrap_on_us_series():
+    """Draft 14: the null is stated once and the tables say where it holds; each bootstrap has one name; the bootstrap of the
+    cycle is run on the unemployment rate and industrial production; a model's baseline design is not called its calibration."""
+    import numpy as np
+    import pandas as pd
+    from paper.make_paper import Data, FULLSETS, NULLHOLDS, SKEWED, OTHER, design_table
+    from qhp import dgp
+    D = Data()
+    tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
+    main, app = tex.split("\\appendix")
+    # the null holds in ten of the thirteen simulated designs with a symmetric cycle and in the two linear model designs
+    assert len(FULLSETS["nullsim"]) == 10 and set(FULLSETS["nullsim"]) | set(FULLSETS["nullfalse"]) == set(FULLSETS["sym13"])
+    assert set(NULLHOLDS) - set(FULLSETS["nullsim"]) == {"gi_lin", "gs_free"}
+    # the Markov-switching design with equal intercepts is a linear autoregression: the regime does not enter the cycle
+    rng = np.random.default_rng(0)
+    a = dgp.simulate_ms(200, 0.9, 0.0, np.random.default_rng(3))[2]
+    assert abs(pd.Series(a).skew()) < 1.0 and "which leaves a linear autoregression with normal shocks" in app
+    assert "It holds in ten of the thirteen simulated designs with a symmetric cycle" in main
+    for name in ("diag_full", "diag_full_extra", "diag_cycle_lengths"):
+        tab = (ROOT / "paper" / "tables" / f"{name}.tex").read_text(encoding="utf-8")
+        assert "Design & Null" in tab, name
+    full = (ROOT / "paper" / "tables" / "diag_full.tex").read_text(encoding="utf-8")
+    extra = (ROOT / "paper" / "tables" / "diag_full_extra.tex").read_text(encoding="utf-8")
+    yes = lambda t: sum(1 for line in t.splitlines() if line.split("&")[1:2] == [" Yes "])   # noqa: E731
+    assert yes(full) == 6 and yes(extra) == 6
+    # size where the null holds: 114 rates of the wild bootstrap, 8 more than two standard errors above 0.05, 6 of them with fat tails
+    assert D.value("fullsetcells:nullsim:raw") == "114" and D.value("fullsetabove2se:nullsim:raw") == "8"
+    assert D.value("fullsetabove2se:fattails:raw") == "6" and D.value("fullsetprint2se:nullsim:raw") == "3"
+    assert 0.02 <= float(D.value("fullset:nullsim:all:all:reject_two_05:min:3")) and float(D.value("fullset:nullsim:all:all:reject_two_05:max:3")) < 0.08
+    for st in ("l1l2", "triples_hp", "skew_hp"):
+        assert abs(float(D.value(f"fullsetmean:nullsim:{st}:all:reject_two_05:3")) - 0.05) < 0.005
+    # the two tests of the cycle over the same designs: the bootstrap of the cycle is above two standard errors more often
+    assert D.value("cycabove2se:nullsim:raw") == "10" and D.value("fullsetabove2se:nullsim:two:raw") == "5"
+    assert "We have not found the reason" in main and "are where to look first" in main
+    assert "Our reading, which is not tested" not in tex and "That reading is not tested here" not in tex
+    # one name for each bootstrap
+    for gone in ("our bootstrap", "with ours", "existing bootstrap beside", "the existing one,", "two versions of our"):
+        assert gone not in tex, gone
+    assert "Three bootstraps appear below, and each has one name." in main
+    # the table of the faster method is out of the paper
+    assert "tab:diagrobust" not in tex and "giacomini" not in tex and "faster method" not in tex
+    # the bootstrap of the cycle on the unemployment rate and industrial production (qhp/usparts.py)
+    o = pd.read_csv(ROOT / "results" / "asymtest" / "us_other_cycle_bootstrap.csv").set_index(["series", "start", "end", "variant", "stat"])
+    assert len(o) == 24 and (o["B"] == 999).all()
+    u = o.loc[("unrate", "1948Q1", "2019Q4", "level_1600")]
+    assert max(u.loc["triples_hp", "p_two_sided"], u.loc["skew_hp", "p_two_sided"]) < 0.05           # both reject, as with the wild bootstrap
+    assert float(D.value("uso:unrate:1948Q1:2019Q4:wild:triples_hp:p_two_sided:3")) < 0.05
+    assert o.loc[("unrate", "1948Q1", "2019Q4", "log_1600", "triples_hp"), "p_two_sided"] > 0.05   # and less clearly in logs
+    ip = o.loc[("indpro", "1919Q1", "2019Q4", "level_1600")]
+    assert ip.loc["triples_hp", "p_two_sided"] > 0.3 and ip.loc["skew_hp", "p_two_sided"] < 0.05     # the two do not agree on which rejects
+    assert "For industrial production the two bootstraps do not agree on which statistic rejects" in main
+    us = (ROOT / "paper" / "tables" / "diag_us_all.tex").read_text(encoding="utf-8")
+    assert "Bootstrap of the cycle" in us and all(line.count("&") == 12 for line in us.splitlines() if line.startswith(("Real GDP", "Unemployment", "Industrial", "\\quad")))
+    assert D.value("usocyc:unrate:1948Q1:2019Q4:level_1600:triples_hp:3") in us
+    # the models: baseline designs of our versions, and three designs that are not at the printed parameters
+    assert "calibration of the five papers" not in tex and "of the seven papers" not in tex
+    st = design_table(D)
+    assert sum(x.startswith("Paper, not as printed") for x in st.values()) == 3 and D.value("designstatus:paper:raw") == "8"
+    assert {d for d, x in st.items() if x.startswith("Paper, not as printed")} == {"hns_elb", "gi_occ", "gs_elb"}
+    assert "no code of the authors was run" in main and main.count("our version of the lower-bound model") >= 3
+    # the range of the level over the eleven skewed designs comes first, and the definition of the target is on the first page
+    assert D.value("levelsplit:trend:sys:skewed:min:pct") == "2" and D.value("levelsplit:trend:sys:skewed:max:pct") == "56"
+    intro = main[main.index("\\section{Introduction}"):main.index("\\paragraph{What is known and what is added.}")]
+    assert "The paper is a measurement" in intro and "These numbers rest on a definition of the true cycle" in intro
+    # Part 3: the largest ratio of its table is named, and the build does not repeat the training
+    assert D.value("seedmean:af_av:sym:vs_hp") == "2.05" and "The largest ratio of the table is of the second kind" in main
+    assert "the build of the paper reads their results and does not repeat them" in main
+    assert "and a larger or better tuned one might" in main
+    # small points: the discarded fits of the unobserved-components model, and the sampling error of the table by trend
+    assert D.value("ucdiscard:n:raw") == "1" and D.value("ucdiscard:fits:raw") == "17,000"
+    assert 2.0 < (float(D.value("mt:sgu_g99:i2:trend:HP:rmse")) - float(D.value("mod:sgu_g99:trend:HP:rmse"))) / float(D.value("mtdiff:sgu_g99:se:3")) < 2.5
+    # one outlying quarter and a symmetric cycle: at 304 quarters the bootstrap of the cycle rejects less often with both tests;
+    # in the shorter samples its skewness test rejects more often than the wild bootstrap, and its triples test less at every length
+    for T in (120, 200, 240):
+        assert D.cyc.loc[("outlier_k000", "skew_hp", T), "reject_two_05"] > D.full.loc[("outlier_k000", "skew_hp", T), "reject_two_05"] + 0.02
+    for T in (120, 200, 240, 304):
+        assert D.cyc.loc[("outlier_k000", "triples_hp", T), "reject_two_05"] < D.full.loc[("outlier_k000", "triples_hp", T), "reject_two_05"]
+    assert "in them the order is the reverse for the skewness test" in main

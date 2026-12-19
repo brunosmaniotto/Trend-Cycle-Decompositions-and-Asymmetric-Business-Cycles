@@ -1,6 +1,6 @@
 # Handoff: business cycle filters and asymmetric cycles
 
-State on 18 December 2026, branch `claude/project-thread-ma1ajv`. This file says
+State on 19 December 2026, branch `claude/project-thread-ma1ajv`. This file says
 where the work stands and what comes next. The full record of every change is
 `letter/CHANGELOG.md`. These are working notes, not a public statement of results.
 
@@ -18,7 +18,7 @@ the constructive ending. It is not a paper about diagnosing asymmetry (Bruno's w
 not need a "positive headline" hunt: it says what was done, what could be quantified, that L1 helps
 and is not enough, and then gives the trained filter.
 
-The draft is `letter/paper/paper.pdf`: **draft 13 with the slips of its cold reading corrected, 48 pages, main text about 30**.
+The draft is `letter/paper/paper.pdf`: **draft 14, 50 pages, main text about 30**. Draft 14 is the fix pass on the cold reading of draft 13 (`letter/notes/referee-pass-draft-13.md`, last section; items 65 to 72 of the change log): one null with a column in the tables, the bootstrap of the cycle on the unemployment rate and industrial production, baseline designs of our versions of the models, a first page that says the paper is a measurement. The length was not brought down, and the notes say why.
 
 **Where it stands on 19 December.** Draft 12 is the fix pass on the cold reading of draft 11
 (`letter/notes/referee-pass-draft-11.md`: the report, our checks, and what was done with each point;
@@ -48,7 +48,7 @@ draft 6 added" below describe an older order; the current order is in the last s
 From `letter/`, Python 3.13, `pip install -r requirements.txt`, TeX Live for the PDF.
 
 ```bash
-python -m pytest tests -q                      # 96 tests, about two minutes
+python -m pytest tests -q                      # 97 tests, about two minutes
 PYTHONPATH=. python paper/make_paper.py        # numbers.tex, tables, figures
 cd paper && pdflatex paper && bibtex paper && pdflatex paper && pdflatex paper
 ```

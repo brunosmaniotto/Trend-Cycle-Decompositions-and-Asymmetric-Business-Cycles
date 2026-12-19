@@ -153,3 +153,23 @@ which is the comparison already approved, applied to two more series (seconds).
 having read it in its final form, and the reader names it. The journal tier: with this pass done,
 the reader's own ladder says JEDC is attainable and the safe targets are Macroeconomic Dynamics and
 Studies in Nonlinear Dynamics and Econometrics.
+
+## What the fix pass did (draft 14, 19 December 2026)
+
+Bruno said go on the eight items. Items 65 to 72 of `CHANGELOG.md` have the detail.
+
+| Item | Done | Not done, or done otherwise |
+|---|---|---|
+| 1 Framing | A paragraph on the first page with the numbers; abstract and conclusion say that two of the three results are limits | |
+| 2 Length | Table 15 of draft 13 and the faster method are out; three untested readings cut; the G7 paragraph moved beside its table | **Not reached: 50 pages, two more than draft 13.** The headline paragraph, the statement of the null, the two columns of Table 6 and the new table of the bootstrap of the cycle at four lengths added more than the cuts removed. Appendix C was not cut: its three tables are the evidence for Sections 4 and 5. Under 40 needs appendices C to G (about eleven pages of tables) to become a separate online appendix, which is a choice for Bruno. |
+| 3 Models | "Baseline design" in place of "calibration of the papers"; Table 1 status "Paper, not as printed" in three rows; "our version" for the lower-bound model; no code of the authors was run | The abstract says "our versions of seven models from published papers" and not the sentence on the authors' code, for the word limit |
+| 4 One null | Stated once; a column Null in Tables 5, 14 and 15; size counted where it holds | The null is stated as joint (the cycle of the sample and its negative have one distribution), which implies the symmetry of each quarter that the reader asked for. The column has Yes and No, and no "not known": the collateral-constraint model is No because the model is not linear, and the note of Table 5 says that its true cycle is close to symmetric |
+| 5 The comparison | The bootstrap of the cycle on the unemployment rate and industrial production; the comparison quoted at 304 quarters; a table with the four lengths | |
+| 6 Explanations | Three suspects named for fat tails; untested readings cut | |
+| 7 Ranges and Part 3 | 2 to 56 first; definition of the target on the first page; "three of the seven"; the 2.05; "nothing nonlinear" softened; the build and the training runs | |
+| 8 Small points | One name per bootstrap and for the median trend; whole sample against interior; discarded fits; the standard error behind mismatch 14 (2.2 standard errors, the largest of fifteen designs) | One row order across tables |
+
+What the pass found that the reader had not: the sorting of draft 13 put two designs on the wrong
+side (the broken-line trend and the switching design with equal intercepts satisfy the null); with
+the bootstrap of the cycle, industrial production rejects on skewness where the wild bootstrap
+rejects on the triples statistic.

@@ -7,7 +7,11 @@
 2. The existing test on the same series: the sieve bootstrap of the Hodrick-Prescott cycle itself
    (qhp.cycleboot, after Psaradakis and Vavra 2019), with 999 bootstrap series.
 
-    python -m qhp.usparts          writes results/asymtest/us_fit_difference_parts.csv and us_cycle_bootstrap.csv
+3. The same bootstrap of the cycle on the unemployment rate and industrial production, on the samples of
+   qhp.usother, and on the unemployment rate with a smoothing parameter of 100,000 and in logs (to 2019Q4).
+
+    python -m qhp.usparts          writes results/asymtest/us_fit_difference_parts.csv, us_cycle_bootstrap.csv
+                                   and us_other_cycle_bootstrap.csv
 """
 from __future__ import annotations
 
@@ -17,6 +21,7 @@ import pandas as pd
 from . import asymtest as A
 from . import cycleboot as C
 from . import us
+from . import usother
 from .filters import hp_filter, match_roughness
 
 ENDS = {"2019Q4": "2019-12-31", "2024Q4": "2024-12-31"}
@@ -39,10 +44,25 @@ def main(B=999):
             boot.append(dict(sample=tag, n=n, stat=k, value=v, p_two_sided=p2, p_deep_slumps=pl, order=h, shrunk=int(shrunk), B=B))
     pd.DataFrame(parts).to_csv(A.OUT / "us_fit_difference_parts.csv", index=False, float_format="%.4f")
     pd.DataFrame(boot).to_csv(A.OUT / "us_cycle_bootstrap.csv", index=False, float_format="%.4f")
-    return pd.DataFrame(parts), pd.DataFrame(boot)
+    other = []
+    d = usother.load()
+    cases = [(name, start, end, "level_1600") for name, start in usother.SERIES for end in usother.ENDS]
+    cases += [("unrate", "1948Q1", "2019Q4", "level_100000"), ("unrate", "1948Q1", "2019Q4", "log_1600")]
+    for i, (name, start, end, variant) in enumerate(cases):
+        y = d.loc[start:end, name].to_numpy()
+        if variant == "log_1600":
+            y = -100 * np.log(-y)             # usother.load gives the rate with its sign changed
+        c = hp_filter(y, 1e5 if variant == "level_100000" else 1600.0)[1]
+        res, h, shrunk = C.pvalues(c, B, np.random.default_rng([A.SEED, 14, i]))
+        for k, (v, p2, pl) in res.items():
+            other.append(dict(series=name, start=start, end=end, variant=variant, n=y.size, stat=k, value=v, p_two_sided=p2,
+                              p_deep_slumps=pl, order=h, shrunk=int(shrunk), B=B))
+    pd.DataFrame(other).to_csv(A.OUT / "us_other_cycle_bootstrap.csv", index=False, float_format="%.4f")
+    return pd.DataFrame(parts), pd.DataFrame(boot), pd.DataFrame(other)
 
 
 if __name__ == "__main__":
-    a, b = main()
+    a, b, o = main()
     print(a.T.to_string())
     print(b.to_string())
+    print(o.to_string())

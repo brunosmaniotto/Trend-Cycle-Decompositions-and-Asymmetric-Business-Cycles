@@ -554,7 +554,7 @@ class Data:
         elif kind == "fullsetabove2se":  # fullsetabove2se:<set>: cells of the three statistics and the lengths with a rate more than two
             #                              binomial standard errors above 0.05, with the standard error of a true rate of 0.05
             x = self.full[self.full.index.get_level_values("design").isin(FULLSETS[p[1]])]
-            x = x[x.index.get_level_values("stat").isin(FULLSTATS)]
+            x = x[x.index.get_level_values("stat").isin(("triples_hp", "skew_hp") if len(p) > 2 and p[2] == "two" else FULLSTATS)]
             v = int((x["reject_two_05"] > 0.05 + 2 * np.sqrt(0.05 * 0.95 / x["n"])).sum())
         elif kind == "fullsetprint2se":  # fullsetprint2se:<set>: cells that print, at two decimals, as the smallest rate that is two
             #                              standard errors above 0.05 or more, and are not themselves that far above it
@@ -854,6 +854,20 @@ class Data:
             x = pd.read_csv(RES / "asymtest" / "resample_check.csv")
             x = x[(x["check"] == "series") & (x["bootstrap"] == "wild")]
             v = max(abs(r["reject_two_05"] - self.full.loc[(r["design"], r["stat"], 304), "reject_two_05"]) for _, r in x.iterrows())
+        elif kind == "ucdiscard":  # ucdiscard:<n|fits>: fits of the unobserved-components model that are discarded because the
+            #                        autoregressive coefficients sum to 0.9999 or more, over the 17 model designs, and the number of fits
+            raw = pd.concat([pd.read_csv(RES / "models" / f"raw_{d}.csv").query("target == 'trend' and filter == 'UC'") for d in SKEWED + OTHER])
+            assert int(raw["rmse"].isna().sum()) == int((raw["uc_arsum"] >= 0.9999).sum())
+            v = int(raw["rmse"].isna().sum()) if p[1] == "n" else len(raw)
+        elif kind == "mtdiff":     # mtdiff:<design>:<se>: standard error of the difference between the mean RMSE of HP over the first
+            #                        series of a design (the column Text of the table by trend) and over all of them (the table of models)
+            raw = pd.read_csv(RES / "models" / f"raw_{p[1]}.csv").query("target == 'trend' and filter == 'HP'")
+            n = int(self.mt.loc[(p[1], "i2", "trend", "HP"), "n"])
+            assert abs(raw[raw["rep"] < n]["rmse"].mean() - self.mt.loc[(p[1], "i2", "trend", "HP"), "rmse"]) < 1e-3
+            v = raw["rmse"].std(ddof=1) * np.sqrt(1.0 / n - 1.0 / len(raw))
+        elif kind == "usocyc":     # usocyc:<series>:<start>:<end>:<variant>:<statistic>[:column]: results/asymtest/us_other_cycle_bootstrap.csv
+            x = pd.read_csv(RES / "asymtest" / "us_other_cycle_bootstrap.csv").set_index(["series", "start", "end", "variant", "stat"])
+            v = x.loc[(p[1], p[2], p[3], p[4], p[5]), p[6] if len(p) > 6 else "p_two_sided"]
         elif kind == "usparts":    # usparts:<sample>:<column>: results/asymtest/us_fit_difference_parts.csv (qhp/usparts.py)
             v = pd.read_csv(RES / "asymtest" / "us_fit_difference_parts.csv").set_index("sample").loc[p[1], p[2]]
         elif kind == "uscyc":      # uscyc:<sample>:<statistic>:<column>: results/asymtest/us_cycle_bootstrap.csv (qhp/usparts.py)
@@ -1122,8 +1136,15 @@ FULLSETS = {"outlier": ("outlier_k050", "outlier_k100"), "skewed": SKEWED, "skew
             "extrasym": ("trend_linear_k000", "trend_breaks_k000", "length_r97_k000", "fat_tails_k000", "vol_break_k000",
                          "ms_T200_p9_t00", "ms_k000", "skew_k000", "outlier_k000"),
             "extrapow": ("trend_rw_k100", "ms_k100"), "fattails": ("fat_tails_k000",), "r97": ("length_r97_k000",), "volbreak": ("vol_break_k000",), "outlier0": ("outlier_k000",),
-            "asymtrend": ("ms_k000", "skew_k000"), "garch": ("vol_garch_k000",)}
+            "asymtrend": ("ms_k000", "skew_k000"), "garch": ("vol_garch_k000",), "giocc": ("gi_occ",)}
 FULLSETS["sym13"] = ("kappa_k000", "trend_rw_k000", "kn_clark", "vol_garch_k000") + FULLSETS["extrasym"]   # every design with a symmetric cycle
+# The null of the tests: the filtered cycle and its negative have one distribution. It holds where trend and cycle are linear in
+# shocks whose distribution is unchanged by a change of all signs (normal, Student, GARCH, a break in variance, slope changes
+# that are normal), and it is false where the changes of the trend are skewed or one quarter is an outlier.
+FULLSETS["nullsim"] = tuple(d for d in FULLSETS["sym13"] if d not in ("ms_k000", "skew_k000", "outlier_k000"))
+FULLSETS["nullfalse"] = ("ms_k000", "skew_k000", "outlier_k000")
+FULLSETS["nullmod"] = ("gi_lin", "gs_free")           # the two model designs that are linear
+NULLHOLDS = FULLSETS["nullsim"] + FULLSETS["nullmod"]
 EXTRALAB = {"trend_linear_k000": "Straight-line trend", "trend_breaks_k000": "Broken-line trend",
             "length_r97_k000": "Persistence of the cycle 0.97", "fat_tails_k000": "Student $t$ shocks, four degrees of freedom",
             "vol_break_k000": "Standard deviation of the shocks halves at mid-sample", "ms_T200_p9_t00": "Markov-switching cycle, symmetric, 200 quarters",
@@ -1138,7 +1159,7 @@ OUTLIERLAB = {"outlier_k050": "$\\kappa=0.5$", "outlier_k100": "$\\kappa=1$"}
 def FULLBLOCKS(order, have):
     """The blocks of the tables with a bootstrap for every series: title and designs, those that the run has reached."""
     size = [d for d in order[:4] if d in have]
-    blocks = [("Symmetric cycle, linear process", size), ("Calibrated process, skewed cycle", [d for d in ("kappa_k050", "kappa_k100") if d in have]),
+    blocks = [("Symmetric cycle, calibrated process and linear statistical model", size), ("Calibrated process, skewed cycle", [d for d in ("kappa_k050", "kappa_k100") if d in have]),
               ("Model designs with negative skewness", [d for d in SKEWED if d in have]),
               ("Other model designs", [d for d in OTHER if d in have and d not in size])]
     return [b for b in blocks if b[1]]
@@ -1356,22 +1377,22 @@ def design_table(D):
     des = {d["id"]: d for d in R.designs()}
     share = lambda d: f"{100 * D.mod.loc[(d, 'trend', 'HP'), 'bound_share']:.0f}"       # noqa: E731
     infl = lambda d: f"{100 * (des[d]['infl'] - 1):.0f}"                                # noqa: E731
-    P, V, T = "Paper", "Variant", "No constraint"
+    P, V, T, Q = "Paper", "Variant", "No constraint", "Paper, not as printed"
     what = {
         "dns_pi2": (f"Printed parameters, inflation of {infl('dns_pi2')} percent a year", P),
         "dns_pi3": (f"The same with inflation of {infl('dns_pi3')} percent", V),
         "dns_pi4": (f"The same with inflation of {infl('dns_pi4')} percent", V),
         "af_base": ("Calibration of the working paper; technology, preference and monetary shocks", P),
         "af_av": ("The same model with a risk-premium shock and small technology shocks, after Aiyar and Voigts (2019)", V),
-        "hns_elb": (f"Printed parameters with a coefficient on inflation of {hns.phi_pi:g}; at the bound in {share('hns_elb')} percent of quarters", P),
+        "hns_elb": (f"Printed parameters with a coefficient on inflation of {hns.phi_pi:g}; at the bound in {share('hns_elb')} percent of quarters", Q),
         "hns_free": ("The same parameters and shocks without the bound", T),
         "sgu_g99": (f"Baseline: wages can fall by at most {100 * (1 - des['sgu_g99']['gamma']):.0f} percent a quarter", P),
         "sgu_g98": (f"The same with a fall of at most {100 * (1 - des['sgu_g98']['gamma']):.0f} percent", V),
         "sgu_g96": (f"The same with a fall of at most {100 * (1 - des['sgu_g96']['gamma']):.0f} percent", V),
-        "gi_occ": (f"Posterior modes from the authors' files; the borrowing limit is slack in {share('gi_occ')} percent of quarters", P),
+        "gi_occ": (f"Posterior modes from the authors' files; the borrowing limit is slack in {share('gi_occ')} percent of quarters", Q),
         "gi_lin": ("The same shocks with the limit always binding and no lower bound", T),
         "gs_elb": (f"Paper's parameters; liquidity-demand shocks with persistence {gs.rho_xi:g} and a standard deviation of "
-                   f"{100 * gs.sd_xi:.2f} percent, which is ours; at the bound in {share('gs_elb')} percent of quarters", P + ", shock size ours"),
+                   f"{100 * gs.sd_xi:.2f} percent, which is ours; at the bound in {share('gs_elb')} percent of quarters", Q + "; shock size ours"),
         "gs_free": ("The same parameters and shocks without the bound", T),
         "gs_high": (f"Inverse elasticity of innovation of {strong:g} in place of {gs.varrho:g}, so that a slump lowers the level of "
                     f"productivity by more", V),
@@ -1583,7 +1604,18 @@ def diag_tables(D):
                     r += [f2(x["value"], 3), f2(x["p_two_sided"], 3), f2(x["p_deep_slumps"], 3)]
                 trows.append(r)
         trows.append("\\addlinespace\n")
-    write_table("diag_us_all", head, trows[:-1], "lrrrrrrrrrr")
+    gc = pd.read_csv(RES / "asymtest" / "us_cycle_bootstrap.csv").set_index(["sample", "stat"])["p_two_sided"]
+    oc = pd.read_csv(RES / "asymtest" / "us_other_cycle_bootstrap.csv").set_index(["series", "start", "end", "variant", "stat"])["p_two_sided"]
+    cyc = {f"Real GDP, 1949Q1 to {end}": [f2(gc[(end, st)], 3) for st in ("triples_hp", "skew_hp")] for end in ("2019Q4", "2024Q4")}
+    for (ser, start), lab in names.items():
+        for end in ("2019Q4", "2024Q4"):
+            cyc[f"{lab} to {end}"] = [f2(oc[(ser, start, end, "level_1600", st)], 3) for st in ("triples_hp", "skew_hp")]
+    for var, vlab in (("level_100000", "\\quad to 2019Q4, smoothing parameter 100,000"), ("log_1600", "\\quad to 2019Q4, log of the rate")):
+        cyc[vlab] = [f2(oc[("unrate", "1948Q1", "2019Q4", var, st)], 3) for st in ("triples_hp", "skew_hp")]
+    head_all = (" & & \\multicolumn{3}{c}{Fit difference} & \\multicolumn{3}{c}{Triples} & \\multicolumn{3}{c}{Skewness} & \\multicolumn{2}{c}{Bootstrap of the cycle} \\\\\n"
+                "\\cmidrule(lr){3-5}\\cmidrule(lr){6-8}\\cmidrule(lr){9-11}\\cmidrule(lr){12-13}\nSeries and sample & Quarters & Value & Two-sided & Deep & "
+                "Value & Two-sided & Deep & Value & Two-sided & Deep & Triples & Skewness")
+    write_table("diag_us_all", head_all, [r if isinstance(r, str) else r + cyc[r[0]] for r in trows[:-1]], "lrrrrrrrrrrrr")
 
     # the simulated designs and their parameters, from the code that draws them
     import inspect
@@ -1608,6 +1640,7 @@ def diag_tables(D):
                 "llp{5.2cm}p{5.2cm}ll")
 
     # the sieve bootstrap of the filtered cycle on the same series, two-sided at 304 quarters (blank until its run has the design)
+    null = lambda d: "Yes" if d in NULLHOLDS else "No"                                    # noqa: E731
     cyc2 = lambda d: [f2(D.cyc.loc[(d, st, 304), "reject_two_05"]) if D.cyc is not None and (d, st, 304) in D.cyc.index else ""   # noqa: E731
                       for st in ("triples_hp", "skew_hp")]
     Ts = (120, 200, 240, 304)
@@ -1624,6 +1657,16 @@ def diag_tables(D):
             rows.append("\\addlinespace\n")
     write_table("diag_full_lengths", head, rows[:-1], "l" + "rrr" * 4)
 
+    # the bootstrap of the cycle at the four lengths, in the thirteen simulated designs with a symmetric cycle
+    if D.cyc is not None:
+        h3 = (" & & " + " & ".join(f"\\multicolumn{{2}}{{c}}{{{T} quarters}}" for T in Ts) + " \\\\\n"
+              + "".join(f"\\cmidrule(lr){{{3 + 2 * i}-{4 + 2 * i}}}" for i in range(4)) + "\nDesign & Null & "
+              + " & ".join("Triples & Skew." for _ in Ts))
+        crow = lambda d, lab: [lab, null(d)] + [f2(D.cyc.loc[(d, st, T), "reject_two_05"]) if (d, st, T) in D.cyc.index else ""   # noqa: E731
+                                                for T in Ts for st in ("triples_hp", "skew_hp")]
+        write_table("diag_cycle_lengths", h3, [crow(d, (FULLLAB.get(d) or EXTRALAB.get(d) or LABEL[d])) for d in FULLSETS["sym13"]],
+                    "ll" + "rr" * 4)
+
     # the designs of the extra run (qhp/fullboot.py extra): the experiments of the fast method with a bootstrap for every series
     if set(FULLSETS["extrasym"] + FULLSETS["extrapow"]) <= have:
         rows = []
@@ -1633,25 +1676,28 @@ def diag_tables(D):
         for title, ds in blocks:
             rows.append(f"\\multicolumn{{13}}{{l}}{{\\textit{{{title}}}}} \\\\\n")
             for d in ds:
-                rows.append([EXTRALAB.get(d) or OUTLIERLAB[d]] + [f2(D.full.loc[(d, st, T), "reject_two_05"]) if (d, st, T) in D.full.index else ""
+                rows.append([EXTRALAB.get(d) or OUTLIERLAB[d], null(d)] + [f2(D.full.loc[(d, st, T), "reject_two_05"]) if (d, st, T) in D.full.index else ""
                                              for T in Ts for st in FULLSTATS] + cyc2(d))
             rows.append("\\addlinespace\n")
-        write_table("diag_full_extra", head.replace(" \\\\\n", " & \\multicolumn{2}{c}{Cycle, 304} \\\\\n", 1).replace("\nDesign", "\\cmidrule(lr){14-15}\nDesign") + " & Triples & Skew.",
-                    [r.replace("multicolumn{13}", "multicolumn{15}") if isinstance(r, str) else r for r in rows[:-1]], "l" + "rrr" * 4 + "rr")
+        h2 = (" & & " + " & ".join(f"\\multicolumn{{3}}{{c}}{{{T} quarters}}" for T in Ts) + " & \\multicolumn{2}{c}{Cycle, 304} \\\\\n"
+              + "".join(f"\\cmidrule(lr){{{3 + 3 * i}-{5 + 3 * i}}}" for i in range(4)) + "\\cmidrule(lr){15-16}\nDesign & Null & "
+              + " & ".join("Fit diff. & Triples & Skew." for _ in Ts) + " & Triples & Skew.")
+        write_table("diag_full_extra", h2,
+                    [r.replace("multicolumn{13}", "multicolumn{16}") if isinstance(r, str) else r for r in rows[:-1]], "ll" + "rrr" * 4 + "rr")
 
     # the table of the text: the gap by length, and the other statistics beside it at full length
-    head = (" & & & \\multicolumn{4}{c}{Fit difference} & \\multicolumn{3}{c}{Other statistics, 304 quarters} & \\multicolumn{2}{c}{Bootstrap of the cycle} \\\\\n"
-            "\\cmidrule(lr){4-7}\\cmidrule(lr){8-10}\\cmidrule(lr){11-12}\nDesign & Series & True skew. & 120 & 200 & 304 & 304, one-sided & Triples & Skewness & Mean minus median & Triples & Skewness")
+    head = (" & & & & \\multicolumn{4}{c}{Fit difference} & \\multicolumn{3}{c}{Other statistics, 304 quarters} & \\multicolumn{2}{c}{Bootstrap of the cycle, 304} \\\\\n"
+            "\\cmidrule(lr){5-8}\\cmidrule(lr){9-11}\\cmidrule(lr){12-13}\nDesign & Null & Series & True skew. & 120 & 200 & 304 & 304, one-sided & Triples & Skewness & Mean minus median & Triples & Skewness")
     rows = []
     for title, ds in FULLBLOCKS(_FD, have):
-        rows.append(f"\\multicolumn{{12}}{{l}}{{\\textit{{{title}}}}} \\\\\n")
+        rows.append(f"\\multicolumn{{13}}{{l}}{{\\textit{{{title}}}}} \\\\\n")
         for d in ds:
             g = lambda st, T, col="reject_two_05": f2(D.full.loc[(d, st, T), col])                  # noqa: E731
-            rows.append([FULLLAB.get(d) or LABEL[d], str(int(D.full.loc[(d, "l1l2", 304), "n"])), f2(D.full.loc[(d, "l1l2", 304), "true_skew"]),
+            rows.append([FULLLAB.get(d) or LABEL[d], null(d), str(int(D.full.loc[(d, "l1l2", 304), "n"])), f2(D.full.loc[(d, "l1l2", 304), "true_skew"]),
                          g("l1l2", 120), g("l1l2", 200), g("l1l2", 304),
                          g("l1l2", 304, "reject_low_05"), g("triples_hp", 304), g("skew_hp", 304), g("medgap_hp", 304)] + cyc2(d))
         rows.append("\\addlinespace\n")
-    write_table("diag_full", head, rows[:-1], "lrrrrrrrrrrr")
+    write_table("diag_full", head, rows[:-1], "llrrrrrrrrrrr")
 
     head = (" & & \\multicolumn{2}{c}{Median trend} & \\multicolumn{2}{c}{Quantile 0.8} & \\multicolumn{2}{c}{Rules} \\\\\n"
             "\\cmidrule(lr){3-4}\\cmidrule(lr){5-6}\\cmidrule(lr){7-8}\nDesign & Rejections & Always & On rejection & Always & On rejection & Likelihood & Mode")

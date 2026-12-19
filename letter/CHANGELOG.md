@@ -1901,3 +1901,62 @@ Bruno said go on the plan of `notes/referee-pass-draft-11.md`. No section, table
     text says why (key `fullsetprint2se`); the wild rates of the comparison in Appendix E differ
     from Tables 5 and 14 by the sampling error of the bootstrap (key `resampdiff`); the notes of
     Tables 5 and 15; three small wordings. 48 pages, 96 tests.
+
+## Draft 14 (19 December 2026): the fix pass on the cold reading of draft 13
+
+65. **One null, and the tables say where it holds.** The null of the three tests is stated once
+    (Section 6.2): the filtered cycle of the sample and its negative have one distribution. It
+    holds where trend and cycle are linear in shocks whose joint distribution is unchanged by a
+    change of all signs. Tables 5 and 14, and the new Table 15, have a column Null. It is Yes in ten
+    of the thirteen simulated designs with a symmetric cycle and in the two linear model designs.
+    The sorting of draft 13 by "the condition of the bootstrap" is gone: it had the broken-line
+    trend and the switching design with equal intercepts on the wrong side (both are linear with
+    symmetric shocks, checked in `qhp/dgp.py`). Size is counted where the null holds: 114 rates of
+    the wild bootstrap, 8 more than two standard errors above 0.05, 6 of them with fat tails. The
+    three designs with a symmetric cycle and a false null (two skewed trends, one outlying quarter)
+    have their own paragraph. Sets `nullsim`, `nullfalse`, `nullmod`; `fullsetabove2se:<set>:two`.
+66. **The bootstrap of the cycle on the unemployment rate and industrial production.**
+    `qhp/usparts.py` runs it (999 artificial cycles) on the samples of Table 6 and on the two other
+    ways of filtering the rate; `results/asymtest/us_other_cycle_bootstrap.csv`, key `usocyc`, two
+    columns in Table 6. The unemployment rate to 2019Q4 rejects with both bootstraps at 1,600
+    (triples 0.006, skewness 0.008, against 0.003 and 0.024) and less clearly in logs. For
+    industrial production the two do not agree on which statistic rejects, and the text says so. A
+    run of seconds, approved with the plan.
+67. **The comparison of the two bootstraps is quoted at the length the tables print**, 304 quarters,
+    and a new appendix table (`diag_cycle_lengths`) has the bootstrap of the cycle at the four
+    lengths for the thirteen designs with a symmetric cycle. Each bootstrap has one name: the wild
+    bootstrap, the resampled version, the bootstrap of the cycle. "Ours" and "the existing one" are
+    gone from Section 6 and Appendix E.
+68. **Explanations.** The rejections above the nominal rate with fat tails are said to have no
+    explanation, and the three choices that the experiments do not vary are named as where to look.
+    Three readings that were not tested are cut (why the wild bootstrap costs the skewness test
+    power, why our resampled version fails, why a fall in the trend leaves no skewness). The table
+    of the faster Monte Carlo (Table 15 of draft 13) and its text are out of the paper; the
+    comparison of the wild bootstrap with the resampled version rests on the runs with a bootstrap
+    for every series. `results/asymtest/` keeps the files of the faster method.
+69. **The models are baseline designs of our versions.** "The calibration of the papers" is
+    replaced by "the baseline design of a model" throughout, defined in Section 3.2. Table 1 has the
+    status "Paper, not as printed" for the lower-bound, collateral-constraint and hysteresis
+    designs. The introduction says that no code of the authors was run. The lower-bound model is
+    "our version" where it carries a claim.
+70. **Framing and ranges.** The first page says what the paper is, in one paragraph with numbers:
+    a measurement, with magnitudes and limits. The level is 2 to 56 percent of the mean squared
+    error over the eleven skewed designs first, then 15 to 56 in the eight of the four models at
+    printed parameters. The definition of the target is on the first page. The abstract says "two
+    of its three results are limits" and "three of the seven, one of them close to symmetric".
+71. **Part 3.** "Nothing nonlinear" is said of a network of this size; the 2.05 of Table 7 is named;
+    the text says that the build reads the training runs and does not repeat them; "Symm." is said
+    to be six designs.
+72. **Small points.** The tests use the whole sample and the text says why. One fit in 17,000 of
+    the unobserved-components model is discarded (key `ucdiscard`). The column Text of Table 3
+    differs from Table 2 by 0.23 in the baseline wage-floor design, 2.2 standard errors of that
+    difference, the largest of fifteen (key `mtdiff`). One name for the median trend. The paragraph
+    on the G7 countries is in the appendix beside its table, with four sentences left in the text.
+    Not done: one row order across tables; the length. The paper has 50 pages, two more than draft
+    13. Tests: 97.
+73. **Found while writing the new table: with one outlying quarter the order of the two bootstraps
+    depends on the length.** At 304 quarters the bootstrap of the cycle rejects a symmetric cycle
+    with one outlying quarter less often than the wild bootstrap (skewness 0.01 against 0.09). In
+    the shorter samples, which do not all contain the quarter, its skewness test rejects in 0.12,
+    0.14 and 0.10 of series against 0.05, 0.08 and 0.08. The text of draft 13 gave the rates at 304
+    alone. Section 6.3 now gives both, and a test pins them.
