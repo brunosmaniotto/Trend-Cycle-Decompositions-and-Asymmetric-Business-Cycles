@@ -1653,3 +1653,87 @@ sentence or a correction inside one of the three parts.
     count for the last quarter with the model left out in the introduction; a note that one column
     of the table on other trends is the first 500 series. No fix pass beyond these until Bruno says
     go; the four decisions for him are at the end of the notes file.
+
+## Draft 11: the fix pass on the hostile reading of draft 10 (2026-12-18 and 19)
+
+Bruno said go on the four recommendations of `notes/referee-pass-draft-10.md` (D1 to D4). The three
+parts of the paper stay as they are. No section, no framing and no model was added.
+
+43. **Two benchmarks for the trained filter (D1).** `qhp/extras.py hp_constant` fits the
+    Hodrick-Prescott cycle plus a constant, in units of the standard deviation of that cycle, to the
+    training series of the networks: all seven models, and the six other than that of the test design;
+    interior of the sample and last quarter (`results/learned/hp_constant.csv`). The constant is
+    -0.44 in the interior and -0.46 at the last quarter with all models. With the model left out it
+    lowers the RMSE of the Hodrick-Prescott filter in 9 of 17 designs in the interior (3 of the seven
+    papers' own calibrations) and in 11 at the last quarter, and raises it where the cycle is not
+    displaced, by up to 32 percent (lower-bound model without the bound). Over the eleven skewed
+    designs it gains 6 percent on average in the interior, where the network and the linear filter
+    gain 12 each, so about half of the gain on a skewed cycle is an average level. The network is
+    below the constant in 14 of 17 designs and the linear filter in 14; the constant is ahead of both
+    in the statistical plucking model and in the wage-rigidity model with demand shocks. The second
+    benchmark is the ratio with the mean error removed, for which a constant does nothing: the
+    network with the model left out is below one in 14 of 17 designs in the interior (first training
+    run; the networks were trained on another machine and are not retrained here, so the other runs
+    have no such ratio), with 0.79, 0.70 and 0.80 in the plucking, wage-floor and hysteresis models
+    at their papers' calibration, 1.00 at the lower bound (the failure there is level only) and 1.38
+    in the statistical plucking model (whose error is mostly level). `qhp/extras.py linear` was run
+    again to record the same ratio for the linear filter (`vs_hp_c` in `results/learned/linear.csv`;
+    its other columns came out identical to the file of 14 December). With the mean error removed and
+    the model left out the linear filter is below one in 16 of 17 designs, the statistical plucking
+    model being the exception for it as for the network. Table 7 now has two panels (interior and
+    last quarter) with the network, the linear filter and the constant side by side, the ratios with
+    the mean error removed and the mean errors. The abstract, the introduction and the conclusion
+    say that a linear filter does about as well as the network on models that neither has seen and
+    that a constant has about half of the gain where the cycle is skewed.
+44. **One test is recommended (D2).** Section 6 is now "Testing the symmetry of the filtered cycle".
+    The null is stated as the symmetry of the cycle that the filter delivers, in the abstract, the
+    introduction and the section. The triples test with the wild bootstrap is the one the paper
+    recommends; the fit difference "is reported for what it measures", the number of percentage
+    points by which the trend moves when the fit is changed. "Valid" is gone as a claim ("We have no
+    proof that either version is valid for these statistics"); "false alarms" became "rejections
+    under symmetry"; the two versions of the bootstrap are "the wild bootstrap" and "resampling" in
+    text and table headers.
+45. **No plucking filter among the usual ones (D3).** One sentence in Section 5.1: the plucking
+    unobserved-components models of Kim and Nelson and of Sinclair allow a cycle whose mean is not
+    zero; they are not run as filters here.
+46. **Length (D4).** The paper has 43 pages where draft 10 had 52: the text 24 (it had 28), the appendices 13 (20), the references 4. The target of 22 and 12 is not met; what is over is mostly the tables of Sections 4, 6 and 7. The introduction is three paragraphs, one for each part, and two of
+    literature. Out of the paper: the figure of power by sample length, the table of the faster
+    Monte Carlo and its three paragraphs, the table on permanent shocks by the faster method, the
+    fit difference without the search, the table of US output under two bootstraps, the table of
+    three more recent filters (a paragraph with the same numbers stays, Appendix D), the footnote on
+    shapes in Section 6.4, the zero benchmark in the calibrated design. Moved: the table on other
+    trends to Section 4.1 with three trends in place of four (fresh draws of the trend are one
+    sentence), the G7 table to Appendix E with one paragraph in the text. Appendix tables float.
+47. **The symmetric designs outside the null: 250 series.** `python -m qhp.fullboot extra 250 399 6
+    125` added a second block of 125 series to the eleven designs of that group. Over the nine symmetric designs, three statistics and four lengths (102 rates) the mean rejection
+    rate is 0.054. Six rates are more than two binomial standard errors above 0.05, and five of them are
+    with Student t shocks at 120 and 200 quarters (0.08 to 0.09), which 125 series did not show. The
+    text, the abstract and the conclusion now say that the tests reject too often with fat-tailed
+    shocks in short samples. The run goes on to 500 series.
+    A round of 125 series takes about an hour and a half on six cores.
+48. **Counts by model.** Where a count is the argument the text now gives it over the seven models
+    at the calibration of their papers (keys `trown`, `fullset:skewedpaper`), beside the count over
+    the 17 designs. Table 1 calls the three designs without the constraint "No constraint" (they
+    were "twins"). Section 3.2 says that the designs are based on the papers and are not exact
+    replications, and that the three parameter values at which our code matches a paper's numbers
+    have not been confirmed with the authors and may be errors of ours.
+49. **Literature.** Eight papers were read by a reader of ours on 18 December
+    (`notes/sources-read.md` says how each was read and what was not). Cited in one clause each:
+    Kim and Ruge-Murcia (2009) and Benigno and Ricci (2011) as models of downward wage rigidity;
+    Harvey and Jaeger (1993) and Cogley and Nason (1995) for cycles that the Hodrick-Prescott filter
+    produces on integrated series; Ramsey and Rothman (1996) for symmetry as reversibility in time
+    (abstract only; the statement on the change of a reversible series in Section 5 is ours and is
+    not attributed to them); Coibion, Gorodnichenko and Ulate (2018) on official estimates of
+    potential output; Cerra, Fatás and Saxena (2023) on permanent losses. The body of the published
+    Aiyar and Voigts article could not be read; the account in the introduction now says "close to
+    zero" for the multivariate filter and "a monetary or fiscal rule", after its abstract, and the
+    footnote says which versions the account follows. The sentence on the mean of the cycle not
+    being identified is now attributed to Morley and Piger only, whose Section II we read.
+50. **Small points of the cold reader.** The mean error of 0.54 of the Hodrick-Prescott filter at the
+    last quarter in the linear statistical model is 2.8 of its standard errors on 300 series and is
+    sampling error (the model is symmetric); the note of the end-of-sample table gives the standard
+    errors of the mean errors (key `endse`). The "49 designs" of the newer filters are the 32
+    simulated and the 17 model designs, checked against the result file. The design in which "the
+    variance halves" halves the standard deviation of the shocks (the code was right, two labels
+    were not). The correlations of Section 4.2 are said to be in no table. Not done: nothing was
+    sent to the authors of the models.

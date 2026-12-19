@@ -1,4 +1,4 @@
-"""Two small tracked runs behind the text of Sections 4 and 5.
+"""Small tracked runs behind the text of Sections 4 to 7.
 
 example        One series of the plucking model at 2 percent inflation (the first of the run of the model
                section) with its true cycle and three estimated cycles: Hodrick-Prescott, the trend with an
@@ -18,6 +18,12 @@ linear         A linear filter with the inputs of the learned filter of qhp.lear
                scored on the same test series and quarters. It is the benchmark that says how much of the
                gain of the net is that of any filter fitted to the models, and how much is nonlinear.
 
+hp_constant    The Hodrick-Prescott cycle plus a constant times its standard deviation, with the constant fitted
+               on the training series of the learned filters, in the interior of the sample and at its last
+               quarter, with all seven models and with the model of the test design left out. It is the
+               benchmark that says how much of the gain of a fitted filter is the average level of the cycles
+               of the models. With the mean error removed the estimate is the Hodrick-Prescott cycle.
+
 hns            Why the lower-bound model without the bound has a positively skewed output: the skewness of
                log output and of log consumption over a long simulation, with and without the bound, and
                the correlation of output with the share of it that is spent on changing prices.
@@ -34,10 +40,11 @@ rwtrend        The tests of symmetry, the absolute fit and testing before repair
     python -m qhp.extras unrate [B]
     python -m qhp.extras linear [n_train per family] [n_test per design] [workers]
     python -m qhp.extras linear_end [n_train per family] [n_test per design] [workers]
+    python -m qhp.extras hp_constant [n_train per family] [n_test per design] [n_test at the end] [workers]
 
 Writes results/repairs/example_series.csv, results/repairs/hns_skewness.csv, results/repairs/reversibility.csv,
 results/asymtest/us_unrate_robust.csv, results/asymtest/rwtrend_raw.csv.gz and rwtrend_summary.csv, and
-results/learned/linear.csv and linear_end.csv.
+results/learned/linear.csv, linear_end.csv and hp_constant.csv.
 """
 from __future__ import annotations
 
@@ -252,15 +259,17 @@ def linear(n_train=800, n_test=200, workers=3):
                "linear, symmetric designs": predict("symmetric", X) * s, "linear, skewed designs": predict("skewed", X) * s}
         for name, e in est.items():
             err = e - c
-            rows.append(dict(design=did, estimate=name, rmse=np.sqrt((err ** 2).mean()), mean_err=err.mean()))
+            rows.append(dict(design=did, estimate=name, rmse=np.sqrt((err ** 2).mean()), mean_err=err.mean(), sd_err=err.std()))
     raw = pd.DataFrame(rows)
     out = []
     for did, g in raw.groupby("design", sort=False):
         base = g[g["estimate"] == "HP"]["rmse"].to_numpy()
+        base_c = g[g["estimate"] == "HP"]["sd_err"].to_numpy()
         for name, x in g.groupby("estimate", sort=False):
             diff = x["rmse"].to_numpy() - base
             out.append(dict(design=did, estimate=name, n=len(x), rmse=x["rmse"].mean(), vs_hp=x["rmse"].mean() / base.mean(),
-                            vs_hp_se=diff.std(ddof=1) / np.sqrt(len(x)) / base.mean(), mean_err=x["mean_err"].mean()))
+                            vs_hp_se=diff.std(ddof=1) / np.sqrt(len(x)) / base.mean(), mean_err=x["mean_err"].mean(),
+                            vs_hp_c=x["sd_err"].mean() / base_c.mean()))     # the ratio with the mean error of each series removed
     out = pd.DataFrame(out)
     out.to_csv(L.OUT / "linear.csv", index=False, float_format="%.4f")
     return out
@@ -308,8 +317,92 @@ def linear_end(n_train=800, n_test=300, workers=3):
     return out
 
 
+def _const_train(args):
+    """One training series of qhp.learned: the error of the Hodrick-Prescott cycle in units of its standard
+    deviation, summed over the quarters with a full window and over the end dates of qhp.learnedrealtime."""
+    from . import learned as L
+    from . import learnedrealtime as E
+    fam, i = args
+    _, y, dev, _ = L.train_draw(fam, i)
+    c = hp_filter(y, 1600.0)[1]
+    a = ((dev - c) / c.std())[L.K:y.size - L.K]
+    rng = np.random.default_rng([L.SEED, 7, L.FAMILIES.index(fam), i])      # the end dates of E.train_series
+    b = []
+    for n in range(E.FIRST + int(rng.integers(E.STEP)), y.size + 1, E.STEP):
+        _, s, hp = E.features_end(y, n)
+        b.append((dev[n - 1] - hp) / s)
+    return fam, a.sum(), a.size, float(np.sum(b)), len(b)
+
+
+def _const_test(args):
+    """One tracked test series: what is needed to score HP plus a constant times its standard deviation."""
+    from . import learned as L
+    from . import learnedrealtime as E
+    did, rep, interior = args
+    sim = M.draw(L._D[did], rep)
+    y, dev = sim["y"], sim["natural"] + sim["gap"]
+    out = dict(design=did, rep=rep)
+    if interior:
+        c = hp_filter(y, 1600.0)[1]
+        e = (c - dev)[L.K:y.size - L.K]
+        out.update(s=c.std(), m=e.mean(), q=(e ** 2).mean())
+    for n in E.ENDS:
+        _, s, hp = E.features_end(y, n)
+        out[f"s{n}"], out[f"e{n}"] = s, hp - dev[n - 1]
+    return out
+
+
+def hp_constant(n_train=800, n_test=200, n_end=300, workers=3):
+    """The Hodrick-Prescott cycle plus a constant, as a benchmark for the trained filters of qhp.learned and
+    qhp.learnedrealtime. The constant is in units of the standard deviation of the Hodrick-Prescott cycle of the
+    series, the unit of the target of the networks, and is the mean error of the Hodrick-Prescott cycle with the
+    sign changed over the training series: over the quarters with a full window for the interior, over the end
+    dates of the one-sided network for the last quarter. It is fitted on all seven models and with the model of
+    the test design left out, and scored on the test series of the two runs. With the mean error of each series
+    removed the estimate is the Hodrick-Prescott cycle, so that ratio is one by construction."""
+    from . import learned as L
+    from . import learnedrealtime as E
+    L._init()
+    with Pool(workers, initializer=L._init) as pool:
+        train = pool.map(_const_train, [(f, i) for f in L.FAMILIES for i in range(n_train)], chunksize=10)
+        tests = pd.DataFrame(pool.map(_const_test, [(d, r, r < n_test) for d in L._D for r in range(max(n_test, n_end))], chunksize=5))
+    tr = pd.DataFrame(train, columns=["fam", "a", "na", "b", "nb"]).groupby("fam").sum()
+
+    def const(part, without):
+        x = tr.drop(index=without) if without else tr
+        return float(x["a"].sum() / x["na"].sum()) if part == "interior" else float(x["b"].sum() / x["nb"].sum())
+
+    out = []
+    for did, g in tests.groupby("design", sort=False):
+        fam = L._D[did]["model"]
+        g = g.set_index("rep")
+        gi = g[g["q"].notna()]
+        base = np.sqrt(gi["q"])
+        for name, k in (("HP", 0.0), ("HP plus constant, all", const("interior", None)), ("HP plus constant, family left out", const("interior", fam))):
+            rmse = np.sqrt(gi["q"] + 2 * k * gi["s"] * gi["m"] + (k * gi["s"]) ** 2)
+            diff = rmse - base
+            out.append(dict(design=did, part="interior", estimate=name, n=len(gi), constant=k, rmse=rmse.mean(), vs_hp=rmse.mean() / base.mean(),
+                            vs_hp_se=diff.std(ddof=1) / np.sqrt(len(gi)) / base.mean(), mean_err=(gi["m"] + k * gi["s"]).mean()))
+        ge = g[g.index < n_end]
+        hp = pd.concat({n: ge[f"e{n}"] for n in E.ENDS}, names=["end", "rep"]).swaplevel()
+        sc = pd.concat({n: ge[f"s{n}"] for n in E.ENDS}, names=["end", "rep"]).swaplevel()
+        for name, k in (("HP", 0.0), ("HP plus constant, all", const("end", None)), ("HP plus constant, family left out", const("end", fam))):
+            e = hp + k * sc
+            ratio, se = E._ratio(e, hp)
+            out.append(dict(design=did, part="end", estimate=name, n=len(e), constant=k, rmse=np.sqrt((e ** 2).mean()), vs_hp=ratio, vs_hp_se=se,
+                            mean_err=e.mean()))
+    out = pd.DataFrame(out)
+    out.to_csv(L.OUT / "hp_constant.csv", index=False, float_format="%.4f")
+    return out
+
+
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["linear_end"]:
+    if sys.argv[1:2] == ["hp_constant"]:
+        r = hp_constant(*[int(x) for x in sys.argv[2:]])
+        for part in ("interior", "end"):
+            print(part)
+            print(r[r["part"] == part].pivot(index="design", columns="estimate", values="vs_hp").round(3).to_string())
+    elif sys.argv[1:2] == ["linear_end"]:
         r = linear_end(*[int(x) for x in sys.argv[2:]])
         print(r.pivot(index="design", columns="estimate", values="vs_hp").round(3).to_string())
     elif sys.argv[1:2] == ["example"]:

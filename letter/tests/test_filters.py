@@ -1403,7 +1403,7 @@ def test_draft8_designs_table_and_stated_constants():
     D = P.Data()
     status = P.design_table(D)
     assert len(status) == 17
-    assert [sum(v.lower().startswith(k) for v in status.values()) for k in ("paper", "variant", "twin")] == [8, 6, 3]
+    assert [sum(v.lower().startswith(k) for v in status.values()) for k in ("paper", "variant", "no")] == [8, 6, 3]
     tab = (ROOT / "paper" / "tables" / "model_designs.tex").read_text(encoding="utf-8")
     assert "1.09 in place of 1.47" in tab and "GSParams(varrho=1.09)" in inspect.getsource(M.draw)
     assert "persistence 0.9 and a standard deviation of 0.33 percent" in tab
@@ -1418,7 +1418,7 @@ def test_draft8_designs_table_and_stated_constants():
     # each generated table of the learned filter is its own: the one of the appendix keeps its two panels
     end = (ROOT / "paper" / "tables" / "learned_end.tex").read_text(encoding="utf-8")
     assert "A. RMSE relative" in end and "B. RMSE relative" in end and end.count("Plucking, inflation 2") == 2
-    assert (ROOT / "paper" / "tables" / "learned_text.tex").read_text(encoding="utf-8").count("Plucking, inflation 2") == 1
+    assert (ROOT / "paper" / "tables" / "learned_text.tex").read_text(encoding="utf-8").count("Plucking, inflation 2") == 2   # two panels since draft 11
     # the stylised designs that the paper leaves out give the same two results
     assert int(D.value("stylised:n:raw")) == 12 and int(D.value("stylised:ham_worst:raw")) == 12
     assert float(D.value("stylised:meanerr_disc")) < 0.05
@@ -1619,36 +1619,38 @@ def test_draft9_level_split_adds_up():
 
 
 def test_draft10_structure_of_the_text():
-    """Draft 10: the paper has three parts and no more (the usual filters against an absolute fit, the test from
-    the two fits, the trained filter), and what Bruno took out on 14 December 2026 stays out."""
+    """The paper has three parts and no more (the usual filters against an absolute fit, the test from the two fits,
+    the trained filter), and what Bruno took out on 14 December 2026 stays out. Draft 11 keeps that structure, names
+    the null of the tests in the title of their section and recommends one test."""
     tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
     main, app = tex.split("\\appendix")
-    assert main.count("\\begin{table}") == 8 and main.count("\\begin{figure}") == 3
+    assert main.count("\\begin{table}") == 8 and main.count("\\begin{figure}") == 2
+    assert "\\label{tab:g7}" in app and "\\label{tab:trends}" in main                    # draft 11: G7 table to the appendix, trends to the text
     sections = re.findall(r"\\section\{([^}]*)\}", main)
     assert sections == ["Introduction", "What each filter assumes about the centre of the cycle", "The experiments",
                         "The usual filters when the cycle is asymmetric", "The same filters with an absolute fit",
-                        "A test of symmetry from the two fits", "A filter trained on the models", "Conclusion"]
+                        "Testing the symmetry of the filtered cycle", "A filter trained on the models", "Conclusion"]
     intro = main[main.index("\\section{Introduction}"):main.index("\\paragraph{What is known and what is added.}")]
-    assert intro.count("\\item \\textit{") == 3 and "The paper has three parts." in intro
+    assert intro.count("\\paragraph{") == 3 and "The paper does three things." in intro
     abstract = main[main.index("\\begin{abstract}"):main.index("\\end{abstract}")]
     assert "absolute fit" in abstract and "test of symmetry" in abstract and "trained" in abstract
+    assert "filtered cycle" in abstract and "linear filter" in abstract                       # the null, and what a linear filter does
     assert not re.search(r"\d", abstract.split("\\medskip")[0])                              # no numbers in the abstract
-    assert len(abstract.split("\\medskip")[0].split()) < 200
-    assert "hausman" not in tex and "No proof of validity is offered" in main
-    assert "is the one to use" not in tex and "should take the triples test" not in tex     # no single test is recommended
-    assert "The three are best reported together" in main
-    for lab in ("tab:shape", "tab:modelsend", "tab:repairs", "tab:simdesigns", "tab:sim", "tab:usdiag"):
+    assert len(abstract.split("\\medskip")[0].split()) < 250
+    assert "hausman" not in tex and "We have no proof that either version is valid" in main and tex.count("valid") == 1
+    assert "it is the one that we recommend" in main and "reported for what it measures" in main   # one test is recommended since draft 11
+    for lab in ("tab:shape", "tab:modelsend", "tab:repairs", "tab:simdesigns", "tab:sim", "tab:us", "tab:g7", "tab:diagextra"):
         assert f"\\label{{{lab}}}" in app and f"\\label{{{lab}}}" not in main
     for gone in ("tab:rules", "tab:pretest", "app:gap", "app:classifier", "tab:bench", "tab:usrealtime", "tab:usvintages",
                  "fig:repairs", "sec:rules"):
         assert gone + "}" not in tex, gone
     low = tex.lower()
     for gone in ("quantile trend", "huber", "expectile", "elastic net", "likelihood rule", "mode rule", "before repairing",
-                 "classifier", "texttt", "tracked"):
+                 "classifier", "texttt", "tracked", "false alarm", "twin", "at their dates"):
         assert gone not in low, gone
     for name in ("diag_full", "diag_full_lengths", "diag_us_all", "countries", "diag"):
         assert "Gap" not in (ROOT / "paper" / "tables" / f"{name}.tex").read_text(encoding="utf-8"), name
-    body = main[main.index("\\section{A test of symmetry from the two fits}"):main.index("\\section{A filter trained on the models}")]
+    body = main[main.index("\\section{Testing the symmetry of the filtered cycle}"):main.index("\\section{A filter trained on the models}")]
     assert not re.search(r"\b[Tt]he gap\b(?! of the Congressional)", body)
     assert tex.count("\\gap{") == 0
     # the trimmed tables hold the usual filters and the versions with an absolute fit, and nothing else
@@ -1701,20 +1703,23 @@ def test_draft9_hamilton_in_each_design():
 
 
 def test_draft9_extra_designs_with_a_bootstrap_for_every_series():
-    """Appendix F and Section 6.3: nine symmetric designs and two with a fully asymmetric cycle, 125 series each
-    (qhp/fullboot.py extra). The sentences name cells; this says which cells they must be."""
+    """Appendix E and Section 6.3: nine symmetric designs and two with a fully asymmetric cycle (qhp/fullboot.py extra),
+    125 series each in draft 9 and 250 or more since draft 11. The sentences name cells; this says which they must be."""
     from paper.make_paper import Data, FULLSETS, FULLSTATS
     D = Data()
     x = D.full[D.full.index.get_level_values("design").isin(FULLSETS["extrasym"])]
     x = x[x.index.get_level_values("stat").isin(FULLSTATS)]
-    assert (x["n"] == 125).all() and len(x) == 102
+    assert x["n"].nunique() == 1 and x["n"].iloc[0] >= 250 and len(x) == 102
     r = x["reject_two_05"]
-    assert abs(r.mean() - 0.05) < 0.01                                    # "a mean of 0.050"
-    assert (r > 0.09).sum() <= 3                                          # "what chance gives when the true rate is 0.05"
-    assert r.idxmax() == ("ms_T200_p9_t00", "l1l2", 120)                  # "the highest is that of the fit difference on the last 120 quarters"
-    long_ = r[r.index.get_level_values("design") == "length_r97_k000"]    # "conservative, with rates between ... and ..."
-    assert long_.idxmin() == ("length_r97_k000", "triples_hp", 304) and long_.idxmax() == ("length_r97_k000", "l1l2", 240)
-    assert long_.max() <= 0.05
+    assert abs(r.mean() - 0.05) < 0.01                                    # the mean that the text gives is close to 0.05
+    # "the tests reject too often in short samples" with fat tails: the cells above two standard errors are mostly there
+    above = x[r > 0.05 + 2 * np.sqrt(0.05 * 0.95 / x["n"])]
+    fat = above[above.index.get_level_values("design") == "fat_tails_k000"]
+    assert D.value("fullsetabove2se:extrasym:raw") == str(len(above)) and D.value("fullsetabove2se:fattails:raw") == str(len(fat))
+    assert len(fat) >= 3 and len(fat) > len(above) / 2 and set(fat.index.get_level_values("T")) <= {120, 200}
+    assert r.idxmax()[0] == "fat_tails_k000" and r.max() < 0.11
+    # resampling is worse there: the wild bootstrap reduces the effect of fat tails and does not remove it
+    assert D.rob.loc[("fat_tails_k000", "skew_hp"), "reject_boot"] > D.rob.loc[("fat_tails_k000", "skew_hp"), "reject_wild"]
     # the trend hides the cycle: some power behind a random walk, none behind a switching trend
     for st in FULLSTATS:
         assert D.full.loc[("trend_rw_k100", st, 304), "reject_two_05"] > 0.15
@@ -1759,7 +1764,7 @@ def test_draft9_network_against_a_linear_filter():
     assert D.lin.loc[("hns_elb", LIN["out"]), "vs_hp"] > 1.1 and D.seeds.loc[("hns_elb", LRN["out"]), "vs_hp"] > 1.1
     assert D.lin.loc[("hns_elb", LIN["out"]), "mean_err"] < -0.5
     tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
-    assert "on a model that neither has seen the two are level" in tex
+    assert "On a model that neither has seen the two are level" in tex
 
 
 def test_draft9_two_model_cycles_on_a_random_walk_trend():
@@ -1831,7 +1836,8 @@ def test_draft10_second_pass_benchmarks_and_wording():
     assert D.skewedpaper() == ("dns_pi2", "hns_elb", "sgu_g99", "gs_elb", "kn_pluck")
     gain = {d: 1 - D.rep.loc[(d, "trend", "qHP50"), "vs_hp"] for d in SKEWED}
     assert 0.015 < min(gain[d] for d in D.skewedpaper()) and max(gain[d] for d in D.skewedpaper()) < 0.075
-    assert max(gain, key=gain.get) == "af_av" and "af_av" not in D.skewedpaper() and "up to \\N{range:trend:q50:skewed:min:gain} percent in the variants" in tex
+    assert max(gain, key=gain.get) == "af_av" and "af_av" not in D.skewedpaper()
+    assert "At the calibration of the five papers with a skewed cycle the gain is between" in tex
     # Hamilton's mean error at the last quarter with a symmetric cycle: there on a trend whose growth moves, absent otherwise
     eb = D.sim["end_bias"]
     assert eb.loc[("kappa_k000", "Hamilton")] < -0.6 and eb.loc[("trend_breaks_k000", "Hamilton")] < -0.6
@@ -1844,7 +1850,7 @@ def test_draft10_second_pass_benchmarks_and_wording():
     for gone in ("alarms are at the nominal rate", "close to symmetric whatever the truth", "symmetric whatever the cycle", "with large shocks",
                  "Six other countries", "lower by up to \\N{range:trend:q50:skewed:min:gain} percent when"):
         assert gone not in tex, gone
-    for there in ("close to the nominal 5 percent", "they are detections", "\\citet{morley_piger2012}", "\\citet{morley_panovska2020}",
+    for there in ("at close to the nominal rate", "fat-tailed shocks in short samples", "they are detections", "\\citet{morley_piger2012}", "\\citet{morley_panovska2020}",
                   "\\citet{beaudry_koop1993}", "\\citet{jensen_etal2020}", "gouletcoulombe2025", "a paper's own calibration"):
         assert there in tex, there
     bib = (PAPER / "references.bib").read_text(encoding="utf-8")
@@ -1873,7 +1879,7 @@ def test_draft10_asymmetric_cycle_with_one_outlying_quarter():
     assert c.min() < -7.5 and (c < -7.5).sum() <= 3                      # the outlying quarter is in the true cycle
     assert D.full.loc[("outlier_k100", "l1l2", 304), "true_skew"] < D.full.loc[("kappa_k100", "l1l2", 304), "true_skew"] < -1
     tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
-    assert "do not rank the three" not in tex and "The ranking of the three therefore depends on the sample" in tex
+    assert "do not rank the three" not in tex and "One outlying quarter takes close to half of the power of the skewness test and none from the other two" in tex
     assert "Asymmetric cycle and one quarter" in (ROOT / "paper" / "tables" / "diag_full_extra.tex").read_text(encoding="utf-8")
 
 
@@ -1913,3 +1919,86 @@ def test_draft10_linear_filter_at_the_last_quarter_and_slips_of_the_cold_read():
     r = pd.read_csv(ROOT / "results" / "models" / "raw_dns_pi2.csv")
     r = r[(r["filter"] == "HP") & (r["target"] == "trend")].sort_values("rep")
     assert abs(r["skew_est"].iloc[:500].mean() - D.mt.loc[("dns_pi2", "i2", "trend", "HP"), "skew_est"]) < 5e-4
+
+
+def test_draft11_two_benchmarks_for_the_trained_filter():
+    """Draft 11, Section 7: the Hodrick-Prescott cycle plus a constant fitted to the training series of the networks
+    (qhp.extras hp_constant) and the ratios with the mean error removed, beside the network and the linear filter."""
+    from paper.make_paper import Data, SKEWED, OTHER, OWN7, HPC
+    D = Data()
+    h = D.hpc
+    assert len(h) == 17 * 2 * 3 and set(h.xs("interior", level="part")["n"]) == {200} and set(h.xs("end", level="part")["n"]) == {1200}
+    # the test series of the linear filter and of the one-sided network: the Hodrick-Prescott errors agree
+    for d in ("dns_pi2", "hns_elb", "kn_clark"):
+        assert abs(h.loc[(d, "interior", "HP"), "rmse"] - D.lin.loc[(d, "HP"), "rmse"]) < 1e-3
+        assert abs(h.loc[(d, "end", "HP"), "rmse"] - D.linend.loc[(d, "HP"), "rmse"]) < 1e-3
+    # one constant for every design when all seven models are used; leaving a model out moves it the way its level goes
+    for part in ("interior", "end"):
+        x = h.xs(part, level="part")
+        c = x.xs(HPC["all"], level="estimate")["constant"]
+        o = x.xs(HPC["out"], level="estimate")["constant"]
+        assert c.nunique() == 1 and -0.6 < c.iloc[0] < -0.3
+        assert o["dns_pi2"] > c.iloc[0] > o["hns_elb"]        # the plucking model carries the most level, the lower bound none
+        assert (x.xs("HP", level="estimate")["vs_hp"] == 1).all()
+    t = {(w, p, c): D.trained(w, p, "out", centred=c) for w in ("net", "lin", "hpc") for p in ("interior", "end") for c in (False, True)}
+    hi, ni, li = t[("hpc", "interior", False)], t[("net", "interior", False)], t[("lin", "interior", False)]
+    # the counts of the text, with the model of the test design left out
+    assert int((hi < 1).sum()) == 9 and int((hi[list(OWN7)] < 1).sum()) == 3
+    assert int((ni < hi).sum()) == 14 and int((li < hi).sum()) == 14
+    assert int((ni < 1).sum()) == 12 and int((ni[list(OWN7)] < 1).sum()) == 5
+    assert D.value("trown:net:interior:out:below:raw") == "5" and D.value("trown:net:end:out:below:raw") == "5"
+    # "about half of what a fitted filter gains on a skewed cycle is an average level"
+    g = {w: 1 - t[(w, "interior", False)][list(SKEWED)].mean() for w in ("net", "lin", "hpc")}
+    assert 0.4 < g["hpc"] / g["net"] < 0.6 and 0.4 < g["hpc"] / g["lin"] < 0.6
+    # the constant is ahead of both in the statistical plucking model and adds an error where the cycle is not displaced
+    assert hi["kn_pluck"] < min(ni["kn_pluck"], li["kn_pluck"]) and hi["af_av"] < min(ni["af_av"], li["af_av"])
+    assert hi.idxmax() == "hns_free" and hi[list(OTHER)].min() > 1 and hi["hns_elb"] > 1.2
+    # mean error removed: a constant does nothing; at the lower bound the failure of the network is level only
+    assert (t[("hpc", "interior", True)] == 1).all() and (t[("hpc", "end", True)] == 1).all()
+    nc = t[("net", "interior", True)]
+    assert int((nc < 1).sum()) == 14 and abs(nc["hns_elb"] - 1) < 0.03 and nc["kn_pluck"] > 1.2
+    assert max(nc[d] for d in ("dns_pi2", "sgu_g99", "gs_elb")) < 0.85
+    lc = t[("lin", "interior", True)]
+    assert lc.notna().all() and D.value("trcount:lin:interior:out:belowc:raw") == str(int((lc < 1).sum()))
+    # the last quarter: the same order of the three on average, and the counts of the text
+    he, ne, le = t[("hpc", "end", False)], t[("net", "end", False)], t[("lin", "end", False)]
+    assert ne.mean() < le.mean() < he.mean() < 1
+    assert int((he < 1).sum()) == 11 and int((ne < he).sum()) == 14 and int((ne < le).sum()) == 12
+    assert ne.idxmax() == "hns_elb" or ne["hns_elb"] > 1.1
+    # the table of the text has two panels and every column
+    tab = (ROOT / "paper" / "tables" / "learned_text.tex").read_text(encoding="utf-8")
+    assert "A. Interior of the sample" in tab and "B. Last quarter of the sample" in tab and "HP plus constant" in tab
+    rows = [line for line in tab.splitlines() if line.startswith("Plucking, inflation 2")]
+    assert len(rows) == 2 and all(r.count("&") == 15 for r in rows)
+    tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
+    assert "On a model that neither has seen the two are level" in tex and "so the failure there is one of level only" in tex
+
+
+def test_draft11_small_points_of_the_cold_read():
+    """Draft 11: the statements that the cold reader of draft 10 flagged and that were checked in this pass."""
+    from paper.make_paper import Data, MTGROUP, FULLSETS
+    D = Data()
+    # the Hodrick-Prescott mean error at the last quarter in the linear statistical model: under three standard errors
+    r = pd.read_csv(ROOT / "results" / "realtime" / "raw_kn_clark.csv.gz")
+    r = r[(r["target"] == "trend") & (r["filter"] == "HP")]
+    e = r["est"] - r["true"]
+    assert len(e) == 300 and 2 < e.mean() / (e.std(ddof=1) / np.sqrt(len(e))) < 3
+    assert D.value("endse:kn_clark:t:1") == f"{e.mean() / (e.std(ddof=1) / np.sqrt(len(e))):.1f}"
+    # "49 designs" of the newer filters: the 32 simulated and the 17 model designs
+    assert D.value("mfstat:n:raw") == "49" and D.mf.index.get_level_values("design").nunique() == 32 + 17
+    # other trends: the Hodrick-Prescott cycle is less skewed on a random walk in every structural design with a skewed cycle
+    assert D.value("mtstat:rw_less_skewed:raw") == str(len(MTGROUP["skewed"])) == "10"
+    assert float(D.value("mtstat:fresh_maxdiff")) < 0.05
+    tab = (ROOT / "paper" / "tables" / "trends_text.tex").read_text(encoding="utf-8")
+    assert sum(1 for line in tab.splitlines() if line.count("&") == 12 and "Design" not in line and "multicolumn" not in line) == 15
+    # the three newer filters are not below the Hodrick-Prescott filter in any model design
+    assert min(float(D.value(f"mfrange:{f}:all:min:rel_rmse")) for f in ("bHP", "BN", "QW")) > 1
+    # the single G7 rejection to 2019Q4 is a positive triples statistic of the United Kingdom
+    g = D.g7.reset_index()
+    g = g[(g["sample_end"] == "2019Q4") & (g["null"] == "wild") & (g["p_two_sided"] <= 0.05)]
+    assert len(g) == 1 and g.iloc[0]["country"] == "GBR" and g.iloc[0]["stat"] == "triples_hp" and g.iloc[0]["value"] > 0
+    # the design in which volatility changes halves the standard deviation, as the labels now say
+    assert "Standard deviation of the shocks halves" in (ROOT / "paper" / "tables" / "diag_full_extra.tex").read_text(encoding="utf-8")
+    # the eleven designs outside the null of the bootstrap have the same number of series, 250 or more
+    x = D.full[D.full.index.get_level_values("design").isin(FULLSETS["extrasym"] + FULLSETS["extrapow"])]
+    assert x["n"].nunique() == 1 and x["n"].iloc[0] >= 250

@@ -154,3 +154,29 @@ Recommended: no, it is a new run and a fourth thread; say in one sentence that s
 are estimated in the papers cited.
 D4. Length. Recommended: cut the text to about 22 pages and the appendices to about 12, the
 introduction to two pages.
+
+## What the fix pass did (draft 11, 18 and 19 December 2026)
+
+Bruno said go on D1 to D4 on 18 December. Item numbers are those of `CHANGELOG.md`.
+
+| Point | What was done |
+| --- | --- |
+| F1, no single contribution stands out | Not a new contribution. The introduction now has one paragraph for each part that says what is new in it and what is not, and the paper recommends one test (item 44). The referee's advice to drop Part 3 was not followed (scope). |
+| F2, Part 3 lacks two benchmarks | Done (item 43): the Hodrick-Prescott cycle plus a constant fitted to the training series, and ratios with the mean error removed, both in Table 7. The constant has about half of the gain where the cycle is skewed; the network and the linear filter are below it in 14 of 17 designs each; with the mean error removed the network is below one in 14 of 17 (first training run). |
+| "Valid test", the null | Done (item 44): the null is the symmetry of the filtered cycle, in the title of Section 6, the abstract and the introduction; no claim of validity. |
+| Size on 125 series | 250 series for each of the eleven designs (item 47), and the run goes on to 500. The 250 series show what 125 hid: with fat tails the tests reject in 8 to 9 percent of series at 120 and 200 quarters. The text, the abstract and the conclusion now say so. |
+| Unemployment and G7 sentences | Toned down: the triples test first, "less clearly when it is filtered in other ways", the G7 text is one paragraph and its table is in Appendix E. |
+| Counting by design | Counts over the seven models at their papers' calibration beside the counts over 17 designs (item 48). |
+| Designs that depart from a paper | "Based on", with the three parameter values named in Section 3.2 and the sentence that none is confirmed with the authors (item 48). Nothing was sent to the authors. |
+| Missing papers | Seven read and cited in a clause each; the published Aiyar and Voigts could not be read beyond its abstract and notes (item 49, `notes/sources-read.md`). |
+| D3 | One sentence (item 45). |
+| D4 | Item 46. |
+| P15, the mean error of 0.54 | Checked: 2.8 standard errors on 300 series, sampling error; the note of the table says so (item 50). |
+| "49 designs" | Checked: 32 simulated and 17 model designs (item 50). |
+| Correlations of Section 4.2, -1.38 of Section 7 | The text says the tables do not print the correlations; the means across training runs in Section 7.3 are described as such. |
+| P17, vocabulary | "False alarms", "twins" and "residuals at their dates" are gone from the text and the table headers; a test keeps them out. |
+
+Not done, and why. The mean-error-removed ratios of the network in the interior are for the first
+training run only, because the per-series errors of the other two runs were not kept and the networks
+were trained on another machine. The body of the published Aiyar and Voigts article was not read.
+The paper still has "we" with one listed author (deferred by Bruno).

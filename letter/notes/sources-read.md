@@ -39,3 +39,50 @@ Read by a reader of ours through a fetch tool on 18 December 2026; no number fro
 - A search for work that trains a network on series simulated from structural models to estimate the output gap found
   none (five searches); the paper makes no claim of being first.
 - The line above that no open copy of Morley and Piger (2012) was found is closed by the first item of this list.
+
+
+## Added on 18 December 2026, second pass (draft 11, after the hostile pass on draft 10)
+
+Read by a reader of ours through a fetch tool on 18 December 2026. Records were checked against Crossref. No number from
+these papers is quoted in the paper. "Direct text" means that the text of the file was read; "summary" means that only a
+paraphrase of a web page made by the fetch tool was seen.
+
+- Cerra, Fatás and Saxena (2023), Journal of Economic Literature 61(1), 181 to 225: the authors' manuscript hosted by the
+  American Economic Association (undated, after review; not checked word for word against the printed article), direct
+  text, complete. Read: abstract, Sections I, II.A and II.B, parts of III, the start of IV.A, V.A, the end of V.B, V.C and VI.
+  The paper cites it for the evidence that recessions leave permanent losses. The survey gives the trend plus a cycle
+  "assumed to have mean zero" as the traditional decomposition and does not analyse any filter.
+- Coibion, Gorodnichenko and Ulate (2018), Brookings Papers on Economic Activity, Fall 2018, 343 to 441 (the range includes
+  two comments and the discussion): the published article from the Brookings site, direct text. Read: abstract,
+  introduction, Section I opening and I.A, the passages on the Hodrick-Prescott filter in II.D, the end of III.A, the end of
+  IV.C and Section V. Their comparison is with a one-sided filter on real-time data and a high smoothing parameter. The
+  paper cites it only for the statement that official estimates of potential output respond to shocks of every kind.
+- Benigno and Ricci (2011), American Economic Review 101(4), 1436 to 1466: the article and the working papers of the same
+  title were not readable. Read: the abstract of the article (summary) and the earlier version under another title, IMF
+  Working Paper 09/34, direct text, complete. The paper cites it only as a model of downward wage rigidity.
+- Kim and Ruge-Murcia (2009), Journal of Monetary Economics 56(3), 365 to 377: the working paper, CIREQ Cahier 11-2007
+  (September 2007), direct text, complete. Not the published article. The paper cites it only as a model of downward wage
+  rigidity with asymmetric adjustment costs.
+- Ramsey and Rothman (1996), Journal of Money, Credit and Banking 28(1), 1 to 21: **not read**. Seen: the abstract only
+  (summary, from RePEc), and a restatement of the definition and the test by one of the authors (Rothman, Studies in
+  Nonlinear Dynamics and Econometrics 1(4), 1997, Sections 1 and 2, direct text). The page range is from RePEc; Crossref
+  gives the first page. The paper says only that they recast the symmetry of the business cycle as the reversibility of a
+  series in time, which is what the abstract says. The statement in Section 5 that the change of a reversible series has
+  a symmetric distribution is ours and follows from the definition; it is not attributed to them.
+- Harvey and Jaeger (1993), Journal of Applied Econometrics 8(3), 231 to 247: the research memorandum of the Institute for
+  Advanced Studies, Vienna, No. 283 (June 1991), a scan, all text pages. Not the published article. Nothing on asymmetry.
+- Cogley and Nason (1995), Journal of Economic Dynamics and Control 19(1-2), 253 to 278: a scan of the published article
+  on a course page, pages 253 to 262 and 274 to 278; pages 263 to 273 were not seen. Nothing on asymmetry in the pages seen.
+- Aiyar and Voigts, published article (IMF Economic Review 73(4), 1365 to 1397, online 4 October 2024): **the body was
+  not read** (the article is not open). Seen through a summary of the publisher's page: the abstract, the footnotes, three
+  figure captions and the reference list. The working paper of 2019 was read again as direct text (abstract, Sections 1.1,
+  1.2, the start of 2 and 2.3, 5, 6). Against the account in our introduction: the model is that of Abbritti and Fahr
+  (working paper, Section 1.2; the published abstract and notes are consistent with it); the Hodrick-Prescott gap has mean
+  zero exactly and the multivariate filter approximately (our text now says "close to zero" for the second); the error
+  is largest in deep recessions (both); the policy experiment is in the published abstract and not in the 2019 working
+  paper, and the abstract speaks of monetary or fiscal policy (our text now says so); "symmetry bias" is in the published
+  title and abstract and not in the 2019 text; that they point to other methods and propose no test or filter is in
+  Section 6 of the 2019 paper and consistent with the published abstract. The version of February 2022 that earlier notes
+  of ours cite could not be opened again on this day. A reader with access to the journal should check the body.
+- The fetch tool keeps copies of the files it opens in the folder of the session, outside the repository. Nothing was
+  added to the repository.
