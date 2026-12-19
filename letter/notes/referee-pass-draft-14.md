@@ -120,3 +120,11 @@ Text and tables from files that exist, unless marked.
 - *The journal.* Four readers in a row have said: not JEDC as it stands, yes at Macroeconomic
   Dynamics or SNDE.
 - *Still open from before:* the published Aiyar and Voigts article, the title.
+
+## What the fix pass did (draft 15, 19 December 2026)
+
+All seven items were applied to the text and the build (item 75 of the change log). 50 pages
+became 45, against a target of about 43. Main text is about 29 pages. 97 tests pass and the
+style check is clean. Three things are not done: a test that pins the new statements of
+draft 15, a full reading of the new PDF (pages 1 to 4 and Tables 5, 13 and 14 were read),
+and the cold reading of draft 15. The decisions listed above still wait for Bruno.

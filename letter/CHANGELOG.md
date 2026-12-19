@@ -1975,3 +1975,24 @@ Bruno said go on the plan of `notes/referee-pass-draft-11.md`. No section, table
     a referent; "resampled residuals" and "Cycle" in a table header; the note of Table 3 gives the
     difference in skewness between its 500 series and the 1,000 of Tables 4 and 10 (key
     `mtdiff:<design>:se:<column>`). 50 pages, 97 tests.
+
+## Draft 15 (19 December 2026): the fix pass on the cold reading of draft 14
+
+75. **The seven-item plan of `notes/referee-pass-draft-14.md`, applied; 45 pages, 97 tests.**
+    Length: Section 6 and its appendix shortened, the resampled version to one footnote and one
+    appendix paragraph, the column mean minus median out of Table 5, the two appendix tables of
+    rejection rates merged into one with two panels, the G7 table and the table of other trends
+    out, the appendix on three recent filters to a footnote, panel B of the last-quarter table
+    and the one-sided panel of the table by length out. The null: the column Null has three
+    values (Yes; No, sym.; No, skew.) with a threshold of 0.25 on the skewness of the true cycle
+    (`NULLCUT`, `FULLSETS["nullsym"]`, asserted against `true_skew` in the build), and Table 5
+    prints the mean skewness of the Hodrick-Prescott cycle. The headline gives both ranges of
+    the level, 2 to 56 percent against the path without shocks and 1 to 81 percent against the
+    model's own gap, with the plucking model at 2 percent inflation at the top of both. The
+    plan named the wage-floor model there and was wrong. Wording on the models, the two
+    differences of procedure between the bootstraps, and the last quarter in Part 3 (the
+    network is below the linear filter in 12 of 17 designs there) follow the plan.
+    Not done: the page target of about 43 (45 reached); a test that pins the new statements
+    (the pins of earlier drafts were moved to the new wording, no `test_draft15` yet); a full
+    reading of the new PDF beyond the first four pages and Tables 5, 13 and 14; the cold
+    reading of draft 15.

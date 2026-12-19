@@ -737,7 +737,8 @@ class Data:
             v = {"mean": e.mean(), "min": e.min(), "max": e.max(), "sd": e.std()}[p[2]]
         elif kind == "levelsplit":  # levelsplit:<target>:<sys|sam|rmse|mean_err|mean_true>:<design>, or ...:<skewed|other|all>:<min|max|median>
             groups = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER, "skewed2": self.second(SKEWED),
-                      "skewed_nohyst": tuple(d for d in SKEWED if not d.startswith("gs_"))}
+                      "skewed_nohyst": tuple(d for d in SKEWED if not d.startswith("gs_")),
+                      "skewed2_nohyst": tuple(d for d in self.second(SKEWED) if not d.startswith("gs_"))}
             if p[3] in groups:
                 x = [self.levelsplit(d, p[1])[p[2]] for d in groups[p[3]]]
                 v = {"min": np.min, "max": np.max, "median": np.median}[p[4]](x)
@@ -1147,6 +1148,9 @@ FULLSETS["nullsim"] = tuple(d for d in FULLSETS["sym13"] if d not in ("ms_k000",
 FULLSETS["nullfalse"] = ("ms_k000", "skew_k000", "outlier_k000")
 FULLSETS["nullmod"] = ("gi_lin", "gs_free")           # the two model designs that are linear
 NULLHOLDS = FULLSETS["nullsim"] + FULLSETS["nullmod"]
+# Where the null is false the true cycle is either symmetric or close to it (a skewness below 0.25 in absolute value) or skewed.
+FULLSETS["nullsym"] = FULLSETS["nullfalse"] + ("af_base", "gi_occ")
+NULLCUT = 0.25
 EXTRALAB = {"trend_linear_k000": "Straight-line trend", "trend_breaks_k000": "Broken-line trend",
             "length_r97_k000": "Persistence of the cycle 0.97", "fat_tails_k000": "Student $t$ shocks, four degrees of freedom",
             "vol_break_k000": "Standard deviation of the shocks halves at mid-sample", "ms_T200_p9_t00": "Markov-switching cycle, symmetric, 200 quarters",
@@ -1162,7 +1166,7 @@ def FULLBLOCKS(order, have):
     """The blocks of the tables with a bootstrap for every series: title and designs, those that the run has reached."""
     size = [d for d in order[:4] if d in have]
     blocks = [("Symmetric cycle, calibrated process and linear statistical model", size), ("Calibrated process, skewed cycle", [d for d in ("kappa_k050", "kappa_k100") if d in have]),
-              ("Model designs with negative skewness", [d for d in SKEWED if d in have]),
+              ("Skewed model designs", [d for d in SKEWED if d in have]),
               ("Other model designs", [d for d in OTHER if d in have and d not in size])]
     return [b for b in blocks if b[1]]
 
@@ -1354,13 +1358,6 @@ def more_tables(D):
         e = D.end.loc[(d, "trend")]
         rows.append([LABEL[d], f2(D.rep.loc[(d, "trend", "HP"), "rmse"]), f2(e.loc["HP", "rmse"]), f2(e.loc["HP", "mean_err"])]
                     + [f2(e.loc[n, "vs_hp"]) for n in ("Hamilton", "UC", "qHP50")])
-    rows = ["\\multicolumn{7}{l}{\\textit{A. RMSE}} \\\\\n"] + rows + ["\\addlinespace\n",
-            "\\multicolumn{7}{l}{\\textit{B. With the mean error of each estimate removed}} \\\\\n"]
-    for d in [x["id"] for x in R.designs()]:
-        e = D.end.loc[(d, "trend")]
-        c = np.sqrt(e.loc["HP", "rmse"] ** 2 - e.loc["HP", "mean_err"] ** 2)
-        rows.append([LABEL[d], "", f2(c), ""]
-                    + [f2(e.loc[n, "vs_hp_c"]) for n in ("Hamilton", "UC", "qHP50")])
     write_table("realtime_trend", " & \\multicolumn{3}{c}{HP} & \\multicolumn{3}{c}{RMSE at the last quarter relative to HP} \\\\\n"
                 "\\cmidrule(lr){2-4}\\cmidrule(lr){5-7}\n"
                 "Design & Interior & Last quarter & Mean error & Hamilton & UC & HP, abs. fit", rows, "lrrrrrr")
@@ -1436,10 +1433,10 @@ def learned_tables(D):
                 "\\cmidrule(lr){2-4}\\cmidrule(lr){5-8}\\cmidrule(lr){9-13}\n"
                 "Design & Likelihood & Mode & Best & All & Others & Symmetric & Skewed & HP & All & Others & Symmetric & Skewed", rows, "lrrrrrrrrrrrr")
     rows = []
-    for lab, k in (("CBO gap", "CBO"), ("HP", "HP"), ("Learned, all models", "all"), ("Learned, symmetric designs", "sym"),
-                   ("Learned, skewed designs", "skw"), ("Learned, without plucking", "dns"), ("Learned, without wage rigidity", "af"),
-                   ("Learned, without wage floor", "sgu"), ("Learned, without lower bound", "hns"), ("Learned, without collateral", "gi"),
-                   ("Learned, without hysteresis", "gs"), ("Learned, without statistical", "kn")):
+    for lab, k in (("CBO gap", "CBO"), ("HP", "HP"), ("Network, all models", "all"), ("Network, the six designs that are not skewed", "sym"),
+                   ("Network, the eleven skewed designs", "skw"), ("Network, without plucking", "dns"), ("Network, without wage rigidity", "af"),
+                   ("Network, without wage floor", "sgu"), ("Network, without lower bound", "hns"), ("Network, without collateral", "gi"),
+                   ("Network, without hysteresis", "gs"), ("Network, without statistical", "kn")):
         x = D.lus.loc[LUS[k]]
         rows.append([lab, f2(x["mean"]), f2(x["sd"]), f2(x["skew"]), f"{100 * x['positive']:.0f}", f2(x["min"]), f2(x["mean_in_recessions"]),
                      "" if k == "CBO" else f2(x["corr_cbo"])])
@@ -1642,15 +1639,18 @@ def diag_tables(D):
                 "llp{5.2cm}p{5.2cm}ll")
 
     # the sieve bootstrap of the filtered cycle on the same series, two-sided at 304 quarters (blank until its run has the design)
-    null = lambda d: "Yes" if d in NULLHOLDS else "No"                                    # noqa: E731
+    null = lambda d: "Yes" if d in NULLHOLDS else ("No, sym." if d in FULLSETS["nullsym"] else "No, skew.")    # noqa: E731
+    for d in set(D.full.index.get_level_values("design")):       # the three kinds agree with the skewness of the true cycle
+        ts = abs(D.full.xs(d, level="design")["true_skew"].iloc[-1])
+        assert (ts < NULLCUT) == (d in NULLHOLDS + FULLSETS["nullsym"]), (d, ts)
+    hpskew = lambda d: f2(D.full.xs((d, "skew_hp"), level=("design", "stat"))["mean_stat"].iloc[-1])         # noqa: E731
     cyc2 = lambda d: [f2(D.cyc.loc[(d, st, 304), "reject_two_05"]) if D.cyc is not None and (d, st, 304) in D.cyc.index else ""   # noqa: E731
                       for st in ("triples_hp", "skew_hp")]
     Ts = (120, 200, 240, 304)
     head = (" & " + " & ".join(f"\\multicolumn{{3}}{{c}}{{{T} quarters}}" for T in Ts) + " \\\\\n"
             + "".join(f"\\cmidrule(lr){{{2 + 3 * i}-{4 + 3 * i}}}" for i in range(4)) + "\nDesign" + " & Fit diff. & Triples & Skew." * 4)
     rows = []
-    for col, title in (("reject_two_05", "A. Against symmetry, two-sided"), ("reject_low_05", "B. Against deep slumps, one-sided")):
-        rows.append(f"\\multicolumn{{13}}{{l}}{{\\textit{{{title}}}}} \\\\\n")
+    for col in ("reject_two_05",):
         from qhp.fullboot import DESIGNS as _FD
         have = set(D.full.index.get_level_values("design"))
         for ds in FULLBLOCKS(_FD, have):
@@ -1659,45 +1659,43 @@ def diag_tables(D):
             rows.append("\\addlinespace\n")
     write_table("diag_full_lengths", head, rows[:-1], "l" + "rrr" * 4)
 
-    # the bootstrap of the cycle at the four lengths, in the thirteen simulated designs with a symmetric cycle
-    if D.cyc is not None:
-        h3 = (" & & " + " & ".join(f"\\multicolumn{{2}}{{c}}{{{T} quarters}}" for T in Ts) + " \\\\\n"
-              + "".join(f"\\cmidrule(lr){{{3 + 2 * i}-{4 + 2 * i}}}" for i in range(4)) + "\nDesign & Null & "
-              + " & ".join("Triples & Skew." for _ in Ts))
-        crow = lambda d, lab: [lab, null(d)] + [f2(D.cyc.loc[(d, st, T), "reject_two_05"]) if (d, st, T) in D.cyc.index else ""   # noqa: E731
-                                                for T in Ts for st in ("triples_hp", "skew_hp")]
-        write_table("diag_cycle_lengths", h3, [crow(d, (FULLLAB.get(d) or EXTRALAB.get(d) or LABEL[d])) for d in FULLSETS["sym13"]],
-                    "ll" + "rr" * 4)
-
-    # the designs of the extra run (qhp/fullboot.py extra): the experiments of the fast method with a bootstrap for every series
+    # the designs of the extra run (qhp/fullboot.py extra), with the wild bootstrap (panel A), and the bootstrap of the cycle at
+    # the four lengths on these designs and on the first block of the table of the text (panel B)
     if set(FULLSETS["extrasym"] + FULLSETS["extrapow"]) <= have:
-        rows = []
+        rows = ["\\multicolumn{15}{l}{\\textit{A. Wild bootstrap}} \\\\\n"]
         blocks = [("Symmetric cycle", FULLSETS["extrasym"]), ("Fully asymmetric cycle", FULLSETS["extrapow"])]
         if set(OUTLIERLAB) <= have:      # the run of 18 December 2026 (qhp/fullboot.py outlier)
             blocks.append(("Asymmetric cycle and one quarter with output 8 percent lower", tuple(OUTLIERLAB)))
+        out2 = {d: v + ", one quarter with output 8 percent lower" for d, v in OUTLIERLAB.items()}
+        lab2 = lambda d: FULLLAB.get(d) or EXTRALAB.get(d) or out2.get(d) or LABEL[d]          # noqa: E731
         for title, ds in blocks:
-            rows.append(f"\\multicolumn{{13}}{{l}}{{\\textit{{{title}}}}} \\\\\n")
             for d in ds:
-                rows.append([EXTRALAB.get(d) or OUTLIERLAB[d], null(d)] + [f2(D.full.loc[(d, st, T), "reject_two_05"]) if (d, st, T) in D.full.index else ""
-                                             for T in Ts for st in FULLSTATS] + cyc2(d))
+                rows.append([lab2(d), null(d), hpskew(d)] + [f2(D.full.loc[(d, st, T), "reject_two_05"]) if (d, st, T) in D.full.index else ""
+                                                             for T in Ts for st in FULLSTATS])
             rows.append("\\addlinespace\n")
-        h2 = (" & & " + " & ".join(f"\\multicolumn{{3}}{{c}}{{{T} quarters}}" for T in Ts) + " & \\multicolumn{2}{c}{Bootstrap of the cycle, 304} \\\\\n"
-              + "".join(f"\\cmidrule(lr){{{3 + 3 * i}-{5 + 3 * i}}}" for i in range(4)) + "\\cmidrule(lr){15-16}\nDesign & Null & "
-              + " & ".join("Fit diff. & Triples & Skew." for _ in Ts) + " & Triples & Skew.")
-        write_table("diag_full_extra", h2,
-                    [r.replace("multicolumn{13}", "multicolumn{16}") if isinstance(r, str) else r for r in rows[:-1]], "ll" + "rrr" * 4 + "rr")
+        rows.append("\\multicolumn{15}{l}{\\textit{B. Bootstrap of the cycle}} \\\\\n")
+        for ds in [FULLSETS["sym13"][:4]] + [b_[1] for b_ in blocks]:
+            for d in ds:
+                rows.append([lab2(d), null(d), ""] + [x for T in Ts for x in
+                                                      [""] + [f2(D.cyc.loc[(d, st, T), "reject_two_05"]) if (d, st, T) in D.cyc.index else ""
+                                                              for st in ("triples_hp", "skew_hp")]])
+            rows.append("\\addlinespace\n")
+        h2 = (" & & & " + " & ".join(f"\\multicolumn{{3}}{{c}}{{{T} quarters}}" for T in Ts) + " \\\\\n"
+              + "".join(f"\\cmidrule(lr){{{4 + 3 * i}-{6 + 3 * i}}}" for i in range(4)) + "\nDesign & Null & HP skew. & "
+              + " & ".join("Fit diff. & Triples & Skew." for _ in Ts))
+        write_table("diag_full_extra", h2, rows[:-1], "llr" + "rrr" * 4)
 
     # the table of the text: the gap by length, and the other statistics beside it at full length
-    head = (" & & & & \\multicolumn{4}{c}{Fit difference} & \\multicolumn{3}{c}{Other statistics, 304 quarters} & \\multicolumn{2}{c}{Bootstrap of the cycle, 304} \\\\\n"
-            "\\cmidrule(lr){5-8}\\cmidrule(lr){9-11}\\cmidrule(lr){12-13}\nDesign & Null & Series & True skew. & 120 & 200 & 304 & 304, one-sided & Triples & Skewness & Mean minus median & Triples & Skewness")
+    head = (" & & & \\multicolumn{2}{c}{Skewness} & \\multicolumn{4}{c}{Fit difference} & \\multicolumn{2}{c}{Wild bootstrap, 304} & \\multicolumn{2}{c}{Bootstrap of the cycle, 304} \\\\\n"
+            "\\cmidrule(lr){4-5}\\cmidrule(lr){6-9}\\cmidrule(lr){10-11}\\cmidrule(lr){12-13}\nDesign & Null & Series & True & HP cycle & 120 & 200 & 304 & 304, one-sided & Triples & Skewness & Triples & Skewness")
     rows = []
     for title, ds in FULLBLOCKS(_FD, have):
         rows.append(f"\\multicolumn{{13}}{{l}}{{\\textit{{{title}}}}} \\\\\n")
         for d in ds:
             g = lambda st, T, col="reject_two_05": f2(D.full.loc[(d, st, T), col])                  # noqa: E731
             rows.append([FULLLAB.get(d) or LABEL[d], null(d), str(int(D.full.loc[(d, "l1l2", 304), "n"])), f2(D.full.loc[(d, "l1l2", 304), "true_skew"]),
-                         g("l1l2", 120), g("l1l2", 200), g("l1l2", 304),
-                         g("l1l2", 304, "reject_low_05"), g("triples_hp", 304), g("skew_hp", 304), g("medgap_hp", 304)] + cyc2(d))
+                         hpskew(d), g("l1l2", 120), g("l1l2", 200), g("l1l2", 304),
+                         g("l1l2", 304, "reject_low_05"), g("triples_hp", 304), g("skew_hp", 304)] + cyc2(d))
         rows.append("\\addlinespace\n")
     write_table("diag_full", head, rows[:-1], "llrrrrrrrrrrr")
 
