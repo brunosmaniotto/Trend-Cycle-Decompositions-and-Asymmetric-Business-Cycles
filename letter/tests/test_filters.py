@@ -1609,7 +1609,7 @@ def test_draft9_level_split_adds_up():
     assert max(D.levelsplit(d)["sys"] for d in OTHER) < 0.07
     eight = [d for d in SKEWED if d not in ("hns_elb", "gs_elb", "gs_high")]
     tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
-    assert len(eight) == 8 and "in the eight skewed designs of the plucking, wage-rigidity and wage-floor models" in tex
+    assert len(eight) == 8 and "in the eight skewed designs of the two plucking models, the wage-rigidity model and the wage-floor model" in tex
     sys9 = {d: D.levelsplit(d)["sys"] for d in eight}
     assert min(sys9, key=sys9.get) == "dns_pi4" and max(sys9, key=sys9.get) == "dns_pi2"      # the two ends named in the introduction
     assert max(D.levelsplit(d)["sys"] for d in ("hns_elb", "gs_elb", "gs_high")) < min(sys9.values())

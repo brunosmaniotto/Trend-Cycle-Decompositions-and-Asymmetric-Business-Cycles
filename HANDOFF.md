@@ -18,7 +18,7 @@ the constructive ending. It is not a paper about diagnosing asymmetry (Bruno's w
 not need a "positive headline" hunt: it says what was done, what could be quantified, that L1 helps
 and is not enough, and then gives the trained filter.
 
-The draft is `letter/paper/paper.pdf`: **draft 11, 43 pages, main text 24, appendices 13**.
+The draft is `letter/paper/paper.pdf`: **draft 11, 44 pages, main text 24, appendices 13**.
 
 **Where it stands on 19 December.** Draft 11 is the fix pass on the cold reading of draft 10
 (`letter/notes/referee-pass-draft-10.md`, whose last section says what was done with each point;
@@ -32,8 +32,9 @@ outside the null of the bootstrap have 250 series each (the tests reject too oft
 shocks in short samples, which the text now says), and the run goes on to 500
 (`python -m qhp.fullboot extra 500 399 6 125`, about an hour and a half for a round of 125 on six
 cores; the paper reads the number of series from the result file). The text was cut from 28 to 24
-pages and the appendices from 20 to 13; the target was 22 and 12. Next: a cold reader on draft 11,
-then its points to Bruno before any further fix pass. Still open: "we" with one author and how the
+pages and the appendices from 20 to 13; the target was 22 and 12. A cold reader read draft 11 on 18 December and recommends rejection at JEDC or JAE
+(`letter/notes/referee-pass-draft-11.md`: its points, our checks, eight slips corrected at once, and
+the plan for the next fix pass, which waits for Bruno). Still open: "we" with one author and how the
 paper states Claude's part (deferred by Bruno), the title, the journal. The sections headed
 "Structure of draft 6" and "What draft 6 added" below describe an older order; the current order is
 in the last sections of `letter/CHANGELOG.md`.

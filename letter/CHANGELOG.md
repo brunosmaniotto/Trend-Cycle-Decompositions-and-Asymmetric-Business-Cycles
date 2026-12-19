@@ -1737,3 +1737,13 @@ parts of the paper stay as they are. No section, no framing and no model was add
     variance halves" halves the standard deviation of the shocks (the code was right, two labels
     were not). The correlations of Section 4.2 are said to be in no table. Not done: nothing was
     sent to the authors of the models.
+
+51. **Slips found by the cold reading of draft 11, corrected at once (19 December).** Eight sentences
+    that a table or a cited paper contradicted, listed in `notes/referee-pass-draft-11.md`: the error
+    of the filters is not "mostly" level (the level share is above one half in 3 of 17 designs); what
+    the Hamilton columns of Table 4 are relative to; the three newer filters are not below
+    Hodrick-Prescott in the interior (two of them are at the last quarter in some designs); a
+    cross-reference; Hamilton's cycle is the least skewed in the model designs, not in every simulated
+    one; Psaradakis and V\'avra (2019) already rank a bootstrap triples test first, which the draft
+    did not say when it recommended that test; the eight designs of a sentence of the introduction;
+    and both halves of what Hodrick (2020) finds. No number changed.
