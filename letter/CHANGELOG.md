@@ -1814,3 +1814,24 @@ Bruno said go on the plan of `notes/referee-pass-draft-11.md`. No section, table
     says that the Baxter-King filter was run and is not shown, and which random walk it uses. The note
     on the mean error of 0.54 no longer asserts sampling error without a reason. Appendix F opens with
     its sentence, before its tables.
+
+## Cold reading of draft 12 (19 December 2026)
+
+60. **A second reader, the same verdict, eight slips.** The report, our checks and the plan are in
+    `notes/referee-pass-draft-12.md`. The reader recommends rejection at JEDC or JAE on three
+    grounds: every new proposal is shown by the paper to fail or be dominated, the test does not
+    test what Part 1 identifies and its null is used unevenly, and the models are not shown to
+    reproduce their papers. Eight statements were wrong against the tables or the appendix and are
+    corrected: the median cycle is more skewed than the true one in 7 of the eleven skewed designs
+    and not in all (key `q50skew`); the fit difference is below the triples test in 8 designs with
+    2 ties at two decimals, where the text said 10 (`fullsetcount` now compares at two decimals);
+    "reproduced without a departure" is "built at the parameters their papers print", with what is
+    not exact in each of the four; the gain of the network that exceeds two standard errors is in
+    10 designs, three of them symmetric, and not in "the hysteresis designs" (key `trbeyond`); the
+    note on the mean error of 0.54 at the last quarter of the linear statistical model gave a
+    reason that does not apply to a model with its own trend, and series with other seeds show
+    -0.03 with a standard error of 0.05 (a test draws 1,500); "trained once"; the rows of Table 15
+    with a skewed cycle are within the faster method; the note of Table 3 on seeds. One finding of
+    the reader is confirmed and not yet in the text: the first twelve quarters carry a third of the
+    fit difference of US output.
+

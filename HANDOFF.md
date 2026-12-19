@@ -18,7 +18,7 @@ the constructive ending. It is not a paper about diagnosing asymmetry (Bruno's w
 not need a "positive headline" hunt: it says what was done, what could be quantified, that L1 helps
 and is not enough, and then gives the trained filter.
 
-The draft is `letter/paper/paper.pdf`: **draft 12, 45 pages, main text about 26, appendices 13**.
+The draft is `letter/paper/paper.pdf`: **draft 12 with the slips of its cold reading corrected, 46 pages, main text about 26**.
 
 **Where it stands on 19 December.** Draft 12 is the fix pass on the cold reading of draft 11
 (`letter/notes/referee-pass-draft-11.md`: the report, our checks, and what was done with each point;
@@ -31,8 +31,8 @@ triples test is the one Psaradakis and Vavra (2019) already rank first, that the
 costs the skewness test power, and that the mean minus the median of the Hodrick-Prescott cycle does
 nearly what the fit difference does; counts of Table 7 are at its two decimals; the eleven designs
 outside the null of the bootstrap have 500 series each, and the tests reject above the nominal rate
-with fat tails and with one outlying quarter. Next: a cold reader on draft 12, then its points to
-Bruno before any further fix pass. Still open: the journal tier, the published Aiyar and Voigts
+with fat tails and with one outlying quarter. A cold reader has read draft 12 (`letter/notes/referee-pass-draft-12.md`): the same verdict, eight
+slips corrected, and a plan of eight items that waits for Bruno's go. Still open: the journal tier, the published Aiyar and Voigts
 article (read only in its working paper and abstract), "we" with one author and how the paper states
 Claude's part (deferred by Bruno), the title. The sections headed "Structure of draft 6" and "What
 draft 6 added" below describe an older order; the current order is in the last sections of
@@ -43,7 +43,7 @@ draft 6 added" below describe an older order; the current order is in the last s
 From `letter/`, Python 3.13, `pip install -r requirements.txt`, TeX Live for the PDF.
 
 ```bash
-python -m pytest tests -q                      # 93 tests, about two minutes
+python -m pytest tests -q                      # 94 tests, about two minutes
 PYTHONPATH=. python paper/make_paper.py        # numbers.tex, tables, figures
 cd paper && pdflatex paper && bibtex paper && pdflatex paper && pdflatex paper
 ```

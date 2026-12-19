@@ -507,7 +507,8 @@ class Data:
         elif kind == "fullsetcount":  # fullsetcount:<set>:<statistic>:<other statistic>:<T>: designs where the first rejects less than the second
             x = self.full[self.full.index.get_level_values("design").isin(self.skewedpaper() if p[1] == "skewedpaper" else FULLSETS[p[1]])]
             x = x[x.index.get_level_values("T") == int(p[4])]["reject_two_05"].unstack("stat")
-            v = int((x[p[2]] < x[p[3]]).sum())
+            x = x.round(2)                 # at the two decimals that the tables print; a trailing "eq" counts the ties
+            v = int((x[p[2]] == x[p[3]]).sum()) if len(p) > 5 and p[5] == "eq" else int((x[p[2]] < x[p[3]]).sum())
         elif kind == "fulljoint":  # fulljoint:<design>:<T>:<either|gap_only>: the gap and the triples statistic together, own p-values
             n = int(self.full.loc[(p[1], "l1l2", int(p[2])), "n"])
             files = sorted((RES / "asymtest" / "full").glob(f"full_{p[1]}_B*.csv.gz"))
@@ -774,6 +775,14 @@ class Data:
             group = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER}[p[1]]
             x = [self.rep.loc[(d, "trend", "HP"), "level_share"] for d in group]
             v = int(sum(z > 0.5 for z in x)) if p[2] == "abovehalf" else {"min": np.min, "max": np.max, "median": np.median}[p[2]](x)
+        elif kind == "q50skew":    # q50skew:<skewed|all>:more: designs in which the cycle of the absolute fit is more skewed than the true cycle
+            group = {"skewed": SKEWED, "all": SKEWED + OTHER}[p[1]]
+            v = int(sum(round(self.rep.loc[(d, "trend", "qHP50"), "skew_est"], 2) < round(self.rep.loc[(d, "trend", "HP"), "skew_true"], 2) for d in group))
+        elif kind == "trbeyond":   # trbeyond:<below|above>: designs in which the network, with the model left out, differs from HP by more
+            #                        than two standard errors (first training run, standard error across test series)
+            r = [self.lrn.loc[(d, "learned, family left out")] for d in SKEWED + OTHER]
+            z = [(1 - x["vs_hp"]) / x["vs_hp_se"] for x in r]
+            v = int(sum(a > 2 for a in z)) if p[1] == "below" else int(sum(a < -2 for a in z))
         elif kind == "hpresid":    # hpresid:<skewed|other|all|symm>:<min|max>, or hpresid:<design>: s.d. of the error of HP with the mean error
             #                        of each series removed, over the s.d. of the true cycle (deviation from trend)
             groups = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER, "symm": ("gi_occ", "gi_lin", "gs_free", "kn_clark")}

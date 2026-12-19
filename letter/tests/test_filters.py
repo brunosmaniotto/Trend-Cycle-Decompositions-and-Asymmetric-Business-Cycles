@@ -1549,7 +1549,10 @@ def test_draft8_diagnostic_on_all_model_designs():
     nine = p.loc[list(FULLSETS["skewed9"]), "l1l2"]
     assert nine.idxmin() == "dns_pi4" and nine.idxmax() == "af_av"
     D = Data()
-    assert int(D.value("fullsetcount:skewed:l1l2:triples_hp:304:raw")) == int((p["l1l2"] < p["triples_hp"]).sum()) == 10
+    assert int((p["l1l2"] < p["triples_hp"]).sum()) == 10
+    p2 = p.round(2)             # the text counts at the two decimals of Table 5: eight below and two ties
+    assert int(D.value("fullsetcount:skewed:l1l2:triples_hp:304:raw")) == int((p2["l1l2"] < p2["triples_hp"]).sum()) == 8
+    assert int(D.value("fullsetcount:skewed:l1l2:triples_hp:304:eq:raw")) == int((p2["l1l2"] == p2["triples_hp"]).sum()) == 2
     assert D.value("fullset:skewed9:l1l2:304:reject_two_05:max") == f"{nine.max():.2f}"
     # the two designs that show what the test is a test of
     assert abs(x.loc[("af_base", "l1l2", 304), "true_skew"]) < 0.05
@@ -2061,4 +2064,32 @@ def test_draft12_points_of_the_cold_read_of_draft11():
     # the two papers with theory for stationary series are cited, and the paragraph on the training is in the appendix
     assert "\\citet{bai_ng2005}" in main and "\\citet{psaradakis_vavra2022}" in main
     assert "\\paragraph{The trained filter.}" in tex.split("\\appendix")[1] and "256 and 128 units" in tex
+
+
+def test_draft12_slips_found_by_the_cold_reader():
+    """Statements of draft 12 that its cold reader found wrong against the tables, as corrected."""
+    from paper.make_paper import Data, SKEWED, OTHER
+    from qhp.filters import hp_filter
+    from qhp.kn import simulate_kn, KNParams
+    D = Data()
+    tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
+    # the cycle of the absolute fit is more skewed than the true cycle in seven of the eleven skewed designs, not in all
+    more = [d for d in SKEWED if round(D.rep.loc[(d, "trend", "qHP50"), "skew_est"], 2) < round(D.rep.loc[(d, "trend", "HP"), "skew_true"], 2)]
+    assert D.value("q50skew:skewed:more:raw") == str(len(more)) == "7"
+    assert set(SKEWED) - set(more) == {"af_av", "sgu_g99", "sgu_g98", "kn_pluck"}
+    # the network with the model left out: below HP by more than two standard errors in ten designs, three of them symmetric
+    z = pd.Series({d: (1 - D.lrn.loc[(d, "learned, family left out"), "vs_hp"]) / D.lrn.loc[(d, "learned, family left out"), "vs_hp_se"] for d in SKEWED + OTHER})
+    assert set(z[z > 2].index) == {"dns_pi2", "dns_pi3", "dns_pi4", "sgu_g99", "sgu_g98", "sgu_g96", "gs_high", "gi_occ", "gi_lin", "kn_clark"}
+    assert set(z[z < -2].index) == {"hns_elb", "hns_free", "kn_pluck"}
+    assert D.value("trbeyond:below:raw") == "10" and D.value("trbeyond:above:raw") == "3"
+    # no model is said to be reproduced without a departure
+    assert "without a departure" not in tex and "without such a departure" not in tex
+    # the mean error of 0.54 at the last quarter in the linear statistical model is not there on other seeds
+    e = []
+    for r in range(1500):
+        sim = simulate_kn(304, np.random.default_rng([4242, r]), KNParams.model4())
+        e.append(hp_filter(sim["y"])[1][-1] - (sim["natural"][-1] + sim["gap"][-1]))
+    e = np.array(e)
+    assert abs(e.mean()) < 2.5 * e.std(ddof=1) / np.sqrt(len(e)) and e.std(ddof=1) / np.sqrt(len(e)) < 0.1
+    assert "Series of this model drawn with other seeds do not show it" in tex
 
