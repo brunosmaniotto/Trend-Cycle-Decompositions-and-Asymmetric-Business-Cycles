@@ -556,6 +556,12 @@ class Data:
             x = self.full[self.full.index.get_level_values("design").isin(FULLSETS[p[1]])]
             x = x[x.index.get_level_values("stat").isin(FULLSTATS)]
             v = int((x["reject_two_05"] > 0.05 + 2 * np.sqrt(0.05 * 0.95 / x["n"])).sum())
+        elif kind == "fullsetprint2se":  # fullsetprint2se:<set>: cells that print, at two decimals, as the smallest rate that is two
+            #                              standard errors above 0.05 or more, and are not themselves that far above it
+            x = self.full[self.full.index.get_level_values("design").isin(FULLSETS[p[1]])]
+            x = x[x.index.get_level_values("stat").isin(FULLSTATS)]
+            thr = 0.05 + 2 * np.sqrt(0.05 * 0.95 / x["n"])
+            v = int(((x["reject_two_05"].round(2) >= np.ceil(100 * thr) / 100) & ~(x["reject_two_05"] > thr)).sum())
         elif kind == "fullsetcount":  # fullsetcount:<set>:<statistic>:<other statistic>:<T>: designs where the first rejects less than the second
             x = self.full[self.full.index.get_level_values("design").isin(self.skewedpaper() if p[1] == "skewedpaper" else FULLSETS[p[1]])]
             x = x[x.index.get_level_values("T") == int(p[4])]["reject_two_05"].unstack("stat")
@@ -843,6 +849,11 @@ class Data:
         elif kind == "resamp":     # resamp:<design or normal|t4>:<resampled|wild>:<statistic or skew>[:column]: results/asymtest/resample_check.csv
             x = pd.read_csv(RES / "asymtest" / "resample_check.csv").set_index(["design", "bootstrap", "stat"])
             v = x.loc[(p[1], p[2], p[3]), p[4] if len(p) > 4 else "reject_two_05"]
+        elif kind == "resampdiff":  # resampdiff:max: largest distance, over the six designs and three statistics of resample_check.csv, between
+            #                         the rate of the wild bootstrap there and in full_summary.csv at 304 quarters (other artificial series)
+            x = pd.read_csv(RES / "asymtest" / "resample_check.csv")
+            x = x[(x["check"] == "series") & (x["bootstrap"] == "wild")]
+            v = max(abs(r["reject_two_05"] - self.full.loc[(r["design"], r["stat"], 304), "reject_two_05"]) for _, r in x.iterrows())
         elif kind == "usparts":    # usparts:<sample>:<column>: results/asymtest/us_fit_difference_parts.csv (qhp/usparts.py)
             v = pd.read_csv(RES / "asymtest" / "us_fit_difference_parts.csv").set_index("sample").loc[p[1], p[2]]
         elif kind == "uscyc":      # uscyc:<sample>:<statistic>:<column>: results/asymtest/us_cycle_bootstrap.csv (qhp/usparts.py)

@@ -1883,3 +1883,21 @@ Bruno said go on the plan of `notes/referee-pass-draft-11.md`. No section, table
     The claims on the trained filter count what is beyond two standard errors. New keys: `cyc`,
     `cycset`, `cyccount`, `cycpair`, `cycabove2se`, `resamp`, `uscyc`, `usparts`, `modzero`,
     `minabove2se`, and the sets `sym13` and `garch`. Tests: 96.
+
+## Cold reading of draft 13 (19 December 2026)
+
+64. **A third reader: no fatal numerical error, the same two editorial grounds, slips corrected.**
+    The report, our checks and the plan are in `notes/referee-pass-draft-13.md`. The reader would
+    reject at JEDC as the paper stands and says JEDC is attainable after a major revision. The two
+    grounds are that no part has a result a reader must cite, which the paper now says of itself,
+    and that the magnitudes rest on reconstructions. Corrected at once, all in text written for
+    draft 13 or in contradiction with a table: "the fit difference is not a function of the cycle
+    alone" was wrong (the Hodrick-Prescott cycle fixes the series up to a line) and is replaced by
+    what is true, that the bootstrap of the cycle makes no series to filter; the summary of the
+    comparison gave only what favours our bootstrap and now gives both sides; an untested reading
+    of why the bootstrap of the cycle rejects less with an outlying quarter is removed; "close" is
+    "close on average and not in every design"; the ranges over four lengths are said to be outside
+    the tables; 14 rates are two standard errors above 0.05 where 17 print as 0.07 or more, and the
+    text says why (key `fullsetprint2se`); the wild rates of the comparison in Appendix E differ
+    from Tables 5 and 14 by the sampling error of the bootstrap (key `resampdiff`); the notes of
+    Tables 5 and 15; three small wordings. 48 pages, 96 tests.

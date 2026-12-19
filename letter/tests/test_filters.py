@@ -2191,6 +2191,12 @@ def test_draft13_existing_bootstrap_beside_ours():
     assert "is not run beside it" not in tex and "\\paragraph{The existing bootstrap beside ours.}" in main
     assert "\\paragraph{The bootstrap of the cycle.}" in tex.split("\\appendix")[1]
     assert "what this part adds to the existing tests is small" in main
+    # slips found by the cold reader of draft 13: three rates print as 0.07 and are not two standard errors above 0.05;
+    # the fit difference is not said to be "not a function of the cycle alone"; the summary gives both sides
+    assert D.value("fullsetprint2se:extrasym:raw") == "3" and D.value("fullsetabove2se:extrasym:raw") == "14"
+    assert "not a function of the cycle alone" not in tex and "makes artificial cycles and no series to filter" in main
+    assert "the existing bootstrap has more power and holds its size with fat tails" in main and "We read this as an effect of resampling" not in tex
+    assert float(D.value("resampdiff:max")) <= 0.02 and "rows with $\\kappa = 1$ give power" not in tex
     assert "which does as well under an existing bootstrap of the cycle" in main.split("\\end{abstract}")[0]
     # US output: the triples test rejects on the sample to 2024Q4 with the wild bootstrap alone
     assert float(D.value("uscyc:2024Q4:triples_hp:p_two_sided:3")) > 0.10 > 0.05 > float(D.value("asyus:2024Q4:wild:triples_hp:p_two_sided:3"))
