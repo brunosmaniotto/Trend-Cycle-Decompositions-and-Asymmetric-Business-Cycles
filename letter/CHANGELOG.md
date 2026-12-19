@@ -1835,3 +1835,51 @@ Bruno said go on the plan of `notes/referee-pass-draft-11.md`. No section, table
     the reader is confirmed and not yet in the text: the first twelve quarters carry a third of the
     fit difference of US output.
 
+
+## Draft 13: the fix pass on the cold reading of draft 12 (19 December 2026)
+
+61. **The existing bootstrap is run beside ours.** `qhp/cycleboot.py` applies the autoregressive sieve
+    bootstrap of Psaradakis and Vavra (2019, their Section 3, read in the accepted manuscript) to the
+    Hodrick-Prescott cycle of the same series as `qhp/fullboot.py`: 35 designs, 13,500 series, four
+    lengths, 399 artificial cycles each (`results/asymtest/cycle/`, `cycle_summary.csv`; about two
+    hours on six cores). One step is ours and is recorded by series: roots of 0.999 or more are
+    shrunk (at most 2 percent of the series of a design at 120 quarters, none at 240 or 304). Tables
+    5 and 14 have two more columns, and Section 6.3 has a paragraph. What it shows: for the triples
+    test the two bootstraps are close (mean rejection of a symmetric cycle 0.046 against 0.050 over
+    thirteen designs and four lengths; 0.54 against 0.55 on average in the eleven skewed model
+    designs at 304 quarters, a paired difference beyond two standard errors in 2 designs each way).
+    The skewness test has more power with the bootstrap of the cycle (0.69 against 0.64, more in 7
+    of 11) and rejects a symmetric cycle in 0.10 to 0.15 of series with GARCH shocks. With one
+    outlying quarter the bootstrap of the cycle rejects less under both hypotheses (skewness 0.02
+    against 0.23 at kappa 0.5). The abstract, the introduction and the conclusion now say that for
+    the triples test the existing bootstrap does as well as ours unless one quarter stands out, and
+    the conclusion says that what Part 2 adds to the existing tests is small. On US output to
+    2024Q4 the triples test rejects with the wild bootstrap (p 0.016) and not with the bootstrap of
+    the cycle (p 0.166); Section 6.5 says so (`qhp/usparts.py`, `us_cycle_bootstrap.csv`).
+62. **An explanation in Appendix E was an artefact of the faster method and is replaced.** The
+    appendix said that resampling fails with fat tails "and the failure needs no time series", on
+    independent draws scored with one critical value for all samples (0.074 against 0.049). With a
+    bootstrap for every sample, as a user runs it, the order is the reverse: 0.035 with resampled
+    values and 0.054 with signs changed in place (`qhp/resampleboot.py`, 4,000 samples). The same
+    module runs both versions of our bootstrap with a bootstrap for every series on six designs
+    (500 series, 304 quarters, `results/asymtest/resample_check.csv`). That confirms what Table 15
+    shows by the faster method for our own resampled version: the skewness test rejects a symmetric
+    cycle in 0.14 of series with GARCH shocks, 0.09 with fat tails and 0.61 with one outlying
+    quarter, against 0.06, 0.06 and 0.07 with the wild bootstrap. The text now uses these rates, and
+    reads the failure of our resampled version as one of resampling the residuals of the change of
+    the series, which is stated as untested. The keys `tail:` are no longer in the text.
+63. **The text pass on the reader's points.** One null stated exactly, with the thirteen symmetric
+    designs sorted into eight inside the condition of the bootstrap and five outside it, fat tails
+    called a failure of size and the outlying quarter not charged to size. "The symmetry that the
+    filter assumes" is gone: the centre cannot be tested on one series and the shape can. The models
+    are "our versions" in the abstract and the introduction, and Section 3.2 gives the mean gap of
+    -0.58 against the -1.02 of Aiyar and Voigts. The three sets of designs are named once. The two
+    skewed hysteresis designs are a third case in Section 4. The plucking gap at 3 and 4 percent is
+    said to be near a constant. The explanation of least absolute deviations in Hamilton's
+    regression no longer claims the wage-floor designs. US output: the first twelve quarters carry
+    34 percent of the fit difference (`us_fit_difference_parts.csv`). The case for the triples test
+    over skewness is called thin, and France is in the text. De Jong and Sakarya (2016) and Sakarya
+    and de Jong (2020) are cited, both read in the authors' manuscripts (`notes/sources-read.md`).
+    The claims on the trained filter count what is beyond two standard errors. New keys: `cyc`,
+    `cycset`, `cyccount`, `cycpair`, `cycabove2se`, `resamp`, `uscyc`, `usparts`, `modzero`,
+    `minabove2se`, and the sets `sym13` and `garch`. Tests: 96.

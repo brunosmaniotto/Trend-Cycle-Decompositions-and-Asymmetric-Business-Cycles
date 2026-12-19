@@ -1573,7 +1573,7 @@ def test_draft8_diagnostic_on_all_model_designs():
     assert f.loc[("af_base", "l1l2"), "reject"] > 0.2 and f.loc[("hns_elb", "l1l2"), "q80_if"] > 1.1
     # the tables and the text
     tab = (ROOT / "paper" / "tables" / "diag_full.tex").read_text(encoding="utf-8")
-    assert sum(1 for line in tab.splitlines() if line.count("&") == 9 and "Design" not in line and "multicolumn" not in line) == 22
+    assert sum(1 for line in tab.splitlines() if line.count("&") == 11 and "Design" not in line and "multicolumn" not in line) == 22
     for title in ("Symmetric cycle, linear process", "Calibrated process, skewed cycle", "Model designs with negative skewness", "Other model designs"):
         assert title in tab
     pre = (ROOT / "paper" / "tables" / "pretest_full.tex").read_text(encoding="utf-8")
@@ -1855,7 +1855,7 @@ def test_draft10_second_pass_benchmarks_and_wording():
     for gone in ("alarms are at the nominal rate", "close to symmetric whatever the truth", "symmetric whatever the cycle", "with large shocks",
                  "Six other countries", "lower by up to \\N{range:trend:q50:skewed:min:gain} percent when"):
         assert gone not in tex, gone
-    for there in ("at close to the nominal rate", "above it with fat-tailed shocks or one outlying quarter", "Under the null as stated these rejections are correct", "\\citet{morley_piger2012}", "\\citet{morley_panovska2020}",
+    for there in ("at close to the nominal rate", "above it with fat-tailed shocks,", "Under the null as stated these rejections are correct", "\\citet{morley_piger2012}", "\\citet{morley_panovska2020}",
                   "\\citet{beaudry_koop1993}", "\\citet{jensen_etal2020}", "gouletcoulombe2025", "a paper's own calibration"):
         assert there in tex, there
     bib = (PAPER / "references.bib").read_text(encoding="utf-8")
@@ -2029,7 +2029,7 @@ def test_draft12_points_of_the_cold_read_of_draft11():
     assert set(A) - set(D.second(A)) == {"hns_elb", "hns_free", "gi_occ", "gi_lin", "kn_pluck", "kn_clark"}
     assert D.value("secondtarget:all:raw") == "11" and D.value("secondtarget:skewed:raw") == "9"
     # the models: no "published models" in the text, the three departures are in the introduction
-    assert "published models" not in tex and "seven models rebuilt from published papers" in tex
+    assert "published models" not in tex and "our versions of seven models from published papers" in tex
     assert "Three of them reproduce those numbers only at a parameter value that differs from the printed one" in main
     assert set(OWN4) == {"dns_pi2", "af_base", "sgu_g99", "kn_pluck"}
     # counts of Table 7 are taken at its two decimals, so that the table gives them
@@ -2093,3 +2093,106 @@ def test_draft12_slips_found_by_the_cold_reader():
     assert abs(e.mean()) < 2.5 * e.std(ddof=1) / np.sqrt(len(e)) and e.std(ddof=1) / np.sqrt(len(e)) < 0.1
     assert "Series of this model drawn with other seeds do not show it" in tex
 
+
+def test_draft13_text_pass_on_the_cold_read_of_draft12():
+    """Draft 13: the statements added in answer to the cold reader of draft 12, against the result files."""
+    from paper.make_paper import Data, SKEWED, OTHER, OWN7, FULLSETS
+    from qhp.fullboot import SIZE
+    from qhp import us
+    from qhp.filters import hp_filter, match_roughness
+    D = Data()
+    tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
+    main = tex.split("\\appendix")[0]
+    # the fit difference of US output to 2019Q4: a third of it from the first twelve quarters
+    y = us.load().loc[:"2019-12-31", "y"].to_numpy()
+    c, m = hp_filter(y, 1600.0)[1], match_roughness(y, 0.5)[2]
+    assert D.value("usparts:2019Q4:share_first12:pct") == f"{100 * m[:12].sum() / m.sum():.0f}" == "34"
+    assert D.value("usparts:2019Q4:share_first40:pct") == f"{100 * m[:40].sum() / m.sum():.0f}" == "65"
+    assert abs(m.mean() / c.std() - float(D.asyus.loc[("2019Q4", "wild", "l1l2"), "value"])) < 0.005
+    assert abs(m[12:-12].mean() / c[12:-12].std()) < abs(m.mean() / c.std())
+    # thirteen designs with a symmetric cycle: eight inside the condition of the bootstrap, five outside it
+    inside = SIZE + ("trend_linear_k000", "length_r97_k000", "fat_tails_k000", "vol_break_k000")
+    outside = ("trend_breaks_k000", "ms_T200_p9_t00", "ms_k000", "skew_k000", "outlier_k000")
+    assert set(inside) | set(outside) == set(SIZE) | set(FULLSETS["extrasym"]) and len(inside) == 8 and len(outside) == 5
+    assert "Eight are inside it" in main and "Five are outside it" in main and "four inside the condition and five outside it" in main
+    # a rate of 0.07 or more is two standard errors above 0.05 with 500 series
+    assert D.value("minabove2se:fat_tails_k000") == "0.07" and int(D.full.loc[("fat_tails_k000", "l1l2", 304), "n"]) == 500
+    # the outlying quarter is no longer charged to size
+    assert "Its size is not exact in that case" not in tex and "is not an error under the null as stated" in main
+    assert "the symmetry that the filter assumes" not in tex
+    # the sets of designs named in Section 3.2
+    sk = pd.Series({d: D.rep.loc[(d, "trend", "HP"), "skew_true"] for d in SKEWED + OTHER})
+    assert sk[list(SKEWED)].max() == sk["hns_elb"] < -0.4 and sk[["gi_occ", "gi_lin", "gs_free", "kn_clark"]].abs().max() < 0.06
+    assert [d for d in OWN7 if d in SKEWED] == ["dns_pi2", "hns_elb", "sgu_g99", "gs_elb", "kn_pluck"]
+    # three of the seven calibrations are below HP by more than two standard errors with the model left out
+    assert D.value("trbeyond:below:own:raw") == "3"
+    # the gap of the plucking model at 3 and 4 percent inflation is close to a constant
+    for d in ("dns_pi3", "dns_pi4"):
+        assert abs(D.modzero(d, "gap") / abs(D.levelsplit(d, "gap")["mean_true"]) - 1) < 0.02
+    # France to the last quarter: the skewness test rejects with the wild bootstrap
+    assert float(D.value("g7:last:FRA:wild:skew_hp:p_two_sided")) <= 0.05 and D.g7.loc[(D.g7_last, "FRA", "wild", "skew_hp"), "value"] < -4
+    # the two papers on the Hodrick-Prescott cycle of an integrated series
+    assert "\\citet{dejong_sakarya2016}" in main and "\\citet{sakarya_dejong2020}" in main
+    bib = (ROOT / "paper" / "references.bib").read_text(encoding="utf-8")
+    assert "dejong_sakarya2016" in bib and "sakarya_dejong2020" in bib
+
+
+
+def test_draft13_existing_bootstrap_beside_ours():
+    """Draft 13: the bootstrap of the cycle of Psaradakis and Vavra (2019) on the same series as ours (qhp/cycleboot.py),
+    and both versions of our bootstrap with a bootstrap for every series (qhp/resampleboot.py)."""
+    import numpy as np
+    import pandas as pd
+    from paper.make_paper import Data, SKEWED, FULLSETS
+    from qhp import cycleboot as C
+    D = Data()
+    tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
+    main = tex.split("\\appendix")[0]
+    res = ROOT / "results" / "asymtest"
+    # the same designs, series and lengths as our bootstrap, and the same statistic on each series
+    cyc = D.cyc.reset_index()
+    assert cyc["design"].nunique() == 35 and len(list((res / "cycle").glob("*.csv.gz"))) == 108
+    for d in cyc["design"].unique():
+        assert int(D.cyc.loc[(d, "triples_hp", 120), "n"]) == int(D.full.loc[(d, "triples_hp", 120), "n"])
+    a = pd.read_csv(res / "full" / "full_kappa_k100_B399_0000.csv.gz").set_index(["rep", "T", "stat"])["value"]
+    b = pd.read_csv(res / "cycle" / "cycle_kappa_k100_B399_0000.csv.gz").set_index(["rep", "T", "stat"])["value"]
+    assert np.allclose(a.loc[b.index], b)
+    # the autoregression of the source: order by AIC up to the integer part of 10 log10 n, residuals centred
+    rng = np.random.default_rng(0)
+    x = np.zeros(304)
+    for t in range(2, 304):
+        x[t] = 1.2 * x[t - 1] - 0.4 * x[t - 2] + rng.normal()
+    bb, e, shrunk = C.ar_fit(x)
+    assert 2 <= bb.size <= int(np.floor(10 * np.log10(304))) == 24 and abs(e.mean()) < 1e-12 and not shrunk
+    assert abs(bb[0] - 1.2) < 0.2 and C.draw(304, bb, e, rng).size == 304
+    # triples: the two bootstraps are close under symmetry and in the skewed model designs
+    assert D.value("cycset:sym13:triples_hp:all:reject_two_05:mean:3") == "0.046" and D.value("fullsetmean:sym13:triples_hp:all:reject_two_05:3") == "0.050"
+    assert len(FULLSETS["sym13"]) == 13 and len(SKEWED) == 11
+    assert D.value("cycset:skewed:triples_hp:304:reject_two_05:mean") == "0.54" and D.value("fullsetmean:skewed:triples_hp:304:reject_two_05") == "0.55"
+    assert D.value("cycpair:skewed:triples_hp:304:gt:raw") == "2" and D.value("cycpair:skewed:triples_hp:304:lt:raw") == "2"
+    # skewness: more power with the bootstrap of the cycle, and too many rejections when the variance changes
+    assert D.value("cycpair:skewed:skew_hp:304:gt:raw") == "7"
+    assert float(D.value("cycset:garch:skew_hp:all:reject_two_05:min")) >= 0.10 > 0.07 > float(D.value("fullset:garch:skew_hp:all:reject_two_05:max"))
+    assert float(D.value("cycset:fattails:skew_hp:all:reject_two_05:max")) <= 0.05 < float(D.value("fullset:fattails:skew_hp:all:reject_two_05:min"))
+    # one outlying quarter: the bootstrap of the cycle rejects less under both hypotheses
+    for d in ("outlier_k000", "outlier_k050", "outlier_k100"):
+        for st in ("skew_hp", "triples_hp"):
+            assert D.cyc.loc[(d, st, 304), "reject_two_05"] < D.full.loc[(d, st, 304), "reject_two_05"]
+    # our bootstrap with resampled residuals, a bootstrap for every series: the order of the faster method holds
+    r = pd.read_csv(res / "resample_check.csv").set_index(["design", "bootstrap", "stat"])["reject_two_05"]
+    for d in ("vol_garch_k000", "vol_break_k000", "fat_tails_k000", "outlier_k000", "kappa_k100"):
+        assert r[(d, "resampled", "skew_hp")] > r[(d, "wild", "skew_hp")] + 0.02
+    assert r[("outlier_k000", "resampled", "skew_hp")] > 0.5 and r[("kappa_k100", "resampled", "triples_hp")] < r[("kappa_k100", "wild", "triples_hp")]
+    assert abs(r[("kappa_k000", "wild", "skew_hp")] - D.full.loc[("kappa_k000", "skew_hp", 304), "reject_two_05"]) < 0.02
+    # independent draws with a bootstrap for every sample: resampling does not reject too often with fat tails
+    assert r[("t4", "resampled", "skew")] < 0.05 < r[("t4", "wild", "skew")] < 0.07 and abs(r[("normal", "resampled", "skew")] - 0.05) < 0.01
+    assert "tail:t4" not in tex and "fails all the same" not in tex and "With fat tails the failure is not one of resampling as such" in tex
+    # the text
+    assert "is not run beside it" not in tex and "\\paragraph{The existing bootstrap beside ours.}" in main
+    assert "\\paragraph{The bootstrap of the cycle.}" in tex.split("\\appendix")[1]
+    assert "what this part adds to the existing tests is small" in main
+    assert "which does as well under an existing bootstrap of the cycle" in main.split("\\end{abstract}")[0]
+    # US output: the triples test rejects on the sample to 2024Q4 with the wild bootstrap alone
+    assert float(D.value("uscyc:2024Q4:triples_hp:p_two_sided:3")) > 0.10 > 0.05 > float(D.value("asyus:2024Q4:wild:triples_hp:p_two_sided:3"))
+    tab = (ROOT / "paper" / "tables" / "diag_full.tex").read_text(encoding="utf-8")
+    assert "Bootstrap of the cycle" in tab and "0.81" in [c.strip() for line in tab.splitlines() if "kappa=1" in line for c in line.rstrip("\\ ").split("&")]

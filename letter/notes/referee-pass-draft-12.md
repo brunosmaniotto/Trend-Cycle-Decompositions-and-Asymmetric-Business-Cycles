@@ -153,3 +153,35 @@ on the HP cycle itself (Psaradakis and Sola 2003), beside ours in the size and p
 inside Part 2, it is the comparison that the reader says the recommendation lacks, and it is a run
 of some hours with one more column in Tables 5 and 14. It is the only item that could change what
 Part 2 can claim.
+
+## What the fix pass did (draft 13, 19 December 2026)
+
+Bruno's answer to the question above was "Yes, let's run it", so the pass is the eight items and the
+comparison run. Items 61 to 63 of the change log have the detail.
+
+**The comparison (R4 ii).** Done, on every design and series of our own run. It does not favour our
+bootstrap for the test that the paper recommends. For the triples test the bootstrap of Psaradakis
+and Vavra on the Hodrick-Prescott cycle has the same size and the same power as ours, within
+sampling error, unless one quarter stands out. For the skewness test it has more power and loses
+size when the variance changes. The paper now says this in the abstract, the introduction, Section
+6.3 and the conclusion, and the conclusion says that what Part 2 adds to the existing tests is
+small. This is the reader's F1 confirmed for Part 2, in the paper's own words.
+
+**A wrong explanation found on the way.** The appendix explained the failure of resampling with fat
+tails by an experiment on independent draws that used the faster method. With a bootstrap for every
+sample the result reverses. The paragraph is rewritten, and both versions of our bootstrap were run
+with a bootstrap for every series on six designs to check that the rest of what the appendix says
+about them holds. It does.
+
+**Done as planned.** Items 1 to 7 of the plan. From item 8: the threshold and the sets of designs
+named once, "interior" per section, the five and seven calibrations listed.
+
+**Not done.**
+- R2 (what the filters assume beyond a centre): one sentence in Section 6, no more.
+- R4 (i), (iii), (iv): further filters, a tuned smoothing parameter and other tests are outside the
+  three parts.
+- R12: the unobserved-components fits that are discarded are still not counted in the text.
+- Item 8 in part: one name for the trend with an absolute fit and one row order across tables.
+- The published Aiyar and Voigts article and Hodrick's full text are still not read.
+- "We" with one author, and how the paper states Claude's part: deferred by Bruno.
+- Length: the draft is 49 pages, three more than draft 12, with the conclusion on page 30.

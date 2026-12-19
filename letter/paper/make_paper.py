@@ -236,6 +236,8 @@ class Data:
         self._pair, self._se = {}, {}
         self.asyus = pd.read_csv(RES / "asymtest" / "us.csv").set_index(["sample_end", "null", "stat"])
         self.full = pd.read_csv(RES / "asymtest" / "full_summary.csv").set_index(["design", "stat", "T"]).sort_index()
+        f = RES / "asymtest" / "cycle_summary.csv"      # the sieve bootstrap of the filtered cycle on the same series (qhp/cycleboot.py)
+        self.cyc = pd.read_csv(f).set_index(["design", "stat", "T"]).sort_index() if f.exists() else None
         self.pre = pd.read_csv(RES / "repairs" / "pretest.csv").set_index(["design", "stat"])
         f = RES / "repairs" / "pretest_full.csv"
         self.pref = pd.read_csv(f).set_index(["design", "stat"]) if f.exists() else None
@@ -351,6 +353,56 @@ class Data:
                     partial_mean=c(res(g, sk), res(st, sk)), partial_skew=c(res(g, st), res(sk, st)),
                     skew_stdmean=c(sk, st), n=len(ds), sd_min=min(v[1] for v in true.values()),
                     sd_max=max(v[1] for v in true.values()))
+
+    def cycle_key(self, kind, p):
+        """Numbers on the sieve bootstrap of the filtered cycle (results/asymtest/cycle_summary.csv), beside ours (full_summary.csv).
+        cyc:<design>:<statistic>:<T>:<column>
+        cycset:<set>:<statistic or all>:<T or all>:<column>:<min|max|mean>
+        cyccount:<set>:<statistic>:<T>:<gt|lt|eq>: designs in which it rejects more often (less, as often) than our bootstrap, at two decimals
+        cycabove2se:<set>: rates of the triples and the skewness test over the four lengths that are more than two standard errors
+                           of a true rate of 0.05 above 0.05
+        cycpair:<set>:<statistic>:<T>:<gt|lt>: designs in which it rejects more often (less often) than our bootstrap by more than
+                           two standard errors of the difference, which is paired since both run on the same series"""
+        from qhp.fullboot import SIZE, POWER
+        sets = dict(FULLSETS, size=SIZE, power=POWER, skewedpaper=self.skewedpaper(),
+                    inside=SIZE + ("trend_linear_k000", "length_r97_k000", "fat_tails_k000", "vol_break_k000"),
+                    outside=("trend_breaks_k000", "ms_T200_p9_t00", "ms_k000", "skew_k000", "outlier_k000"))
+        sets["all"] = tuple(self.cyc.index.get_level_values("design").unique())
+        two = ("triples_hp", "skew_hp")
+        if kind == "cyc":
+            return self.cyc.loc[(p[1], p[2], int(p[3])), p[4]]
+        if kind == "cycpair":
+            g = self.cycle_pairs()
+            g = g[g.index.get_level_values("design").isin(sets[p[1]]) & (g.index.get_level_values("stat") == p[2])
+                  & (g.index.get_level_values("T") == int(p[3]))]
+            assert len(g) == len(sets[p[1]]), (p, len(g))
+            t = (g["d"] / g["se"]).where(g["se"] > 0, 0.0)
+            return int((t > 2).sum() if p[4] == "gt" else (t < -2).sum())
+        x = self.cyc[self.cyc.index.get_level_values("design").isin(sets[p[1]])]
+        if kind == "cycabove2se":
+            x = x[x.index.get_level_values("stat").isin(two)]
+            return int((x["reject_two_05"] > 0.05 + 2 * np.sqrt(0.05 * 0.95 / x["n"])).sum())
+        x = x[x.index.get_level_values("stat").isin(two if p[2] == "all" else [p[2]])]
+        if p[3] != "all":
+            x = x[x.index.get_level_values("T") == int(p[3])]
+        if kind == "cycset":
+            return {"min": np.min, "max": np.max, "mean": np.mean}[p[5]](x[p[4]])
+        a = x["reject_two_05"].round(2)
+        b = self.full.loc[a.index, "reject_two_05"].round(2)
+        return int({"gt": a > b, "lt": a < b, "eq": a == b}[p[4]].sum())
+
+    def cycle_pairs(self):
+        """Mean and standard error, by design, length and statistic, of the difference between the two bootstraps in whether
+        a series is rejected (two-sided, 5 percent): that of the cycle minus ours, on the same series."""
+        if getattr(self, "_cycpairs", None) is None:
+            rd = lambda sub: pd.concat([pd.read_csv(f) for f in sorted((RES / "asymtest" / sub).glob("*.csv.gz"))])   # noqa: E731
+            m = rd("full").merge(rd("cycle"), on=["design", "rep", "T", "stat"], suffixes=("_o", "_c"))
+            assert np.allclose(m["value_o"], m["value_c"])
+            m = m.dropna(subset=["p_two_o", "p_two_c"])
+            m["d"] = (m["p_two_c"] <= 0.05).astype(float) - (m["p_two_o"] <= 0.05).astype(float)
+            g = m.groupby(["design", "T", "stat"])["d"].agg(["size", "mean", "std"])
+            self._cycpairs = pd.DataFrame({"d": g["mean"], "se": g["std"] / np.sqrt(g["size"]), "n": g["size"]})
+        return self._cycpairs
 
     def zero_rmse(self, design):
         """RMSE of an estimate of zero in every quarter for a published design (deviation from trend)."""
@@ -678,7 +730,8 @@ class Data:
             e = pd.read_csv(RES / "repairs" / "example_series.csv")[p[1]].dropna()
             v = {"mean": e.mean(), "min": e.min(), "max": e.max(), "sd": e.std()}[p[2]]
         elif kind == "levelsplit":  # levelsplit:<target>:<sys|sam|rmse|mean_err|mean_true>:<design>, or ...:<skewed|other|all>:<min|max|median>
-            groups = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER, "skewed2": self.second(SKEWED)}
+            groups = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER, "skewed2": self.second(SKEWED),
+                      "skewed_nohyst": tuple(d for d in SKEWED if not d.startswith("gs_"))}
             if p[3] in groups:
                 x = [self.levelsplit(d, p[1])[p[2]] for d in groups[p[3]]]
                 v = {"min": np.min, "max": np.max, "median": np.median}[p[4]](x)
@@ -782,7 +835,24 @@ class Data:
             #                        than two standard errors (first training run, standard error across test series)
             r = [self.lrn.loc[(d, "learned, family left out")] for d in SKEWED + OTHER]
             z = [(1 - x["vs_hp"]) / x["vs_hp_se"] for x in r]
+            if len(p) > 2 and p[2] == "own":      # at the calibration of the seven papers
+                z = [a for a, d in zip(z, SKEWED + OTHER) if d in OWN7]
             v = int(sum(a > 2 for a in z)) if p[1] == "below" else int(sum(a < -2 for a in z))
+        elif kind in ("cyc", "cycset", "cyccount", "cycabove2se", "cycpair"):
+            v = self.cycle_key(kind, p)
+        elif kind == "resamp":     # resamp:<design or normal|t4>:<resampled|wild>:<statistic or skew>[:column]: results/asymtest/resample_check.csv
+            x = pd.read_csv(RES / "asymtest" / "resample_check.csv").set_index(["design", "bootstrap", "stat"])
+            v = x.loc[(p[1], p[2], p[3]), p[4] if len(p) > 4 else "reject_two_05"]
+        elif kind == "usparts":    # usparts:<sample>:<column>: results/asymtest/us_fit_difference_parts.csv (qhp/usparts.py)
+            v = pd.read_csv(RES / "asymtest" / "us_fit_difference_parts.csv").set_index("sample").loc[p[1], p[2]]
+        elif kind == "uscyc":      # uscyc:<sample>:<statistic>:<column>: results/asymtest/us_cycle_bootstrap.csv (qhp/usparts.py)
+            v = pd.read_csv(RES / "asymtest" / "us_cycle_bootstrap.csv").set_index(["sample", "stat"]).loc[(p[1], p[2]), p[3]]
+        elif kind == "modzero":    # modzero:<design>:<target>: RMSE of an estimate of zero in every quarter
+            v = self.modzero(p[1], p[2])
+        elif kind == "minabove2se":  # minabove2se:<design>: the smallest rejection rate, with the series of that design, that is more than
+            #                          two standard errors of a true rate of 0.05 above 0.05
+            n = int(self.full.loc[(p[1], "l1l2", 304), "n"])
+            v = (np.floor((0.05 + 2 * np.sqrt(0.05 * 0.95 / n)) * n) + 1) / n
         elif kind == "hpresid":    # hpresid:<skewed|other|all|symm>:<min|max>, or hpresid:<design>: s.d. of the error of HP with the mean error
             #                        of each series removed, over the s.d. of the true cycle (deviation from trend)
             groups = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER, "symm": ("gi_occ", "gi_lin", "gs_free", "kn_clark")}
@@ -1041,7 +1111,8 @@ FULLSETS = {"outlier": ("outlier_k050", "outlier_k100"), "skewed": SKEWED, "skew
             "extrasym": ("trend_linear_k000", "trend_breaks_k000", "length_r97_k000", "fat_tails_k000", "vol_break_k000",
                          "ms_T200_p9_t00", "ms_k000", "skew_k000", "outlier_k000"),
             "extrapow": ("trend_rw_k100", "ms_k100"), "fattails": ("fat_tails_k000",), "r97": ("length_r97_k000",), "volbreak": ("vol_break_k000",), "outlier0": ("outlier_k000",),
-            "asymtrend": ("ms_k000", "skew_k000")}
+            "asymtrend": ("ms_k000", "skew_k000"), "garch": ("vol_garch_k000",)}
+FULLSETS["sym13"] = ("kappa_k000", "trend_rw_k000", "kn_clark", "vol_garch_k000") + FULLSETS["extrasym"]   # every design with a symmetric cycle
 EXTRALAB = {"trend_linear_k000": "Straight-line trend", "trend_breaks_k000": "Broken-line trend",
             "length_r97_k000": "Persistence of the cycle 0.97", "fat_tails_k000": "Student $t$ shocks, four degrees of freedom",
             "vol_break_k000": "Standard deviation of the shocks halves at mid-sample", "ms_T200_p9_t00": "Markov-switching cycle, symmetric, 200 quarters",
@@ -1525,6 +1596,9 @@ def diag_tables(D):
     write_table("sim_designs", "Family & Designs & Trend & Cycle: first-order autoregression & $\\kappa$ & Quarters", rows,
                 "llp{5.2cm}p{5.2cm}ll")
 
+    # the sieve bootstrap of the filtered cycle on the same series, two-sided at 304 quarters (blank until its run has the design)
+    cyc2 = lambda d: [f2(D.cyc.loc[(d, st, 304), "reject_two_05"]) if D.cyc is not None and (d, st, 304) in D.cyc.index else ""   # noqa: E731
+                      for st in ("triples_hp", "skew_hp")]
     Ts = (120, 200, 240, 304)
     head = (" & " + " & ".join(f"\\multicolumn{{3}}{{c}}{{{T} quarters}}" for T in Ts) + " \\\\\n"
             + "".join(f"\\cmidrule(lr){{{2 + 3 * i}-{4 + 3 * i}}}" for i in range(4)) + "\nDesign" + " & Fit diff. & Triples & Skew." * 4)
@@ -1549,23 +1623,24 @@ def diag_tables(D):
             rows.append(f"\\multicolumn{{13}}{{l}}{{\\textit{{{title}}}}} \\\\\n")
             for d in ds:
                 rows.append([EXTRALAB.get(d) or OUTLIERLAB[d]] + [f2(D.full.loc[(d, st, T), "reject_two_05"]) if (d, st, T) in D.full.index else ""
-                                             for T in Ts for st in FULLSTATS])
+                                             for T in Ts for st in FULLSTATS] + cyc2(d))
             rows.append("\\addlinespace\n")
-        write_table("diag_full_extra", head, rows[:-1], "l" + "rrr" * 4)
+        write_table("diag_full_extra", head.replace(" \\\\\n", " & \\multicolumn{2}{c}{Cycle, 304} \\\\\n", 1).replace("\nDesign", "\\cmidrule(lr){14-15}\nDesign") + " & Triples & Skew.",
+                    [r.replace("multicolumn{13}", "multicolumn{15}") if isinstance(r, str) else r for r in rows[:-1]], "l" + "rrr" * 4 + "rr")
 
     # the table of the text: the gap by length, and the other statistics beside it at full length
-    head = (" & & & \\multicolumn{4}{c}{Fit difference} & \\multicolumn{3}{c}{Other statistics, 304 quarters} \\\\\n"
-            "\\cmidrule(lr){4-7}\\cmidrule(lr){8-10}\nDesign & Series & True skew. & 120 & 200 & 304 & 304, one-sided & Triples & Skewness & Mean minus median")
+    head = (" & & & \\multicolumn{4}{c}{Fit difference} & \\multicolumn{3}{c}{Other statistics, 304 quarters} & \\multicolumn{2}{c}{Bootstrap of the cycle} \\\\\n"
+            "\\cmidrule(lr){4-7}\\cmidrule(lr){8-10}\\cmidrule(lr){11-12}\nDesign & Series & True skew. & 120 & 200 & 304 & 304, one-sided & Triples & Skewness & Mean minus median & Triples & Skewness")
     rows = []
     for title, ds in FULLBLOCKS(_FD, have):
-        rows.append(f"\\multicolumn{{10}}{{l}}{{\\textit{{{title}}}}} \\\\\n")
+        rows.append(f"\\multicolumn{{12}}{{l}}{{\\textit{{{title}}}}} \\\\\n")
         for d in ds:
             g = lambda st, T, col="reject_two_05": f2(D.full.loc[(d, st, T), col])                  # noqa: E731
             rows.append([FULLLAB.get(d) or LABEL[d], str(int(D.full.loc[(d, "l1l2", 304), "n"])), f2(D.full.loc[(d, "l1l2", 304), "true_skew"]),
                          g("l1l2", 120), g("l1l2", 200), g("l1l2", 304),
-                         g("l1l2", 304, "reject_low_05"), g("triples_hp", 304), g("skew_hp", 304), g("medgap_hp", 304)])
+                         g("l1l2", 304, "reject_low_05"), g("triples_hp", 304), g("skew_hp", 304), g("medgap_hp", 304)] + cyc2(d))
         rows.append("\\addlinespace\n")
-    write_table("diag_full", head, rows[:-1], "lrrrrrrrrr")
+    write_table("diag_full", head, rows[:-1], "lrrrrrrrrrrr")
 
     head = (" & & \\multicolumn{2}{c}{Median trend} & \\multicolumn{2}{c}{Quantile 0.8} & \\multicolumn{2}{c}{Rules} \\\\\n"
             "\\cmidrule(lr){3-4}\\cmidrule(lr){5-6}\\cmidrule(lr){7-8}\nDesign & Rejections & Always & On rejection & Always & On rejection & Likelihood & Mode")

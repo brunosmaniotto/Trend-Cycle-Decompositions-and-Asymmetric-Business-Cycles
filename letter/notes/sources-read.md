@@ -107,3 +107,23 @@ Read by a subagent through open copies; nothing was downloaded into the reposito
   Hodrick-Prescott and Baxter-King filters do. The paper cites it for that and no more.
 - Verbrugge (1997), Razzak (2001) and Koenker, Ng and Portnoy (1994) are cited again in a clause each;
   how they were read is in the first section of this file.
+
+## Added on 19 December 2026 (after the cold reading of draft 12)
+
+- de Jong and Sakarya (2016), REStat 98(2): the authors' manuscript of 16 February 2015 from the journal's
+  replication archive, whole main text, read by a helper thread; theorem numbers not checked against the
+  typeset article. What the paper is cited for: exact weights of the filter; for a fixed smoothing
+  parameter and away from the ends of the sample, the cycle of a series with a linear trend and a unit
+  root is weakly dependent, with a weak law for bounded continuous functions. It says that the cycle is
+  a triangular array and cannot be stationary. No central limit theorem, nothing on skewness or a bootstrap.
+- Sakarya and de Jong (2020), Econometric Theory 36(5): the accepted manuscript of 28 September 2019
+  (University of Essex repository), whole main text and the first proofs, same helper. The cycle equals
+  the smoothing parameter times the trend of the fourth difference, apart from the first and last two
+  observations; weak dependence extends to series integrated of order two; laws of large numbers can fail
+  for orders three and four. Its "application" is not a test.
+- Psaradakis and V\'avra (2019), Section 3 of the accepted manuscript, read again here for the steps of
+  the autoregressive sieve bootstrap that `qhp/cycleboot.py` runs: order by Akaike's criterion up to
+  10 log10 n, residuals drawn from their symmetrised empirical distribution, 100 values discarded, the
+  p-value from absolute values. Their statistics S1 (skewness), S3 (mean minus median) and S20
+  (triples) are ours up to a factor that depends on the sample size only.
+

@@ -11,6 +11,10 @@ Two checks behind one paragraph of the section on the diagnostic.
    lags 1 to 4, which is what clusters of large residuals would show.
 
 Writes results/asymtest/tail_check.csv.
+
+Check 1 is superseded (19 December 2026). It scores every sample against one pair of critical values, and with
+fat tails that gives the opposite of a bootstrap for every sample, which is what a user runs. The paper now
+uses qhp.resampleboot.iid, and the keys tail: of check 1 are no longer in the text. Check 2 stands.
 """
 from __future__ import annotations
 

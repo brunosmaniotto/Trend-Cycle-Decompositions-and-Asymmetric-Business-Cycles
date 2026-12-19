@@ -18,7 +18,7 @@ the constructive ending. It is not a paper about diagnosing asymmetry (Bruno's w
 not need a "positive headline" hunt: it says what was done, what could be quantified, that L1 helps
 and is not enough, and then gives the trained filter.
 
-The draft is `letter/paper/paper.pdf`: **draft 12 with the slips of its cold reading corrected, 46 pages, main text about 26**.
+The draft is `letter/paper/paper.pdf`: **draft 13, 49 pages, main text about 30**.
 
 **Where it stands on 19 December.** Draft 12 is the fix pass on the cold reading of draft 11
 (`letter/notes/referee-pass-draft-11.md`: the report, our checks, and what was done with each point;
@@ -32,7 +32,11 @@ costs the skewness test power, and that the mean minus the median of the Hodrick
 nearly what the fit difference does; counts of Table 7 are at its two decimals; the eleven designs
 outside the null of the bootstrap have 500 series each, and the tests reject above the nominal rate
 with fat tails and with one outlying quarter. A cold reader has read draft 12 (`letter/notes/referee-pass-draft-12.md`): the same verdict, eight
-slips corrected, and a plan of eight items that waits for Bruno's go. Still open: the journal tier, the published Aiyar and Voigts
+slips corrected, and a plan of eight items. Draft 13 is that plan carried out, with the one run Bruno approved on 19 December: the existing
+bootstrap of Psaradakis and Vavra (2019) on the Hodrick-Prescott cycle of the same series (`qhp/cycleboot.py`, items 61 to 63 of the
+change log). For the triples test it does as well as ours unless one quarter stands out, and the paper now says that what Part 2 adds to
+the existing tests is small. An explanation in Appendix E that rested on the faster method was wrong and is replaced
+(`qhp/resampleboot.py`). Still open: the journal tier, the published Aiyar and Voigts
 article (read only in its working paper and abstract), "we" with one author and how the paper states
 Claude's part (deferred by Bruno), the title. The sections headed "Structure of draft 6" and "What
 draft 6 added" below describe an older order; the current order is in the last sections of
@@ -43,7 +47,7 @@ draft 6 added" below describe an older order; the current order is in the last s
 From `letter/`, Python 3.13, `pip install -r requirements.txt`, TeX Live for the PDF.
 
 ```bash
-python -m pytest tests -q                      # 94 tests, about two minutes
+python -m pytest tests -q                      # 96 tests, about two minutes
 PYTHONPATH=. python paper/make_paper.py        # numbers.tex, tables, figures
 cd paper && pdflatex paper && bibtex paper && pdflatex paper && pdflatex paper
 ```
@@ -120,7 +124,7 @@ Not in the PDF:
 - The boosted HP stopping rule follows the authors' R function as we read it; it was not run against R. The step of the Kamber-Morley-Wong search (0.01) is our choice; the check is that the code returns their 0.24 on US GDP to 2016Q2.
 - The second bootstrap at 120 and 200 quarters and the classifier results are from single runs with fixed seeds.
 - The wide tables of Appendix E and Section 10.3 are shrunk to the page and are hard to read; they need a landscape page or a split.
-- 46 pages is long. Candidates to cut: Appendix C, Appendix D, parts of Section 9.3.
+- 49 pages is long. Candidates to cut: Appendix C, Appendix D, parts of Section 9.3.
 - The referee report on draft 4 is in `letter/notes/referee-report-draft-4.md`. Its fatal points were addressed in drafts 5 and 6; nobody has refereed draft 5 or 6.
 
 ## Wave 1 on draft 6 and the fix pass on draft 7 (13 December, after the text above was written)
