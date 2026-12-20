@@ -1,0 +1,75 @@
+design,mix,n,reject,mean_p
+kappa_k000,all,500,0.0640,0.2143
+kappa_k025,all,500,0.3100,0.4583
+kappa_k050,all,500,0.8780,0.8703
+kappa_k075,all,500,0.9920,0.9856
+kappa_k100,all,500,1.0000,0.9977
+length_r50_k000,all,500,0.0240,0.0587
+length_r50_k050,all,500,1.0000,0.9963
+length_r50_k100,all,500,1.0000,1.0000
+length_r80_k000,all,500,0.0640,0.2106
+length_r80_k050,all,500,0.9660,0.9552
+length_r80_k100,all,500,1.0000,0.9999
+length_r97_k000,all,500,0.0820,0.2413
+length_r97_k050,all,500,0.6720,0.7275
+length_r97_k100,all,500,0.9240,0.9322
+trend_rw_k000,all,500,0.0540,0.2135
+trend_rw_k100,all,500,0.8000,0.8180
+trend_breaks_k000,all,500,0.0640,0.2122
+trend_breaks_k100,all,500,0.9960,0.9950
+trend_linear_k000,all,500,0.0640,0.2173
+trend_linear_k100,all,500,1.0000,0.9999
+dns_pi2,all,300,0.9867,0.9850
+dns_pi3,all,300,0.9667,0.9535
+dns_pi4,all,300,0.9333,0.9297
+af_base,all,300,0.2133,0.3589
+af_av,all,300,0.9967,0.9938
+hns_elb,all,300,0.7267,0.7668
+hns_free,all,300,0.4367,0.5498
+sgu_g99,all,300,0.9567,0.9547
+sgu_g98,all,300,1.0000,0.9911
+sgu_g96,all,300,1.0000,0.9963
+gi_occ,all,300,0.0167,0.0298
+gi_lin,all,300,0.0167,0.0288
+gs_elb,all,300,0.8600,0.8825
+gs_free,all,300,0.0367,0.1937
+gs_high,all,300,0.9567,0.9657
+kn_pluck,all,300,0.9067,0.9097
+kn_clark,all,300,0.0700,0.1226
+dns_pi2,family left out,300,0.9733,0.9698
+dns_pi3,family left out,300,0.7333,0.7685
+dns_pi4,family left out,300,0.6267,0.6719
+af_base,family left out,300,0.8733,0.8702
+af_av,family left out,300,1.0000,0.9998
+sgu_g99,family left out,300,0.6367,0.7087
+sgu_g98,family left out,300,0.9333,0.9163
+sgu_g96,family left out,300,0.9967,0.9924
+hns_elb,family left out,300,0.6467,0.6708
+hns_free,family left out,300,0.0000,0.0097
+gi_occ,family left out,300,0.0400,0.0760
+gi_lin,family left out,300,0.0467,0.0751
+gs_elb,family left out,300,0.8267,0.8598
+gs_free,family left out,300,0.0500,0.1986
+gs_high,family left out,300,0.9533,0.9602
+kn_pluck,family left out,300,0.8300,0.8452
+kn_clark,family left out,300,0.0667,0.1116
+kappa_k000,family left out,500,0.1540,0.4384
+kappa_k025,family left out,500,0.2320,0.5499
+kappa_k050,family left out,500,0.6780,0.8629
+kappa_k075,family left out,500,0.9700,0.9868
+kappa_k100,family left out,500,0.9940,0.9981
+length_r50_k000,family left out,500,0.9720,0.9890
+length_r50_k050,family left out,500,1.0000,0.9995
+length_r50_k100,family left out,500,1.0000,1.0000
+length_r80_k000,family left out,500,0.4280,0.7318
+length_r80_k050,family left out,500,0.8300,0.9286
+length_r80_k100,family left out,500,1.0000,0.9999
+length_r97_k000,family left out,500,0.1480,0.4447
+length_r97_k050,family left out,500,0.5760,0.7880
+length_r97_k100,family left out,500,0.8900,0.9520
+trend_rw_k000,family left out,500,0.1820,0.4986
+trend_rw_k100,family left out,500,0.7380,0.8755
+trend_breaks_k000,family left out,500,0.1400,0.4512
+trend_breaks_k100,family left out,500,0.9960,0.9966
+trend_linear_k000,family left out,500,0.2060,0.4840
+trend_linear_k100,family left out,500,1.0000,1.0000

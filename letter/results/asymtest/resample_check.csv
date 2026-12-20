@@ -1,0 +1,41 @@
+check,design,bootstrap,stat,n,reject_two_05,se_two_05,reject_low_05
+series,fat_tails_k000,resampled,triples_hp,500,0.07000,0.01141,0.06600
+series,fat_tails_k000,resampled,skew_hp,500,0.08800,0.01267,0.07200
+series,fat_tails_k000,resampled,medgap_hp,500,0.03800,0.00855,0.04800
+series,fat_tails_k000,wild,triples_hp,500,0.06800,0.01126,0.06200
+series,fat_tails_k000,wild,skew_hp,500,0.06000,0.01062,0.06800
+series,fat_tails_k000,wild,medgap_hp,500,0.04400,0.00917,0.05200
+series,kappa_k000,resampled,triples_hp,500,0.03400,0.00810,0.04200
+series,kappa_k000,resampled,skew_hp,500,0.03600,0.00833,0.05000
+series,kappa_k000,resampled,medgap_hp,500,0.04600,0.00937,0.02800
+series,kappa_k000,wild,triples_hp,500,0.03000,0.00763,0.03600
+series,kappa_k000,wild,skew_hp,500,0.03400,0.00810,0.04800
+series,kappa_k000,wild,medgap_hp,500,0.04200,0.00897,0.03000
+series,kappa_k100,resampled,triples_hp,500,0.64800,0.02136,0.74800
+series,kappa_k100,resampled,skew_hp,500,0.82400,0.01703,0.87600
+series,kappa_k100,resampled,medgap_hp,500,0.44600,0.02223,0.55800
+series,kappa_k100,wild,triples_hp,500,0.71800,0.02012,0.81400
+series,kappa_k100,wild,skew_hp,500,0.64800,0.02136,0.77800
+series,kappa_k100,wild,medgap_hp,500,0.55600,0.02222,0.66600
+series,outlier_k000,resampled,triples_hp,500,0.03600,0.00833,0.07000
+series,outlier_k000,resampled,skew_hp,500,0.60600,0.02185,0.74800
+series,outlier_k000,resampled,medgap_hp,500,0.05200,0.00993,0.09200
+series,outlier_k000,wild,triples_hp,500,0.07000,0.01141,0.09200
+series,outlier_k000,wild,skew_hp,500,0.07200,0.01156,0.15800
+series,outlier_k000,wild,medgap_hp,500,0.06400,0.01095,0.10600
+series,vol_break_k000,resampled,triples_hp,500,0.01600,0.00561,0.02800
+series,vol_break_k000,resampled,skew_hp,500,0.08200,0.01227,0.06600
+series,vol_break_k000,resampled,medgap_hp,500,0.02600,0.00712,0.01600
+series,vol_break_k000,wild,triples_hp,500,0.05200,0.00993,0.04800
+series,vol_break_k000,wild,skew_hp,500,0.04000,0.00876,0.03200
+series,vol_break_k000,wild,medgap_hp,500,0.04200,0.00897,0.05200
+series,vol_garch_k000,resampled,triples_hp,500,0.04600,0.00937,0.03200
+series,vol_garch_k000,resampled,skew_hp,500,0.14000,0.01552,0.08600
+series,vol_garch_k000,resampled,medgap_hp,500,0.05000,0.00975,0.03400
+series,vol_garch_k000,wild,triples_hp,500,0.05600,0.01028,0.04200
+series,vol_garch_k000,wild,skew_hp,500,0.06400,0.01095,0.04200
+series,vol_garch_k000,wild,medgap_hp,500,0.06000,0.01062,0.03800
+independent draws,normal,resampled,skew,4000,0.04750,0.00336,
+independent draws,normal,wild,skew,4000,0.05100,0.00348,
+independent draws,t4,resampled,skew,4000,0.03475,0.00290,
+independent draws,t4,wild,skew,4000,0.05400,0.00357,

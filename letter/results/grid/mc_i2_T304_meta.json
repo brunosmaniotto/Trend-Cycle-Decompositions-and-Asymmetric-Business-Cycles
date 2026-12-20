@@ -1,0 +1,24 @@
+{
+  "trend": "i2",
+  "T": 304,
+  "n_rep": 200,
+  "seed": 20261212,
+  "kappas": [
+    0.0,
+    0.5,
+    1.0
+  ],
+  "calibration": {
+    "rho": 0.9236,
+    "sigma_eps": 0.8741,
+    "sigma_zeta": 0.04296,
+    "g0": 0.7845,
+    "sigma_eta": 0.5306,
+    "sigma_u": 0.0,
+    "break_prob": 0.016666666666666666,
+    "sigma_break": 0.3328
+  },
+  "n_failures": 0,
+  "n_solves": 57000,
+  "seconds": 107.4
+}

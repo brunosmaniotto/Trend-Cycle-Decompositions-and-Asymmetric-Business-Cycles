@@ -1,0 +1,19 @@
+check,design,item,value,se,n
+independent draws,normal,resampled,0.05320,0.00159,20000
+independent draws,normal,in place,0.04790,0.00151,20000
+independent draws,t4,resampled,0.07410,0.00185,20000
+independent draws,t4,in place,0.04910,0.00153,20000
+independent draws,t6,resampled,0.06225,0.00171,20000
+independent draws,t6,in place,0.04925,0.00153,20000
+squared residuals,plain_k000,lag 1,-0.01205,0.00247,500
+squared residuals,plain_k000,lag 2,-0.00678,0.00264,500
+squared residuals,plain_k000,lag 3,-0.00264,0.00257,500
+squared residuals,plain_k000,lag 4,-0.00737,0.00255,500
+squared residuals,fat_tails_k000,lag 1,0.00151,0.00230,500
+squared residuals,fat_tails_k000,lag 2,-0.00296,0.00230,500
+squared residuals,fat_tails_k000,lag 3,-0.00209,0.00221,500
+squared residuals,fat_tails_k000,lag 4,-0.00023,0.00232,500
+squared residuals,vol_garch_k000,lag 1,0.14080,0.00457,500
+squared residuals,vol_garch_k000,lag 2,0.13282,0.00446,500
+squared residuals,vol_garch_k000,lag 3,0.12660,0.00423,500
+squared residuals,vol_garch_k000,lag 4,0.11623,0.00434,500

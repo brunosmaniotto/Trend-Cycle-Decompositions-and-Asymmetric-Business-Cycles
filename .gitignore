@@ -44,3 +44,6 @@ manuscript/*.pdf
 audit_report_*.md
 replication_report_*.md
 github_report_*.md
+
+# arXiv source package (rebuilt from letter/paper)
+letter/paper/arxiv/
