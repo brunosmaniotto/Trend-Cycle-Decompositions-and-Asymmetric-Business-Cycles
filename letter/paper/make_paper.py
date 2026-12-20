@@ -1213,10 +1213,10 @@ def tables(D):
                 rows[:-1], "llrrrrrrrrr")
     # simulated series: other designs at full asymmetry
     rows = []
-    for d, lab in (("length_r50_k100", "Short cycles ($\\rho=0.5$)"), ("length_r97_k100", "Long cycles ($\\rho=0.97$)"),
+    for d, lab in (("length_r50_k100", "Short cycles (persistence 0.5)"), ("length_r97_k100", "Long cycles (persistence 0.97)"),
                    ("trend_rw_k100", "Random-walk trend"), ("trend_breaks_k100", "Broken-line trend"),
-                   ("trend_linear_k100", "Straight-line trend"), ("ms_T200_p5_t20", "Markov switching, $\\phi=0.5$"),
-                   ("ms_T200_p9_t20", "Markov switching, $\\phi=0.9$")):
+                   ("trend_linear_k100", "Straight-line trend"), ("ms_T200_p5_t20", "Markov switching, persistence 0.5"),
+                   ("ms_T200_p9_t20", "Markov switching, persistence 0.9")):
         x = D.sim.loc[d]
         rows.append([lab, f2(x.loc["HP", "mean_true"]), f2(x.loc["HP", "skew_true"])] + [f2(x.loc[n, "rmse"]) for n in FOUR.values()]
                     + [f2(x.loc["HP", "mean_err"])] + [f2(x.loc[n, "skew_est"]) for n in FOUR.values()])
@@ -1638,14 +1638,14 @@ def diag_tables(D):
     fam = {f: ds[ds["family"] == f] for f in ("kappa", "length", "trend", "ms")}
     rows = [
         ["Calibrated", str(len(fam["kappa"])), f"Second differences $N(0, {cal.sigma_zeta:.3f}^2)$, mean growth {cal.g0:.2f}",
-         f"$\\rho = {cal.rho:.2f}$, innovation s.d. {cal.sigma_eps:.2f}", lst(fam["kappa"]["kappa"]), lst(fam["kappa"]["T"])],
+         f"Persistence {cal.rho:.2f}, innovation s.d. {cal.sigma_eps:.2f}", lst(fam["kappa"]["kappa"]), lst(fam["kappa"]["T"])],
         ["Cycle length", str(len(fam["length"])), "As calibrated",
-         f"$\\rho = $ {lst(fam['length']['rho'])}, at the variance of the calibrated cycle", lst(fam["length"]["kappa"]), lst(fam["length"]["T"])],
+         f"Persistence {lst(fam['length']['rho'])}, at the variance of the calibrated cycle", lst(fam["length"]["kappa"]), lst(fam["length"]["T"])],
         ["Other trends", str(len(fam["trend"])),
          f"Random walk with drift (s.d. {cal.sigma_eta:.2f}); line whose slope changes by $N(0, {cal.sigma_break:.2f}^2)$ with probability 1/{round(1 / cal.break_prob)} a quarter; straight line",
          "As calibrated", lst(fam["trend"]["kappa"]), lst(fam["trend"]["T"])],
         ["Markov switching", str(len(fam["ms"])), f"Random walk with drift {ms['mu']:g} (s.d. {ms['sigma_v']:g})",
-         f"$\\phi = $ {lst(fam['ms']['phi'])}; intercept in recessions {lst(fam['ms']['tau1'])}".replace("-", "$-$")
+         f"Persistence {lst(fam['ms']['phi'])}; intercept in recessions {lst(fam['ms']['tau1'])}".replace("-", "$-$")
          + f"; probabilities of staying {ms['p']:g} (recession) and {ms['q']:g}; innovation s.d. {ms['sigma_e']:g}", "", lst(fam["ms"]["T"])]]
     write_table("sim_designs", "Family & Designs & Trend & Cycle: first-order autoregression & $\\kappa$ & Quarters", rows,
                 "llp{5.2cm}p{5.2cm}ll")
@@ -1816,7 +1816,7 @@ def extension_tables(D):
     new = ("Hamilton", "BN", "bHP", "QW")
     rows = []
     sim = (("kappa_k000", "Calibrated, $\\kappa=0$"), ("kappa_k050", "Calibrated, $\\kappa=0.5$"), ("kappa_k100", "Calibrated, $\\kappa=1$"),
-           ("trend_rw_k100", "Random-walk trend, $\\kappa=1$"), ("ms_T200_p9_t20", "Markov switching, $\\phi=0.9$"))
+           ("trend_rw_k100", "Random-walk trend, $\\kappa=1$"), ("ms_T200_p9_t20", "Markov switching, persistence 0.9"))
     for d, lab in sim + tuple((d, LABEL[d]) for d in order):
         x = D.mf.loc[(d, "trend")]
         rows.append([lab, f2(x.loc["HP", "mean_true"])] + [f2(x.loc[n, "rel_rmse"]) for n in new] + [f2(x.loc[n, "rel_centred"]) for n in new[1:]]

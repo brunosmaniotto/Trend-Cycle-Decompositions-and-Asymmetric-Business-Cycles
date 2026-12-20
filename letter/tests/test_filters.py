@@ -2399,3 +2399,11 @@ def test_draft16_last_pass_on_the_cold_read_of_draft15():
     assert sh["shrunk"].max() < 0.01 and D.value("shrink:all:any:shrunk:max:3") == f"{sh['shrunk'].max():.3f}"
     assert D.value("shrink:all:any:shrunk:positive:raw") == str(int((sh.groupby("design")["shrunk"].max() > 0).sum())) == "6"
     assert sh["root_q90"].max() < 0.99 and sh["order_12"].max() < 0.2 and "The last of these is rare" in main
+    # slips from the cold reading of draft 16: one symbol for one object, and the boosted filter below one in simulated designs only
+    for name in ("sim_designs.tex", "sim_other.tex", "morefilters.tex"):
+        t = (ROOT / "paper" / "tables" / name).read_text(encoding="utf-8")
+        assert "\\rho" not in t and "\\phi" not in t
+    assert "1600$" not in tex and "at 1600," not in tex
+    mf = pd.read_csv(ROOT / "results" / "morefilters" / "summary.csv")
+    low = mf[(mf["filter"] == "bHP") & (mf["target"] == "trend") & (mf["rel_rmse"] < 1)]["design"]
+    assert len(low) and all(d.startswith("ms_") for d in low) and "The second is below one only in simulated designs with Markov switching" in main

@@ -2048,3 +2048,14 @@ Bruno said go on the plan of `notes/referee-pass-draft-11.md`. No section, table
     120, 200 and 304 quarters in 17 columns; 240 quarters stay in the files), the paragraph
     on the resampled version (its footnote stays), most of the footnote on the three recent
     filters. The additions of item 78 took back about half a page. 99 tests.
+80. **Cold reading of draft 16 (sixth reader, PDF only), slips corrected.** No fatal problem
+    and no number in the text that contradicts a table; fit to post as it stands, in the
+    reader's words. Corrected at once: the tables of simulated designs say "persistence"
+    where they had the symbols of equation (2); the note of Table 10 counts columns as the
+    other notes do; 1,600 is written one way; footnote 3 says that the boosted filter is
+    below one only in simulated designs with Markov switching (four of 49, none a model
+    design); the first sentence of "Asymmetry in the trend" in Appendix C; the clause on the
+    interior in Section 7.2 stands beside its count again; Sinclair (2009) has its article
+    number (RePEc listing, through a web search). Checked and left: the standard errors in
+    the note of Table 3 are right (2.2 and 2.5 standard errors, the largest of fifteen).
+    The report, our checks and what is left are in `notes/referee-pass-draft-16.md`.
