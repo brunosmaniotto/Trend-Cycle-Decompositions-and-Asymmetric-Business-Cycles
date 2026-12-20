@@ -2188,7 +2188,7 @@ def test_draft13_existing_bootstrap_beside_ours():
     assert abs(r[("kappa_k000", "wild", "skew_hp")] - D.full.loc[("kappa_k000", "skew_hp", 304), "reject_two_05"]) < 0.02
     # independent draws with a bootstrap for every sample: resampling does not reject too often with fat tails
     assert r[("t4", "resampled", "skew")] < 0.05 < r[("t4", "wild", "skew")] < 0.07 and abs(r[("normal", "resampled", "skew")] - 0.05) < 0.01
-    assert "tail:t4" not in tex and "fails all the same" not in tex and "we have no tested explanation of why the resampled version fails where it does not" in tex
+    assert "tail:t4" not in tex and "fails all the same" not in tex and "Its skewness test shares the failure when the variance changes" in tex
     # the text
     assert "is not run beside it" not in tex and "\\paragraph{The bootstrap of the cycle beside the wild bootstrap.}" in main
     assert "\\paragraph{The bootstrap of the cycle.}" in tex.split("\\appendix")[1]
@@ -2284,3 +2284,59 @@ def test_draft14_one_null_names_and_the_existing_bootstrap_on_us_series():
     for T in (120, 200, 240, 304):
         assert D.cyc.loc[("outlier_k000", "triples_hp", T), "reject_two_05"] < D.full.loc[("outlier_k000", "triples_hp", T), "reject_two_05"]
     assert "in them the order is the reverse for the skewness test" in main
+
+
+def test_draft15_null_in_three_kinds_both_ranges_and_the_cuts():
+    """Draft 15: the column Null has three values with one threshold; the headline has both ranges of the level and names
+    the design at their top; the last quarter of Part 3 is read as Table 7 has it; the tables cut for length stay out."""
+    from paper.make_paper import Data, FULLSETS, NULLHOLDS, NULLCUT, SKEWED, OTHER
+    D = Data()
+    tex = (ROOT / "paper" / "paper.tex").read_text(encoding="utf-8")
+    main, app = tex.split("\\appendix")
+    # one threshold: the eleven skewed designs are below -0.25, and of the other six only the lower bound without the bound is beyond it
+    sk = pd.Series({d: D.rep.loc[(d, "trend", "HP"), "skew_true"] for d in SKEWED + OTHER})
+    assert NULLCUT == 0.25 and len(SKEWED) == 11 and sk[list(SKEWED)].max() == sk["hns_elb"] < -NULLCUT
+    assert sk[list(OTHER)].idxmin() == "gi_occ" and sk[list(OTHER)].idxmax() == "hns_free" and sk["hns_free"] > NULLCUT
+    assert sk[[d for d in OTHER if d != "hns_free"]].abs().max() < 0.06
+    # the second kind: the null is false and the true cycle is symmetric or close to it
+    assert set(FULLSETS["nullsym"]) == set(FULLSETS["nullfalse"]) | {"af_base", "gi_occ"} and not set(FULLSETS["nullsym"]) & set(NULLHOLDS)
+    kind = lambda t, k: sum(1 for line in t.splitlines() if line.split("&")[1:2] == [f" {k} "])   # noqa: E731
+    full = (ROOT / "paper" / "tables" / "diag_full.tex").read_text(encoding="utf-8")
+    extra = (ROOT / "paper" / "tables" / "diag_full_extra.tex").read_text(encoding="utf-8")
+    assert (kind(full, "Yes"), kind(full, "No, sym."), kind(full, "No, skew.")) == (6, 2, 14)
+    assert (kind(extra, "Yes"), kind(extra, "No, sym."), kind(extra, "No, skew.")) == (16, 6, 8)
+    assert "HP cycle" in full and "Mean minus median" not in full and "B. Bootstrap of the cycle" in extra
+    # where the null is false by little the filtered cycle has almost no skewness, and one outlying quarter gives it a large one
+    hp = lambda d: D.full.loc[(d, "skew_hp", 304), "mean_stat"]   # noqa: E731
+    assert max(abs(hp(d)) for d in ("ms_k000", "skew_k000", "gi_occ")) < 0.02 and hp("outlier_k000") < -0.7 and hp("af_base") < -0.35
+    assert "Under the null as stated these rates are an absence of power" in main and "does not set the tests off" not in tex
+    # the headline: both ranges, and the design at the top of each
+    s1 = {d: D.levelsplit(d)["sys"] for d in SKEWED}
+    nine = [d for d in SKEWED if d not in ("hns_elb", "kn_pluck")]
+    s2 = {d: D.levelsplit(d, "gap")["sys"] for d in nine}
+    assert sorted(s1, key=s1.get)[-2:] == ["sgu_g99", "dns_pi2"] and sorted(s2, key=s2.get)[-2:] == ["sgu_g99", "dns_pi2"]
+    assert (D.value("levelsplit:trend:sys:skewed:min:pct"), D.value("levelsplit:trend:sys:skewed:max:pct")) == ("2", "56")
+    assert (D.value("levelsplit:gap:sys:skewed2:min:pct"), D.value("levelsplit:gap:sys:skewed2:max:pct")) == ("1", "81")
+    nohyst = {d: v for d, v in s2.items() if d not in ("gs_elb", "gs_high")}
+    assert min(nohyst, key=nohyst.get) == "af_av" and D.value("levelsplit:gap:sys:skewed2_nohyst:min:pct") == f"{100 * nohyst['af_av']:.0f}"
+    intro = main[main.index("\\section{Introduction}"):main.index("\\paragraph{What is known and what is added.}")]
+    concl = main[main.index("\\section{Conclusion}"):]
+    for part in (intro, concl):
+        assert "levelsplit:trend:sys:skewed:max:pct" in part and "levelsplit:gap:sys:skewed2:max:pct" in part
+    assert "The plucking model at 2 percent inflation is at the top of both ranges" in intro
+    # the lower bound: what the counterexample rests on, and the abstract says whose model it is
+    abstract = main[main.index("\\begin{abstract}"):main.index("\\end{abstract}")]
+    assert "fails in our version of the lower-bound model" in abstract and "One is the coefficient on inflation of 2" in main
+    # the two bootstraps differ in two details of procedure that the text names
+    assert "a largest order of the autoregression of 24 at 304 quarters" in main and int(10 * np.log10(304)) == 24
+    assert "not only a lack of power" not in tex and "We have no tested explanation of these differences" in main
+    # Part 3 at the last quarter: the network is below the linear filter in 12 designs and above in 5, where the interior has 8 and 7
+    assert (D.value("trcount:net:end:out:lin:raw"), D.value("trcount:net:end:out:lin:gt:raw")) == ("12", "5")
+    assert (D.value("trcount:net:interior:out:lin:raw"), D.value("trcount:net:interior:out:lin:gt:raw")) == ("8", "7")
+    assert "The last quarter gives the same picture" not in tex and "the network does better against the linear filter than in the interior" in main
+    assert float(D.value("lrn:hns_elb:out:vs_hp")) > 1.3 and "so the failure there is one of level only" in main
+    # what was cut for length stays out, and the resampled version is one footnote and one appendix paragraph
+    for gone in ("tab:g7", "tab:simother", "tab:diagcycle", "app:trends", "tables/countries", "tables/sim_other", "tables/diag_cycle_lengths"):
+        assert gone not in tex, gone
+    assert main.count("resampled version") == 1 and "\\paragraph{The resampled version.}" in app
+    assert "B. " not in (ROOT / "paper" / "tables" / "realtime_trend.tex").read_text(encoding="utf-8")

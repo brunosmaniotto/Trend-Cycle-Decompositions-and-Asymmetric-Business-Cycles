@@ -124,7 +124,18 @@ Text and tables from files that exist, unless marked.
 ## What the fix pass did (draft 15, 19 December 2026)
 
 All seven items were applied to the text and the build (item 75 of the change log). 50 pages
-became 45, against a target of about 43. Main text is about 29 pages. 97 tests pass and the
-style check is clean. Three things are not done: a test that pins the new statements of
-draft 15, a full reading of the new PDF (pages 1 to 4 and Tables 5, 13 and 14 were read),
-and the cold reading of draft 15. The decisions listed above still wait for Bruno.
+became 45, against a target of about 43. Main text is about 29 pages. 98 tests pass, one of
+them new for this draft, and the style check is clean.
+
+| Item of the plan | Done | Not done |
+|---|---|---|
+| 1. Length | Section 6 from about 10 pages to 8, the appendix on the tests from 5 to 3.5, the appendix on recent filters to a footnote, four tables out, one panel out of two others | 45 pages and not 43; the introduction is 2.7 pages and not 2.3 |
+| 2. The null | Column Null with three values, threshold 0.25, the skewness of the filtered cycle in the tables, low rates read as low power | |
+| 3. The headline | Both ranges in the introduction and the conclusion, the top design named, ranges without the hysteresis designs | The plan named the wage-floor model at the top; the data put the plucking model at 2 percent inflation there |
+| 4. The models | "Our version" in the abstract, what the lower-bound counterexample rests on, the plucking convention and the 0.7 | |
+| 5. The two bootstraps | The two differences of procedure in the text; "not only a lack of power" cut | No run that isolates either difference |
+| 6. Part 3 | The last quarter as Table 7 has it (12 of 17), "about half" with its averages, the first-run ratios marked, Table 8 labels | |
+| 7. Small points | Mismatches 8, 9 and 12, one definition of a skewed design, one name for the true cycle, gamma defined | |
+
+Our own reading of the new PDF corrected three statements (item 75 of the change log). The
+decisions listed above still wait for Bruno.

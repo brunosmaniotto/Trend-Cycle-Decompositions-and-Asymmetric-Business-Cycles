@@ -1978,7 +1978,7 @@ Bruno said go on the plan of `notes/referee-pass-draft-11.md`. No section, table
 
 ## Draft 15 (19 December 2026): the fix pass on the cold reading of draft 14
 
-75. **The seven-item plan of `notes/referee-pass-draft-14.md`, applied; 45 pages, 97 tests.**
+75. **The seven-item plan of `notes/referee-pass-draft-14.md`, applied; 45 pages, 98 tests.**
     Length: Section 6 and its appendix shortened, the resampled version to one footnote and one
     appendix paragraph, the column mean minus median out of Table 5, the two appendix tables of
     rejection rates merged into one with two panels, the G7 table and the table of other trends
@@ -1992,7 +1992,11 @@ Bruno said go on the plan of `notes/referee-pass-draft-11.md`. No section, table
     plan named the wage-floor model there and was wrong. Wording on the models, the two
     differences of procedure between the bootstraps, and the last quarter in Part 3 (the
     network is below the linear filter in 12 of 17 designs there) follow the plan.
-    Not done: the page target of about 43 (45 reached); a test that pins the new statements
-    (the pins of earlier drafts were moved to the new wording, no `test_draft15` yet); a full
-    reading of the new PDF beyond the first four pages and Tables 5, 13 and 14; the cold
-    reading of draft 15.
+    Not done: the page target of about 43 (45 reached). The pins of earlier drafts were moved
+    to the new wording and `test_draft15_null_in_three_kinds_both_ranges_and_the_cuts` pins the
+    new statements. Our own reading of the new PDF corrected three statements: the bootstrap
+    of the cycle shares the failure of the resampled version when the variance changes (0.15
+    and 0.09) and not with fat tails or an outlying quarter, where the first wording said it
+    did not fail; one of the two skewed trends, not both, hides an asymmetric cycle; the note
+    of Table 5 says that "No, skew." covers a positive skewness (the lower bound without the
+    bound), which is not one of the eleven skewed designs.
