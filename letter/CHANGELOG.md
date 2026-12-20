@@ -2000,3 +2000,18 @@ Bruno said go on the plan of `notes/referee-pass-draft-11.md`. No section, table
     did not fail; one of the two skewed trends, not both, hides an asymmetric cycle; the note
     of Table 5 says that "No, skew." covers a positive skewness (the lower bound without the
     bound), which is not one of the eleven skewed designs.
+
+## Cold reading of draft 15 (19 December 2026)
+
+76. **A fifth reader: no fatal problem and no number that contradicts a table; slips corrected.**
+    Report, our checks of its twenty mismatches and a plan are in
+    `notes/referee-pass-draft-15.md`. Corrected at once: the mean gap of the wage-rigidity
+    design in Appendix B was typed by hand ("-0.6") and is now the key of Section 3.2; the
+    linear filter is the best linear predictor from the inputs of the network, not from the
+    window; Section 3.3 says that the tables of Section 6 take the moments of the true cycle
+    over the whole sample (the cause of -1.22 against -1.16 for the plucking model); the note
+    of Table 2 says why the systematic share cannot be rebuilt from the RMSE column; "under
+    the null" is no longer said of designs in which the null is false; the note of Table 15
+    points to the designs that only Section 6 uses; a row of Table 8 is "the other six
+    designs". Two pairs of equal numbers that the reader flagged in Tables 8 and 17 are
+    coincidences at two decimals (checked in the result files). 45 pages, 98 tests.

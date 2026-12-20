@@ -2120,7 +2120,7 @@ def test_draft13_text_pass_on_the_cold_read_of_draft12():
     # a rate of 0.07 or more is two standard errors above 0.05 with 500 series
     assert D.value("minabove2se:fat_tails_k000") == "0.07" and int(D.full.loc[("fat_tails_k000", "l1l2", 304), "n"]) == 500
     # the outlying quarter is no longer charged to size
-    assert "Its size is not exact in that case" not in tex and "which under the null is low power again" in main
+    assert "Its size is not exact in that case" not in tex and "which is low power again" in main
     assert "the symmetry that the filter assumes" not in tex
     # the sets of designs named in Section 3.2
     sk = pd.Series({d: D.rep.loc[(d, "trend", "HP"), "skew_true"] for d in SKEWED + OTHER})
@@ -2309,7 +2309,7 @@ def test_draft15_null_in_three_kinds_both_ranges_and_the_cuts():
     # where the null is false by little the filtered cycle has almost no skewness, and one outlying quarter gives it a large one
     hp = lambda d: D.full.loc[(d, "skew_hp", 304), "mean_stat"]   # noqa: E731
     assert max(abs(hp(d)) for d in ("ms_k000", "skew_k000", "gi_occ")) < 0.02 and hp("outlier_k000") < -0.7 and hp("af_base") < -0.35
-    assert "Under the null as stated these rates are an absence of power" in main and "does not set the tests off" not in tex
+    assert "so the rates are power, and there is none" in main and "does not set the tests off" not in tex
     # the headline: both ranges, and the design at the top of each
     s1 = {d: D.levelsplit(d)["sys"] for d in SKEWED}
     nine = [d for d in SKEWED if d not in ("hns_elb", "kn_pluck")]

@@ -1433,7 +1433,7 @@ def learned_tables(D):
                 "\\cmidrule(lr){2-4}\\cmidrule(lr){5-8}\\cmidrule(lr){9-13}\n"
                 "Design & Likelihood & Mode & Best & All & Others & Symmetric & Skewed & HP & All & Others & Symmetric & Skewed", rows, "lrrrrrrrrrrrr")
     rows = []
-    for lab, k in (("CBO gap", "CBO"), ("HP", "HP"), ("Network, all models", "all"), ("Network, the six designs that are not skewed", "sym"),
+    for lab, k in (("CBO gap", "CBO"), ("HP", "HP"), ("Network, all models", "all"), ("Network, the other six designs", "sym"),
                    ("Network, the eleven skewed designs", "skw"), ("Network, without plucking", "dns"), ("Network, without wage rigidity", "af"),
                    ("Network, without wage floor", "sgu"), ("Network, without lower bound", "hns"), ("Network, without collateral", "gi"),
                    ("Network, without hysteresis", "gs"), ("Network, without statistical", "kn")):
