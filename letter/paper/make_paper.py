@@ -832,7 +832,7 @@ class Data:
             x = self.rev.loc[list(SKEWED)]
             v = int(((x["skew_d8"] / x["skew_cycle"]).abs() < float(p[1])).sum())
         elif kind == "levelshare":  # levelshare:<skewed|other|all>:<min|max|median>: squared mean error over MSE of HP, by design
-            group = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER}[p[1]]
+            group = {"skewed": SKEWED, "other": OTHER, "all": SKEWED + OTHER, "own": OWN7}[p[1]]
             x = [self.rep.loc[(d, "trend", "HP"), "level_share"] for d in group]
             v = int(sum(z > 0.5 for z in x)) if p[2] == "abovehalf" else {"min": np.min, "max": np.max, "median": np.median}[p[2]](x)
         elif kind == "q50skew":    # q50skew:<skewed|all>:more: designs in which the cycle of the absolute fit is more skewed than the true cycle
@@ -871,6 +871,18 @@ class Data:
         elif kind == "usocyc":     # usocyc:<series>:<start>:<end>:<variant>:<statistic>[:column]: results/asymtest/us_other_cycle_bootstrap.csv
             x = pd.read_csv(RES / "asymtest" / "us_other_cycle_bootstrap.csv").set_index(["series", "start", "end", "variant", "stat"])
             v = x.loc[(p[1], p[2], p[3], p[4], p[5]), p[6] if len(p) > 6 else "p_two_sided"]
+        elif kind == "notrend":    # notrend:<design>:<column>: results/asymtest/cycle_without_trend.csv (qhp/draft16.py)
+            v = pd.read_csv(RES / "asymtest" / "cycle_without_trend.csv").set_index("design").loc[p[1], p[2]]
+        elif kind == "shrink":     # shrink:<design>:<T>:<column>, or shrink:<table5|all>:<T or any>:<column>:<min|max|mean|positive>:
+            #                        results/asymtest/wild_shrink.csv (qhp/draft16.py); positive counts the designs with a share above zero
+            x = pd.read_csv(RES / "asymtest" / "wild_shrink.csv")
+            if p[1] in ("table5", "all"):
+                from qhp.fullboot import FIRST as _F1, BROAD as _F2
+                x = x[x["design"].isin(_F1 + _F2)] if p[1] == "table5" else x
+                x = x if p[2] == "any" else x[x["T"] == int(p[2])]
+                v = int((x.groupby("design")[p[3]].max() > 0).sum()) if p[4] == "positive" else {"min": np.min, "max": np.max, "mean": np.mean}[p[4]](x[p[3]])
+            else:
+                v = x.set_index(["design", "T"]).loc[(p[1], int(p[2])), p[3]]
         elif kind == "usparts":    # usparts:<sample>:<column>: results/asymtest/us_fit_difference_parts.csv (qhp/usparts.py)
             v = pd.read_csv(RES / "asymtest" / "us_fit_difference_parts.csv").set_index("sample").loc[p[1], p[2]]
         elif kind == "uscyc":      # uscyc:<sample>:<statistic>:<column>: results/asymtest/us_cycle_bootstrap.csv (qhp/usparts.py)
@@ -1686,18 +1698,21 @@ def diag_tables(D):
         write_table("diag_full_extra", h2, rows[:-1], "llr" + "rrr" * 4)
 
     # the table of the text: the gap by length, and the other statistics beside it at full length
-    head = (" & & & \\multicolumn{2}{c}{Skewness} & \\multicolumn{4}{c}{Fit difference} & \\multicolumn{2}{c}{Wild bootstrap, 304} & \\multicolumn{2}{c}{Bootstrap of the cycle, 304} \\\\\n"
-            "\\cmidrule(lr){4-5}\\cmidrule(lr){6-9}\\cmidrule(lr){10-11}\\cmidrule(lr){12-13}\nDesign & Null & Series & True & HP cycle & 120 & 200 & 304 & 304, one-sided & Triples & Skewness & Triples & Skewness")
+    head = (" & & & \\multicolumn{2}{c}{Skewness} & \\multicolumn{10}{c}{Wild bootstrap} & \\multicolumn{2}{c}{Bootstrap of the cycle} \\\\\n"
+            "\\cmidrule(lr){4-5}\\cmidrule(lr){6-15}\\cmidrule(lr){16-17}\n"
+            " & & & & & \\multicolumn{4}{c}{Fit difference} & \\multicolumn{3}{c}{Triples} & \\multicolumn{3}{c}{Skewness} & Triples & Skew. \\\\\n"
+            "\\cmidrule(lr){6-9}\\cmidrule(lr){10-12}\\cmidrule(lr){13-15}\nDesign & Null & Series & True & HP cycle & 120 & 200 & 304 & One-sided & 120 & 200 & 304 & 120 & 200 & 304 & 304 & 304")
     rows = []
     for title, ds in FULLBLOCKS(_FD, have):
-        rows.append(f"\\multicolumn{{13}}{{l}}{{\\textit{{{title}}}}} \\\\\n")
+        rows.append(f"\\multicolumn{{17}}{{l}}{{\\textit{{{title}}}}} \\\\\n")
         for d in ds:
             g = lambda st, T, col="reject_two_05": f2(D.full.loc[(d, st, T), col])                  # noqa: E731
             rows.append([FULLLAB.get(d) or LABEL[d], null(d), str(int(D.full.loc[(d, "l1l2", 304), "n"])), f2(D.full.loc[(d, "l1l2", 304), "true_skew"]),
                          hpskew(d), g("l1l2", 120), g("l1l2", 200), g("l1l2", 304),
-                         g("l1l2", 304, "reject_low_05"), g("triples_hp", 304), g("skew_hp", 304)] + cyc2(d))
+                         g("l1l2", 304, "reject_low_05"), g("triples_hp", 120), g("triples_hp", 200), g("triples_hp", 304),
+                         g("skew_hp", 120), g("skew_hp", 200), g("skew_hp", 304)] + cyc2(d))
         rows.append("\\addlinespace\n")
-    write_table("diag_full", head, rows[:-1], "llrrrrrrrrrrr")
+    write_table("diag_full", head, rows[:-1], "llr" + "r" * 14)
 
     head = (" & & \\multicolumn{2}{c}{Median trend} & \\multicolumn{2}{c}{Quantile 0.8} & \\multicolumn{2}{c}{Rules} \\\\\n"
             "\\cmidrule(lr){3-4}\\cmidrule(lr){5-6}\\cmidrule(lr){7-8}\nDesign & Rejections & Always & On rejection & Always & On rejection & Likelihood & Mode")

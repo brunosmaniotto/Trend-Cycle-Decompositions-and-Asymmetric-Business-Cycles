@@ -156,3 +156,24 @@ The four "yes" rows give about two pages, so 43.
 - *The journal.* Not JEDC as it stands; Macroeconomic Dynamics or SNDE.
 - *Still open from before:* the published Aiyar and Voigts article, the title, and how the
   paper says "we" with one author (the reader noted it).
+
+## What the fix pass did (draft 16, 20 December 2026)
+
+Bruno said go on 20 December. 45 pages became 44, against a target of 43. 99 tests pass, one
+of them new for this draft, and the style check is clean. Items 77 to 79 of the change log.
+
+| Item of the plan | Done | Not done |
+|---|---|---|
+| 1. Headline | Median first, the nine designs with a stationary cycle, the hysteresis designs beside, "the top of both ranges is two designs" | |
+| 2. Counts | Baseline counts beside the counts over all designs in the introduction, Sections 6.3 and 7 and the conclusion; the sentence of Section 3.2 restated | The ranking of the filters by trend (9 of fifteen) has no baseline count |
+| 3. The second kind of design | False in principle, by an amount not measured; the outlying quarter is in the true cycle (-0.18); the two classifications set apart in Section 6.2 | The true skewness of that design is in the text, not in a column of the table |
+| 4. Names | The two interiors, how the mean error is removed in each table, the median trend and the absolute fit, two titles for the sections on US output | Section 7 still says "interior" for its narrower one, with a sentence that says so |
+| 5. The triples test | Qualifier in the abstract and the conclusion | |
+| 6. Part 3 | "Found nothing nonlinear" restated; the settings of the training in one sentence | |
+| 7. References | Both entries with pages 871 to 886 are right (RePEc); article number of Dupraz et al. added | |
+| 8. Wage rigidity without a trend | Run and in the text: the filter keeps a skewed part (22 percent of the variance) of a cycle that is symmetric as a whole | |
+| 9. Shrunk roots | Run and in the text: at most 0.6 percent of the series of a design | The version of the bootstrap on second differences was not run (not in the plan) |
+| Length | The four cuts we said yes to | 44 pages and not 43; Section 4.3 and the G7 paragraph were left for Bruno and are in |
+
+Found while doing the pass: Section 3.3 of draft 15 said that the mean error is removed
+"over the design". In the interior tables it is removed series by series. Corrected.

@@ -2015,3 +2015,36 @@ Bruno said go on the plan of `notes/referee-pass-draft-11.md`. No section, table
     points to the designs that only Section 6 uses; a row of Table 8 is "the other six
     designs". Two pairs of equal numbers that the reader flagged in Tables 8 and 17 are
     coincidences at two decimals (checked in the result files). 45 pages, 98 tests.
+
+## Draft 16 (20 December 2026): the short last pass on the cold reading of draft 15
+
+77. **Two small runs that answer sentences the paper left open (`qhp/draft16.py`).**
+    (a) The wage-rigidity model with the paper's shocks: the Hodrick-Prescott filter applied
+    to the true cycle alone, without a trend, returns a skewness of -0.41 on the 250 series of
+    Table 5, where the series with its trend gives -0.40 and the true cycle as a whole 0.02.
+    The part of the true cycle that the filter keeps has 22 percent of its variance, and the
+    slow part has a skewness of 0.07 (`results/asymtest/cycle_without_trend.csv`, key
+    `notrend:`). (b) The wild bootstrap shrinks the coefficients of its autoregression in at
+    most 0.6 percent of the series of a design at any length, and in 6 of the 35 designs at
+    all; the 90th percentile of the largest root is below 0.98 everywhere
+    (`results/asymtest/wild_shrink.csv`, key `shrink:`). The reader of draft 15 had asked
+    whether the shrinking was at work in every main design. It is not.
+78. **Text.** The headline gives the median first (28 percent over the nine skewed designs
+    with a stationary cycle, 54 against the model's gap), says that the top of both ranges is
+    two designs, and gives the two hysteresis designs beside the ranges. Counts over the
+    seven baseline designs stand beside the counts over all designs in the introduction,
+    Section 6.3, Section 7 and the conclusion, and Section 3.2 says what the counts are over.
+    The second kind of design is said to have a null that is false in principle by an amount
+    not measured, and the outlying quarter is said to be in the true cycle (skewness -0.18).
+    Section 3.3 says how the mean error is removed: series by series in the interior, across
+    series at the last quarter. Draft 15 said "over the design", which was wrong for the
+    interior tables. The abstract and the conclusion carry the qualifier on the triples test.
+    Part 3 no longer says that the network "found nothing nonlinear". Two sections on US
+    output have two titles. Dupraz et al. (2025) has its article number; the two entries with
+    pages 871 to 886 were checked on RePEc and are both right.
+79. **Length: 45 pages to 44, against a target of 43.** Out: the appendix of derivations (two
+    sentences in a footnote, the paragraph on implementation moved to the replication
+    notes), the table of rejection rates by length (Table 5 now has the three statistics at
+    120, 200 and 304 quarters in 17 columns; 240 quarters stay in the files), the paragraph
+    on the resampled version (its footnote stays), most of the footnote on the three recent
+    filters. The additions of item 78 took back about half a page. 99 tests.
